@@ -149,7 +149,7 @@ settings = Settings()
 EOF
 
 cat > lite_api.py << 'EOF'
-from fastapi import FastAPI, UploadFile, File, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, UploadFile, File, HTTPException, WebSocket, WebSocketDisconnect, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -229,7 +229,12 @@ def health_check():
     return {"status": "healthy", "version": "lite"}
 
 @app.post("/api/v1/extractions/")
-async def create_extraction(file: UploadFile = File(...), grid_rows: int = None, grid_cols: int = None):
+async def create_extraction(
+    file: UploadFile = File(...), 
+    grid_rows: int = Form(None), 
+    grid_cols: int = Form(None),
+    custom_grid_lines: str = Form(None)
+):
     """Create a new icon extraction job"""
     job_id = str(uuid.uuid4())
     
@@ -249,6 +254,7 @@ async def create_extraction(file: UploadFile = File(...), grid_rows: int = None,
         "progress": 0,
         "input_file": str(file_path),
         "grid": {"rows": grid_rows, "cols": grid_cols} if grid_rows and grid_cols else None,
+        "custom_grid_lines": json.loads(custom_grid_lines) if custom_grid_lines else None,
         "created_at": datetime.utcnow().isoformat()
     }
     
@@ -259,7 +265,11 @@ async def create_extraction(file: UploadFile = File(...), grid_rows: int = None,
     # Run extraction in background (simplified for lite version)
     output_dir = RESULTS_PATH / job_id
     cmd = ["python", "pure_ai_icon_extractor.py", str(file_path), "-o", str(output_dir), "--ai-quality", "ultra"]
-    if grid_rows and grid_cols:
+    
+    # Handle custom grid lines if provided
+    if custom_grid_lines:
+        cmd.extend(["--custom-grid-lines", custom_grid_lines])
+    elif grid_rows and grid_cols:
         cmd.extend(["-g", str(grid_rows), str(grid_cols)])
     
     # Run async in background
@@ -268,14 +278,14 @@ async def create_extraction(file: UploadFile = File(...), grid_rows: int = None,
     return {"jobId": job_id, "status": "processing"}
 
 async def run_extraction(job_id: str, cmd: list):
-    """Run extraction command and update job status"""
+    """Run extraction command and update job status with real-time progress"""
     try:
         # Send initial progress update
         await manager.send_job_update(job_id, {
             "jobId": job_id,
             "status": "processing",
-            "progress": 10,
-            "message": "Starting icon extraction..."
+            "progress": 5,
+            "message": "Analyzing image structure..."
         })
         
         process = await asyncio.create_subprocess_exec(
@@ -284,15 +294,53 @@ async def run_extraction(job_id: str, cmd: list):
             stderr=asyncio.subprocess.PIPE
         )
         
-        # Send progress update
-        await manager.send_job_update(job_id, {
-            "jobId": job_id,
-            "status": "processing",
-            "progress": 50,
-            "message": "Processing image..."
-        })
+        # Track progress based on time and output
+        progress_stages = [
+            (10, "Analyzing image structure..."),
+            (35, "Detecting grid layout..."),
+            (70, "Extracting individual icons..."),
+            (90, "Preparing downloads...")
+        ]
         
+        stage_index = 0
+        start_time = asyncio.get_event_loop().time()
+        
+        # Monitor process in background
+        async def monitor_progress():
+            nonlocal stage_index
+            while process.returncode is None:
+                elapsed = asyncio.get_event_loop().time() - start_time
+                
+                # Progress based on elapsed time (estimate ~10 seconds for processing)
+                if stage_index < len(progress_stages):
+                    expected_time = 10.0  # seconds
+                    time_progress = min(elapsed / expected_time, 0.9) * 100
+                    
+                    # Check if we should advance to next stage
+                    if time_progress >= progress_stages[stage_index][0]:
+                        progress, message = progress_stages[stage_index]
+                        await manager.send_job_update(job_id, {
+                            "jobId": job_id,
+                            "status": "processing",
+                            "progress": progress,
+                            "message": message
+                        })
+                        stage_index += 1
+                
+                await asyncio.sleep(0.5)
+        
+        # Start monitoring
+        monitor_task = asyncio.create_task(monitor_progress())
+        
+        # Wait for process to complete
         stdout, stderr = await process.communicate()
+        
+        # Cancel monitoring
+        monitor_task.cancel()
+        try:
+            await monitor_task
+        except asyncio.CancelledError:
+            pass
         
         # Update job status
         job_file = UPLOAD_PATH / job_id / "job.json"
