@@ -54,9 +54,12 @@ export default function App() {
 
   // Handle processing complete
   const handleProcessingComplete = async () => {
+    console.log('handleProcessingComplete called, extractionJob:', extractionJob)
     if (extractionJob && extractionJob.jobId) {
       try {
+        console.log('Fetching results for job:', extractionJob.jobId)
         const results = await getJobResults(extractionJob.jobId)
+        console.log('Got results:', results)
         setExtractionResult(results)
         setCurrentStep('results')
       } catch (error) {
@@ -64,6 +67,10 @@ export default function App() {
         toast.error('Failed to get extraction results. Please try again.')
         setCurrentStep('upload')
       }
+    } else {
+      console.error('No job ID available, extractionJob:', extractionJob)
+      toast.error('No job ID available. Please try again.')
+      setCurrentStep('upload')
     }
   }
 

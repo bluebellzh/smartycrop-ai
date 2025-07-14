@@ -258,21 +258,21 @@ async def create_extraction(file: UploadFile = File(...), grid_rows: int = None,
     
     # Run extraction in background (simplified for lite version)
     output_dir = RESULTS_PATH / job_id
-    cmd = ["python", "perfect-icon-extractor.py", str(file_path), "-o", str(output_dir)]
+    cmd = ["python", "pure_ai_icon_extractor.py", str(file_path), "-o", str(output_dir), "--ai-quality", "ultra"]
     if grid_rows and grid_cols:
         cmd.extend(["-g", str(grid_rows), str(grid_cols)])
     
     # Run async in background
     asyncio.create_task(run_extraction(job_id, cmd))
     
-    return {"job_id": job_id, "status": "processing"}
+    return {"jobId": job_id, "status": "processing"}
 
 async def run_extraction(job_id: str, cmd: list):
     """Run extraction command and update job status"""
     try:
         # Send initial progress update
         await manager.send_job_update(job_id, {
-            "job_id": job_id,
+            "jobId": job_id,
             "status": "processing",
             "progress": 10,
             "message": "Starting icon extraction..."
@@ -286,7 +286,7 @@ async def run_extraction(job_id: str, cmd: list):
         
         # Send progress update
         await manager.send_job_update(job_id, {
-            "job_id": job_id,
+            "jobId": job_id,
             "status": "processing",
             "progress": 50,
             "message": "Processing image..."
@@ -306,7 +306,7 @@ async def run_extraction(job_id: str, cmd: list):
                 
                 # Send completion update
                 await manager.send_job_update(job_id, {
-                    "job_id": job_id,
+                    "jobId": job_id,
                     "status": "completed",
                     "progress": 100,
                     "message": "Icon extraction completed!"
@@ -317,7 +317,7 @@ async def run_extraction(job_id: str, cmd: list):
                 
                 # Send failure update
                 await manager.send_job_update(job_id, {
-                    "job_id": job_id,
+                    "jobId": job_id,
                     "status": "failed",
                     "progress": 0,
                     "message": f"Extraction failed: {job_info['error']}"
@@ -328,7 +328,7 @@ async def run_extraction(job_id: str, cmd: list):
     except Exception as e:
         print(f"Error running extraction: {e}")
         await manager.send_job_update(job_id, {
-            "job_id": job_id,
+            "jobId": job_id,
             "status": "failed",
             "progress": 0,
             "message": f"Error: {str(e)}"
@@ -354,7 +354,15 @@ async def get_job_status(job_id: str):
         with open(results_dir / "metadata.json") as f:
             job_info["results"] = json.load(f)
     
-    return job_info
+    # Return in the format expected by frontend
+    return {
+        "jobId": job_info.get("id", job_id),
+        "status": job_info.get("status", "unknown"),
+        "progress": job_info.get("progress", 0),
+        "createdAt": job_info.get("created_at"),
+        "updatedAt": datetime.utcnow().isoformat(),
+        "error": job_info.get("error")
+    }
 
 @app.get("/api/v1/extractions/{job_id}/download")
 async def download_results(job_id: str):
@@ -382,6 +390,89 @@ async def download_results(job_id: str):
         return FileResponse(showcase_path, media_type="image/png", filename=f"{job_id}_showcase.png")
     
     raise HTTPException(status_code=404, detail="No results available")
+
+@app.get("/api/v1/extractions/{job_id}/results")
+async def get_job_results(job_id: str):
+    """Get extraction results in the format expected by frontend"""
+    job_file = UPLOAD_PATH / job_id / "job.json"
+    if not job_file.exists():
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    with open(job_file) as f:
+        job_info = json.load(f)
+    
+    if job_info.get("status") != "completed":
+        results_dir = RESULTS_PATH / job_id
+        if results_dir.exists() and ((results_dir / "metadata.json").exists() or (results_dir / "ai_extraction_metadata.json").exists()):
+            pass  # Results exist, proceed
+        else:
+            raise HTTPException(status_code=400, detail="Job not completed yet")
+    
+    results_dir = RESULTS_PATH / job_id
+    if not results_dir.exists():
+        raise HTTPException(status_code=404, detail="Results not found")
+    
+    # Load metadata - try both naming patterns
+    ai_metadata_path = results_dir / "ai_extraction_metadata.json"
+    metadata_path = results_dir / "metadata.json"
+    
+    if ai_metadata_path.exists():
+        with open(ai_metadata_path) as f:
+            metadata = json.load(f)
+        if "extraction_info" in metadata:
+            metadata["grid"] = metadata["extraction_info"].get("grid", {})
+    elif metadata_path.exists():
+        with open(metadata_path) as f:
+            metadata = json.load(f)
+    else:
+        raise HTTPException(status_code=404, detail="Metadata not found")
+    
+    # Format icons for frontend
+    icons = []
+    grid_rows = metadata.get("grid", {}).get("rows", 2)
+    grid_cols = metadata.get("grid", {}).get("cols", 2)
+    
+    icons_dir = results_dir / "icons"
+    if icons_dir.exists():
+        for r in range(grid_rows):
+            for c in range(grid_cols):
+                icon_name = f"icon_r{r+1:02d}_c{c+1:02d}"
+                ai_icon_name = f"ai_icon_r{r+1:02d}_c{c+1:02d}"
+                
+                icon_path = icons_dir / f"{icon_name}.png"
+                ai_icon_path = icons_dir / f"{ai_icon_name}.png"
+                
+                if ai_icon_path.exists():
+                    actual_icon_name = ai_icon_name
+                elif icon_path.exists():
+                    actual_icon_name = icon_name
+                else:
+                    continue
+                
+                icons.append({
+                    "name": icon_name,
+                    "position": {"row": r, "col": c},
+                    "downloadUrls": {
+                        "png": f"http://localhost:8000/api/v1/storage/local/results/{job_id}/icons/{actual_icon_name}.png"
+                    }
+                })
+    
+    return {
+        "jobId": job_id,
+        "status": "completed",
+        "gridInfo": {
+            "rows": grid_rows,
+            "cols": grid_cols,
+            "detectedBackground": {
+                "color": "rgb(255, 255, 255)",
+                "type": "unknown"
+            }
+        },
+        "icons": icons,
+        "downloadUrls": {
+            "zipAll": f"/api/v1/extractions/{job_id}/download"
+        }
+    }
 
 @app.get("/api/v1/storage/local/{file_path:path}")
 async def serve_local_file(file_path: str):
@@ -430,7 +521,7 @@ async def websocket_job_endpoint(websocket: WebSocket, job_id: str):
         with open(job_file) as f:
             job_info = json.load(f)
         await websocket.send_json({
-            "job_id": job_id,
+            "jobId": job_id,
             "status": job_info.get("status", "unknown"),
             "progress": job_info.get("progress", 0)
         })
