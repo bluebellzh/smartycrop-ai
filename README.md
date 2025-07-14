@@ -2,6 +2,35 @@
 
 A production-ready, AI-powered icon extraction tool featuring intelligent background removal, custom grid positioning, and real-time quality assessment. Extract individual icons from sprite sheets, icon grids, and image collections with cutting-edge AI precision.
 
+## 🔒 GitHub Setup Instructions (PRIVATE REPOSITORY)
+
+To push this repository to GitHub as a **PRIVATE** repository:
+
+1. **Create a PRIVATE repository on GitHub:**
+   - Go to [https://github.com/new](https://github.com/new)
+   - Repository name: `iconExtractor` (or your preferred name)
+   - Description: "AI-powered icon extraction tool with background removal"
+   - **⚠️ IMPORTANT: Select "Private" - NOT Public**
+   - Do NOT initialize with README, .gitignore, or license
+
+2. **Add the remote origin:**
+   ```bash
+   git remote add origin https://github.com/YOUR_USERNAME/iconExtractor.git
+   ```
+
+3. **Push to GitHub:**
+   ```bash
+   git push -u origin main
+   ```
+
+4. **Verify privacy settings:**
+   - Go to: Settings → General → Danger Zone
+   - Confirm "Change repository visibility" shows "Private"
+   - Go to: Settings → Manage access
+   - Ensure only you have access
+
+**Note:** This repository contains proprietary code and should remain private.
+
 > 💡 **New here?** Use `pure_ai_icon_extractor.py` for maximum quality, `ai_icon_extractor.py` for compatibility, or `perfect-icon-extractor-black-bg.py` for quick processing without setup.
 
 ## 🚀 **Which Script Should I Use?** - Quick Decision Guide
