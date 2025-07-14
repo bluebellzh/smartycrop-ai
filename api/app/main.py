@@ -1,0 +1,105 @@
+"""
+Main FastAPI application
+"""
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from prometheus_client import make_asgi_app
+import structlog
+
+from app.core.config import get_settings
+from app.core.logging import setup_logging
+from app.routers import extractions, health, batch, storage, analytics
+from app.core.database import init_db, close_db
+from app.core.redis import init_redis, close_redis
+
+# Setup logging
+setup_logging()
+logger = structlog.get_logger()
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager"""
+    # Startup
+    logger.info("Starting Icon Extractor API", version=settings.app_version)
+    await init_db()
+    await init_redis()
+    
+    yield
+    
+    # Shutdown
+    logger.info("Shutting down Icon Extractor API")
+    await close_db()
+    await close_redis()
+
+
+# Create FastAPI app
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
+    lifespan=lifespan
+)
+
+# Add middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# Include routers
+app.include_router(
+    health.router,
+    prefix=settings.api_v1_prefix,
+    tags=["health"]
+)
+
+app.include_router(
+    extractions.router,
+    prefix=settings.api_v1_prefix,
+    tags=["extractions"]
+)
+
+app.include_router(
+    batch.router,
+    prefix=settings.api_v1_prefix,
+    tags=["batch"]
+)
+
+app.include_router(
+    storage.router,
+    prefix=settings.api_v1_prefix,
+    tags=["storage"]
+)
+
+app.include_router(
+    analytics.router,
+    prefix=settings.api_v1_prefix,
+    tags=["analytics"]
+)
+
+# Mount Prometheus metrics
+if settings.prometheus_enabled:
+    metrics_app = make_asgi_app()
+    app.mount("/metrics", metrics_app)
+
+
+@app.get("/")
+async def root():
+    """Root endpoint"""
+    return {
+        "name": settings.app_name,
+        "version": settings.app_version,
+        "docs": "/api/docs"
+    }

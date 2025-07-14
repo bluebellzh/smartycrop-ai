@@ -1,0 +1,78 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+.env
+
+# Virtual environments
+api/venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+logs/
+*.log.*
+
+# Test coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+.pytest_cache/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+*.egg
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+frontend/dist/
+frontend/build/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+frontend/.env.local
+
+# Storage and outputs
+storage/
+output/
+data/*.db
+data/*.sqlite
+models/*.onnx
+models/*.pth
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+.~*
+
+# Archive directory (contains old/deprecated scripts)
+archive/
+
+# Test outputs
+test_*/
+*_test/
+tests/html/*.png
+tests/html/*.jpg
+tests/html/*.jpeg

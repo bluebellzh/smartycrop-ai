@@ -1,0 +1,300 @@
+"""
+Icon extraction endpoints
+"""
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, BackgroundTasks
+from fastapi.responses import StreamingResponse
+from typing import Optional
+import structlog
+
+from app.models.schemas import (
+    ExtractionRequest, JobResponse, JobStatusResponse, 
+    ExtractionResult, ErrorResponse, JobStatus
+)
+from app.core.auth import get_current_api_key
+from app.core.dependencies import get_db, get_redis
+from app.services.extraction import ExtractionService
+from app.services.storage import StorageService
+from app.core.exceptions import (
+    JobNotFoundError, InvalidImageError, 
+    ProcessingError, StorageError
+)
+
+logger = structlog.get_logger()
+router = APIRouter(prefix="/extractions")
+
+
+@router.post("/", response_model=JobResponse)
+async def create_extraction(
+    request: ExtractionRequest,
+    background_tasks: BackgroundTasks,
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends()
+):
+    """
+    Submit a new icon extraction job
+    
+    This endpoint accepts an image URL and optional parameters to extract icons.
+    The extraction is processed asynchronously, and you can poll the status endpoint
+    or provide a webhook URL for completion notification.
+    """
+    try:
+        # Create extraction job
+        job = await extraction_service.create_job(
+            db=db,
+            api_key_id=api_key.id,
+            image_url=str(request.image_url) if request.image_url else None,
+            grid_spec=request.grid,
+            export_formats=request.export_formats,
+            webhook_url=str(request.webhook_url) if request.webhook_url else None,
+            metadata=request.metadata
+        )
+        
+        # Queue for processing
+        background_tasks.add_task(
+            extraction_service.queue_job,
+            job_id=str(job.id)
+        )
+        
+        logger.info(
+            "Extraction job created",
+            job_id=str(job.id),
+            api_key_id=str(api_key.id)
+        )
+        
+        return JobResponse(
+            job_id=str(job.id),
+            status=JobStatus(job.status),
+            created_at=job.created_at,
+            updated_at=job.updated_at,
+            estimated_completion=extraction_service.estimate_completion_time(job)
+        )
+        
+    except InvalidImageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Failed to create extraction job", error=str(e))
+        raise HTTPException(status_code=500, detail="Failed to create extraction job")
+
+
+@router.post("/upload", response_model=JobResponse)
+async def create_extraction_upload(
+    file: UploadFile = File(...),
+    grid_rows: Optional[int] = None,
+    grid_cols: Optional[int] = None,
+    custom_grid_lines: Optional[str] = None,
+    export_formats: str = "png",
+    webhook_url: Optional[str] = None,
+    background_tasks: BackgroundTasks = BackgroundTasks(),
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends(),
+    storage_service: StorageService = Depends()
+):
+    """
+    Submit extraction job with direct file upload
+    
+    Upload an image file directly instead of providing a URL.
+    Supports PNG, JPEG, GIF, and WebP formats up to 50MB.
+    """
+    try:
+        # Validate file
+        if not file.content_type.startswith("image/"):
+            raise HTTPException(
+                status_code=400, 
+                detail="File must be an image"
+            )
+        
+        if file.size > 50 * 1024 * 1024:  # 50MB
+            raise HTTPException(
+                status_code=400,
+                detail="File size exceeds 50MB limit"
+            )
+        
+        # Upload to storage
+        file_key = await storage_service.upload_file(
+            file=file,
+            prefix=f"uploads/{api_key.id}"
+        )
+        
+        # Parse export formats
+        formats = [f.strip() for f in export_formats.split(",")]
+        
+        # Parse custom grid lines if provided
+        grid_spec = None
+        if grid_rows or grid_cols:
+            grid_spec = {"rows": grid_rows, "cols": grid_cols}
+            
+            # Add custom grid lines if provided
+            if custom_grid_lines:
+                try:
+                    import json
+                    custom_lines_data = json.loads(custom_grid_lines)
+                    grid_spec["custom_lines"] = custom_lines_data
+                except json.JSONDecodeError:
+                    logger.warning("Failed to parse custom grid lines", custom_grid_lines=custom_grid_lines)
+        
+        # Create job
+        job = await extraction_service.create_job(
+            db=db,
+            api_key_id=api_key.id,
+            image_key=file_key,
+            grid_spec=grid_spec,
+            export_formats=formats,
+            webhook_url=webhook_url
+        )
+        
+        # Queue for processing
+        background_tasks.add_task(
+            extraction_service.queue_job,
+            job_id=str(job.id)
+        )
+        
+        return JobResponse(
+            job_id=str(job.id),
+            status=JobStatus(job.status),
+            created_at=job.created_at,
+            updated_at=job.updated_at,
+            estimated_completion=extraction_service.estimate_completion_time(job)
+        )
+        
+    except StorageError as e:
+        raise HTTPException(status_code=500, detail="Failed to upload file")
+    except Exception as e:
+        logger.error("Failed to create extraction job from upload", error=str(e))
+        raise HTTPException(status_code=500, detail="Failed to process upload")
+
+
+@router.get("/{job_id}", response_model=JobStatusResponse)
+async def get_job_status(
+    job_id: str,
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends()
+):
+    """
+    Get extraction job status
+    
+    Poll this endpoint to check the status of your extraction job.
+    Once completed, the result_url will contain a link to the full results.
+    """
+    try:
+        job = await extraction_service.get_job(db, job_id, api_key.id)
+        
+        result_url = None
+        if job.status == JobStatus.COMPLETED.value:
+            result_url = f"/api/v1/extractions/{job_id}/results"
+        
+        return JobStatusResponse(
+            job_id=str(job.id),
+            status=JobStatus(job.status),
+            progress=job.progress,
+            created_at=job.created_at,
+            updated_at=job.updated_at,
+            estimated_completion=extraction_service.estimate_completion_time(job),
+            result_url=result_url,
+            error=job.error_message
+        )
+        
+    except JobNotFoundError:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+
+@router.get("/{job_id}/results", response_model=ExtractionResult)
+async def get_job_results(
+    job_id: str,
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends(),
+    storage_service: StorageService = Depends()
+):
+    """
+    Get extraction job results
+    
+    Returns detailed results including extracted icons, grid information,
+    and download URLs for different export formats.
+    """
+    try:
+        job = await extraction_service.get_job(db, job_id, api_key.id)
+        
+        if job.status != JobStatus.COMPLETED.value:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Job is not completed. Current status: {job.status}"
+            )
+        
+        # Get result data with presigned URLs
+        result = await extraction_service.get_job_results(
+            job, 
+            storage_service
+        )
+        
+        return result
+        
+    except JobNotFoundError:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+
+@router.delete("/{job_id}")
+async def cancel_job(
+    job_id: str,
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends()
+):
+    """
+    Cancel an extraction job
+    
+    Cancel a pending or processing job. Completed jobs cannot be cancelled.
+    """
+    try:
+        await extraction_service.cancel_job(db, job_id, api_key.id)
+        return {"message": "Job cancelled successfully"}
+        
+    except JobNotFoundError:
+        raise HTTPException(status_code=404, detail="Job not found")
+    except ProcessingError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/{job_id}/download/{format}")
+async def download_results(
+    job_id: str,
+    format: str,
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends(),
+    storage_service: StorageService = Depends()
+):
+    """
+    Download extraction results in specific format
+    
+    Stream the results directly in the requested format.
+    Supported formats: png (zip), svg (zip), sprite_sheet, zip (all formats).
+    """
+    try:
+        job = await extraction_service.get_job(db, job_id, api_key.id)
+        
+        if job.status != JobStatus.COMPLETED.value:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Job is not completed. Current status: {job.status}"
+            )
+        
+        # Get download stream
+        stream, content_type, filename = await extraction_service.get_download_stream(
+            job, format, storage_service
+        )
+        
+        return StreamingResponse(
+            stream,
+            media_type=content_type,
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
+        
+    except JobNotFoundError:
+        raise HTTPException(status_code=404, detail="Job not found")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

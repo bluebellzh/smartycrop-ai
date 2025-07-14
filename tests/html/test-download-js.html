@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Icon Download Test with JS</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { margin: 10px; padding: 10px; cursor: pointer; }
+        .status { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Icon Download Test with JavaScript</h1>
+    
+    <button onclick="testDownload('http://localhost:8000/api/v1/storage/local/results/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c01.png', 'icon_r01_c01.png')">
+        Download icon_r01_c01.png
+    </button>
+    
+    <button onclick="testFetch('http://localhost:8000/api/v1/storage/local/results/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c01.png')">
+        Test Fetch icon_r01_c01.png
+    </button>
+    
+    <div class="status" id="status"></div>
+    
+    <script>
+        function testDownload(url, filename) {
+            const status = document.getElementById('status');
+            status.innerHTML = 'Starting download...';
+            
+            fetch(url)
+                .then(response => {
+                    if (!response.ok) throw new Error('Network response was not ok');
+                    return response.blob();
+                })
+                .then(blob => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    status.innerHTML = 'Download completed!';
+                })
+                .catch(error => {
+                    status.innerHTML = 'Error: ' + error.message;
+                    console.error('Download error:', error);
+                });
+        }
+        
+        function testFetch(url) {
+            const status = document.getElementById('status');
+            status.innerHTML = 'Testing fetch...';
+            
+            fetch(url)
+                .then(response => {
+                    status.innerHTML = `
+                        <h3>Response Details:</h3>
+                        <p>Status: ${response.status}</p>
+                        <p>Headers:</p>
+                        <ul>
+                            ${Array.from(response.headers.entries()).map(([key, value]) => 
+                                `<li>${key}: ${value}</li>`
+                            ).join('')}
+                        </ul>
+                    `;
+                    return response.blob();
+                })
+                .then(blob => {
+                    status.innerHTML += `<p>Blob size: ${blob.size} bytes</p>`;
+                    status.innerHTML += `<p>Blob type: ${blob.type}</p>`;
+                })
+                .catch(error => {
+                    status.innerHTML = 'Error: ' + error.message;
+                    console.error('Fetch error:', error);
+                });
+        }
+    </script>
+</body>
+</html>
+</content>
+</invoke>

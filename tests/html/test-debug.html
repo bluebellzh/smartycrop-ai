@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Download</title>
+</head>
+<body>
+    <h1>Debug Icon Download</h1>
+    <button onclick="debugDownload()">Test Download</button>
+    <div id="log"></div>
+    
+    <script>
+        async function debugDownload() {
+            const log = document.getElementById('log');
+            const url = 'http://localhost:8000/api/v1/storage/local/results/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c01.png';
+            
+            log.innerHTML = '<h3>Testing download...</h3>';
+            
+            try {
+                // Test 1: Basic fetch
+                log.innerHTML += '<p>1. Testing fetch...</p>';
+                const response = await fetch(url);
+                log.innerHTML += `<p>   Status: ${response.status}</p>`;
+                log.innerHTML += `<p>   Headers: ${JSON.stringify(Object.fromEntries(response.headers))}</p>`;
+                
+                // Test 2: Get blob
+                log.innerHTML += '<p>2. Getting blob...</p>';
+                const blob = await response.blob();
+                log.innerHTML += `<p>   Blob size: ${blob.size} bytes</p>`;
+                log.innerHTML += `<p>   Blob type: ${blob.type}</p>`;
+                
+                // Test 3: Create download
+                log.innerHTML += '<p>3. Creating download...</p>';
+                const downloadUrl = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = downloadUrl;
+                link.download = 'test-icon.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(downloadUrl);
+                
+                log.innerHTML += '<p>✅ Download should have started!</p>';
+            } catch (error) {
+                log.innerHTML += `<p style="color: red;">❌ Error: ${error.message}</p>`;
+                console.error('Full error:', error);
+            }
+        }
+    </script>
+</body>
+</html>
+</content>

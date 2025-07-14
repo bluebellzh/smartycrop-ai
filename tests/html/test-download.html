@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Icon Download Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ccc; }
+        a { display: block; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>Icon Download Test</h1>
+    
+    <div class="test-section">
+        <h2>Storage Endpoint Downloads (with Content-Disposition header)</h2>
+        <a href="http://localhost:8000/api/v1/storage/local/results/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c01.png" download>
+            Download icon_r01_c01.png via Storage
+        </a>
+        <a href="http://localhost:8000/api/v1/storage/local/results/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c02.png" download>
+            Download icon_r01_c02.png via Storage
+        </a>
+    </div>
+    
+    <div class="test-section">
+        <h2>Direct Icon Endpoint Downloads</h2>
+        <a href="http://localhost:8000/api/v1/extractions/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c01.png" download>
+            Download icon_r01_c01.png via Direct
+        </a>
+        <a href="http://localhost:8000/api/v1/extractions/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c02.png" download>
+            Download icon_r01_c02.png via Direct
+        </a>
+    </div>
+    
+    <div class="test-section">
+        <h2>Zip Download</h2>
+        <a href="http://localhost:8000/api/v1/extractions/a6a1ae0c-8024-4915-90d0-fea72d919ad9/download" download>
+            Download All Icons as ZIP
+        </a>
+    </div>
+    
+    <div class="test-section">
+        <h2>Image Preview (with transparent background)</h2>
+        <div style="background: repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 20px 20px;">
+            <img src="http://localhost:8000/api/v1/storage/local/results/a6a1ae0c-8024-4915-90d0-fea72d919ad9/icons/icon_r01_c01.png" style="max-width: 200px;">
+        </div>
+    </div>
+</body>
+</html>
+</content>
+</invoke>
