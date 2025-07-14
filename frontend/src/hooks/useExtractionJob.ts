@@ -5,6 +5,7 @@ import { config } from '@/lib/config'
 import { useWebSocket } from './useWebSocket'
 import { parseErrorResponse, getErrorMessage, reportError } from '@/lib/errors'
 import type { GridConfig, ExtractionJob, ExtractionResult } from '@/types'
+import { ProcessingMode } from '@/types'
 
 export function useExtractionJob() {
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -71,7 +72,9 @@ export function useExtractionJob() {
 
   const submitExtraction = useCallback(async (
     file: File,
-    gridConfig: GridConfig
+    gridConfig: GridConfig,
+    mode: ProcessingMode = ProcessingMode.ICON_EXTRACTION,
+    backgroundColor?: string
   ): Promise<ExtractionJob> => {
     setIsSubmitting(true)
     
@@ -79,7 +82,11 @@ export function useExtractionJob() {
       const formData = new FormData()
       formData.append('file', file)
       
-      if (!gridConfig.isAutoDetected) {
+      // Add processing mode (commented out until backend supports it)
+      // formData.append('mode', mode)
+      
+      // Send grid configuration for icon mode
+      if (mode === ProcessingMode.ICON_EXTRACTION) {
         formData.append('grid_rows', gridConfig.rows.toString())
         formData.append('grid_cols', gridConfig.cols.toString())
         
@@ -87,6 +94,11 @@ export function useExtractionJob() {
         if (gridConfig.customGridLines) {
           formData.append('custom_grid_lines', JSON.stringify(gridConfig.customGridLines))
         }
+      }
+      
+      // Send background color for background replacement mode
+      if (mode === ProcessingMode.BACKGROUND_REPLACE && backgroundColor) {
+        formData.append('background_color', backgroundColor)
       }
       
       formData.append('export_formats', 'png,svg')

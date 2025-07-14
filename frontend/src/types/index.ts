@@ -1,8 +1,14 @@
 export interface GridConfig {
   rows: number
   cols: number
-  isAutoDetected: boolean
   customGridLines?: GridLines
+}
+
+export enum ProcessingMode {
+  ICON_EXTRACTION = 'icon',
+  PORTRAIT_REMOVAL = 'portrait',
+  OBJECT_SEGMENTATION = 'object',
+  BACKGROUND_REPLACE = 'background'
 }
 
 export interface GridLine {

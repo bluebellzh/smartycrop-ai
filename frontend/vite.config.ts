@@ -12,36 +12,28 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-      },
-    },
+    open: false,
   },
   build: {
-    target: 'esnext',
+    outDir: 'dist',
+    emptyOutDir: true,
     minify: 'terser',
     sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom'],
-          ui: ['@radix-ui/react-slot', '@radix-ui/react-label'],
+          ui: ['@radix-ui/react-dialog', '@radix-ui/react-label', '@radix-ui/react-select'],
           icons: ['lucide-react'],
-          utils: ['axios', 'clsx', 'tailwind-merge']
-        }
-      }
-    }
+          utils: ['axios', 'clsx', 'tailwind-merge'],
+        },
+      },
+    },
   },
-  optimizeDeps: {
-    include: [
-      'react',
-      'react-dom',
-      'axios',
-      'react-hot-toast',
-      'react-dropzone',
-      'lucide-react'
-    ]
-  }
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
+    css: true,
+  },
 })

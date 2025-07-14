@@ -9,7 +9,6 @@ import {
   Grid2x2, 
   LayoutGrid, 
   RotateCcw, 
-  Wand2,
   Info,
   ChevronLeft,
   ChevronRight,
@@ -53,7 +52,7 @@ export function GridConfigurator({ imageUrl, onConfigComplete, onBack, isProcess
       if (saved) {
         const settings = JSON.parse(saved)
         return {
-          gridConfig: settings.gridConfig || { rows: 3, cols: 3, isAutoDetected: false },
+          gridConfig: settings.gridConfig || { rows: 3, cols: 3 },
           gridLines: settings.gridLines || { horizontal: [], vertical: [] },
           showGuides: settings.showGuides !== undefined ? settings.showGuides : true,
           lastUsed: settings.lastUsed
@@ -63,7 +62,7 @@ export function GridConfigurator({ imageUrl, onConfigComplete, onBack, isProcess
       console.warn('Failed to load saved grid settings for image:', error)
     }
     return {
-      gridConfig: { rows: 3, cols: 3, isAutoDetected: false },
+      gridConfig: { rows: 3, cols: 3 },
       gridLines: { horizontal: [], vertical: [] },
       showGuides: true,
       lastUsed: null
@@ -103,7 +102,7 @@ export function GridConfigurator({ imageUrl, onConfigComplete, onBack, isProcess
   // Clear saved settings for this image
   const clearSavedSettings = () => {
     localStorage.removeItem(imageKey)
-    setGridConfig({ rows: 3, cols: 3, isAutoDetected: false })
+    setGridConfig({ rows: 3, cols: 3 })
     generateGridLines(3, 3, false)
     setShowGuides(true)
     setSettingsSaved(false)
@@ -163,22 +162,16 @@ export function GridConfigurator({ imageUrl, onConfigComplete, onBack, isProcess
 
   // Handle preset selection
   const handlePresetSelect = (rows: number, cols: number) => {
-    setGridConfig({ rows, cols, isAutoDetected: false })
+    setGridConfig({ rows, cols })
   }
 
   // Handle manual input
   const handleManualInput = (field: 'rows' | 'cols', value: string) => {
     const num = parseInt(value) || 1
     const clamped = Math.max(1, Math.min(20, num))
-    setGridConfig(prev => ({ ...prev, [field]: clamped, isAutoDetected: false }))
+    setGridConfig(prev => ({ ...prev, [field]: clamped }))
   }
 
-  // Handle auto-detect (mock implementation)
-  const handleAutoDetect = () => {
-    // In a real implementation, this would call the backend API
-    // For now, we'll just set a default grid
-    setGridConfig({ rows: 4, cols: 4, isAutoDetected: true })
-  }
 
   // Handle grid line dragging
   const handleMouseDown = (lineId: string) => {
@@ -375,34 +368,6 @@ export function GridConfigurator({ imageUrl, onConfigComplete, onBack, isProcess
 
         {/* Configuration Panel */}
         <div className="space-y-6">
-          {/* Auto-detect */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Wand2 className="h-5 w-5" />
-                Auto-Detect Grid
-              </CardTitle>
-              <CardDescription>
-                Let AI detect the grid automatically
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button 
-                onClick={handleAutoDetect} 
-                className="w-full"
-                variant={gridConfig.isAutoDetected ? "default" : "outline"}
-              >
-                {gridConfig.isAutoDetected ? "Grid Auto-Detected" : "Auto-Detect Grid"}
-              </Button>
-              {gridConfig.isAutoDetected && (
-                <p className="text-sm text-muted-foreground mt-2 flex items-center gap-1">
-                  <Info className="h-3 w-3" />
-                  You can still adjust the grid manually
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
           {/* Preset Grids */}
           <Card>
             <CardHeader>
@@ -418,8 +383,7 @@ export function GridConfigurator({ imageUrl, onConfigComplete, onBack, isProcess
                     key={preset.label}
                     variant={
                       gridConfig.rows === preset.rows && 
-                      gridConfig.cols === preset.cols && 
-                      !gridConfig.isAutoDetected 
+                      gridConfig.cols === preset.cols 
                         ? "default" 
                         : "outline"
                     }
@@ -529,10 +493,6 @@ export function GridConfigurator({ imageUrl, onConfigComplete, onBack, isProcess
                 <li className="flex items-start gap-2">
                   <span className="text-primary mt-1">•</span>
                   Use preset sizes for common icon grids
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-primary mt-1">•</span>
-                  Auto-detect works best with clear grid boundaries
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-primary mt-1">•</span>

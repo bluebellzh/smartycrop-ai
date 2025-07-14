@@ -1,0 +1,104 @@
+{
+  "app": {
+    "title": "图标提取专业版",
+    "description": "提取图标、移除背景、替换颜色"
+  },
+  "nav": {
+    "language": "语言",
+    "settings": "设置",
+    "help": "帮助"
+  },
+  "modes": {
+    "title": "选择处理模式",
+    "icon": "图标提取",
+    "iconDesc": "从网格布局提取图标",
+    "portrait": "人像抠图",
+    "portraitDesc": "移除人像背景",
+    "object": "物体分割",
+    "objectDesc": "从图片中提取物体",
+    "background": "背景替换",
+    "backgroundDesc": "替换图片背景"
+  },
+  "upload": {
+    "dragDrop": "拖拽图片到这里",
+    "clickSelect": "或点击选择文件",
+    "supportedFormats": "支持 JPG, PNG, WEBP • 最大 10MB",
+    "processing": "处理中...",
+    "uploading": "上传中...",
+    "title": "上传图片"
+  },
+  "grid": {
+    "title": "配置网格",
+    "manualInput": "手动输入网格",
+    "manualInputDesc": "设置自定义网格尺寸",
+    "presetSizes": "预设网格尺寸",
+    "presetSizesDesc": "选择常用网格布局",
+    "rows": "行数",
+    "cols": "列数",
+    "reset": "重置网格",
+    "showGuides": "显示网格辅助线",
+    "hideGuides": "隐藏网格辅助线",
+    "tips": "提示",
+    "tip1": "拖动网格线微调位置",
+    "tip2": "使用预设尺寸处理常见图标网格",
+    "tip3": "切换网格辅助线以获得更好的可见性"
+  },
+  "background": {
+    "title": "选择背景颜色",
+    "description": "为您的图片选择背景颜色",
+    "presets": {
+      "white": "白色",
+      "blue": "蓝色",
+      "red": "红色",
+      "gray": "灰色",
+      "custom": "自定义"
+    },
+    "showPicker": "显示自定义颜色选择器",
+    "hidePicker": "隐藏自定义颜色选择器",
+    "currentSelection": "当前选择"
+  },
+  "results": {
+    "title": "结果",
+    "download": "下载",
+    "downloadAll": "全部下载",
+    "downloadSelected": "下载选中",
+    "selectAll": "全选",
+    "deselectAll": "取消全选",
+    "processing": "正在处理 {{current}} / {{total}}",
+    "completed": "已完成",
+    "formats": "格式",
+    "zipDownload": "下载为 ZIP",
+    "spriteSheet": "下载精灵图"
+  },
+  "processing": {
+    "title": "正在处理您的图片",
+    "uploadingImage": "上传图片中",
+    "applyingGrid": "应用网格配置",
+    "extractingIcons": "提取图标中",
+    "removingBackground": "移除背景中",
+    "segmentingObject": "分割物体中",
+    "replacingBackground": "替换背景中",
+    "generatingResults": "生成结果中",
+    "estimatedTime": "预计剩余时间",
+    "progress": "进度"
+  },
+  "errors": {
+    "uploadFailed": "上传失败",
+    "fileTooLarge": "文件大小超过 10MB",
+    "unsupportedFormat": "不支持的文件格式",
+    "processingFailed": "处理失败",
+    "networkError": "网络错误，请重试",
+    "unknownError": "发生未知错误",
+    "retry": "重试"
+  },
+  "buttons": {
+    "back": "返回",
+    "next": "下一步",
+    "continue": "继续",
+    "startNew": "开始新的",
+    "cancel": "取消",
+    "close": "关闭",
+    "save": "保存",
+    "reset": "重置"
+  }
+}
