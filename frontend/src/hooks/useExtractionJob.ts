@@ -82,8 +82,8 @@ export function useExtractionJob() {
       const formData = new FormData()
       formData.append('file', file)
       
-      // Add processing mode (commented out until backend supports it)
-      // formData.append('mode', mode)
+      // Add processing mode
+      formData.append('mode', mode)
       
       // Send grid configuration for icon mode
       if (mode === ProcessingMode.ICON_EXTRACTION) {

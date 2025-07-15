@@ -47,7 +47,7 @@ export function ImageUploader({ onImageSelect, onBack }: ImageUploaderProps) {
     maxSize: 50 * 1024 * 1024, // 50MB
     validator: (file) => {
       // Block HEIC files with helpful message
-      if (file.name.toLowerCase().endsWith('.heic') || file.name.toLowerCase().endsWith('.heif')) {
+      if (file?.name && (file.name.toLowerCase().endsWith('.heic') || file.name.toLowerCase().endsWith('.heif'))) {
         return {
           code: 'unsupported-format',
           message: 'HEIC files are not supported yet. Please convert to JPEG/PNG or use a different image.'
