@@ -73,8 +73,7 @@ export function useExtractionJob() {
   const submitExtraction = useCallback(async (
     file: File,
     gridConfig: GridConfig,
-    mode: ProcessingMode = ProcessingMode.ICON_EXTRACTION,
-    backgroundColor?: string
+    mode: ProcessingMode = ProcessingMode.ICON_EXTRACTION
   ): Promise<ExtractionJob> => {
     setIsSubmitting(true)
     
@@ -96,10 +95,8 @@ export function useExtractionJob() {
         }
       }
       
-      // Send background color for background replacement mode
-      if (mode === ProcessingMode.BACKGROUND_REPLACE && backgroundColor) {
-        formData.append('background_color', backgroundColor)
-      }
+      // Note: Background replacement is now handled by the two-phase process
+      // (removeBackground + applyBackground) instead of the extraction job
       
       formData.append('export_formats', 'png,svg')
 

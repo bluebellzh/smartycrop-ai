@@ -44,8 +44,11 @@
     "tip3": "切换网格辅助线以获得更好的可见性"
   },
   "background": {
-    "title": "选择背景颜色",
-    "description": "为您的图片选择背景颜色",
+    "title": "选择背景",
+    "description": "选择颜色、图案或上传图片",
+    "colorTab": "颜色",
+    "patternTab": "图案",
+    "imageTab": "图片",
     "presets": {
       "white": "白色",
       "blue": "蓝色",
@@ -55,7 +58,24 @@
     },
     "showPicker": "显示自定义颜色选择器",
     "hidePicker": "隐藏自定义颜色选择器",
-    "currentSelection": "当前选择"
+    "currentSelection": "当前选择",
+    "uploadPrompt": "点击上传背景图片",
+    "uploadHint": "支持 PNG, JPG, WEBP 最大 10MB",
+    "selectImage": "选择图片",
+    "changeImage": "更换图片",
+    "preview": "预览"
+  },
+  "backgroundPreview": {
+    "title": "背景移除成功",
+    "description": "查看结果并继续选择新背景",
+    "stepTitle": "预览",
+    "qualityCheck": "请检查背景是否已完全移除。如果边缘有问题或残留背景，您可以重新上传并再试一次。",
+    "reupload": "重新上传图片",
+    "continue": "继续选择背景",
+    "nextSteps": "下一步",
+    "step1": "从预设颜色中选择或创建自定义颜色",
+    "step2": "选择各种图案，如条纹、圆点或渐变",
+    "step3": "上传您自己的背景图片以获得自定义外观"
   },
   "results": {
     "title": "结果",
@@ -75,7 +95,8 @@
     "uploadingImage": "上传图片中",
     "applyingGrid": "应用网格配置",
     "extractingIcons": "提取图标中",
-    "removingBackground": "移除背景中",
+    "removingBackground": "正在移除背景...",
+    "removingBackgroundDesc": "这可能需要一些时间，请稍候。",
     "segmentingObject": "分割物体中",
     "replacingBackground": "替换背景中",
     "generatingResults": "生成结果中",
@@ -87,6 +108,8 @@
     "fileTooLarge": "文件大小超过 10MB",
     "unsupportedFormat": "不支持的文件格式",
     "processingFailed": "处理失败",
+    "backgroundRemovalFailed": "背景移除失败，请重试。",
+    "backgroundApplicationFailed": "背景应用失败，请重试。",
     "networkError": "网络错误，请重试",
     "unknownError": "发生未知错误",
     "retry": "重试"
@@ -95,6 +118,7 @@
     "back": "返回",
     "next": "下一步",
     "continue": "继续",
+    "apply": "应用背景",
     "startNew": "开始新的",
     "cancel": "取消",
     "close": "关闭",

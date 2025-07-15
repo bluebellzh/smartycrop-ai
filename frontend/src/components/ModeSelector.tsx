@@ -1,5 +1,5 @@
 import React from 'react'
-import { Grid3x3, User, Box, Palette } from 'lucide-react'
+import { Grid3x3, User, Box, Palette, Shirt } from 'lucide-react'
 import { ProcessingMode } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -32,6 +32,12 @@ const modes = [
     icon: Palette, 
     label: 'Background Replace',
     description: 'Replace image backgrounds'
+  },
+  { 
+    id: ProcessingMode.VIRTUAL_TRYON, 
+    icon: Shirt, 
+    label: 'Virtual Try-On',
+    description: 'Try on clothes virtually'
   }
 ]
 
@@ -39,7 +45,7 @@ export const ModeSelector: React.FC<ModeSelectorProps> = ({ mode, onChange }) =>
   return (
     <div className="w-full p-6">
       <h2 className="text-2xl font-semibold mb-6 text-center">Select Processing Mode</h2>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {modes.map(({ id, icon: Icon, label, description }) => (
           <button
             key={id}

@@ -8,8 +8,12 @@ import structlog
 
 from app.models.schemas import (
     ExtractionRequest, JobResponse, JobStatusResponse, 
-    ExtractionResult, ErrorResponse, JobStatus
+    ExtractionResult, ErrorResponse, JobStatus,
+    BackgroundRemovalRequest, BackgroundRemovalResponse,
+    BackgroundApplyRequest, BackgroundApplyResponse,
+    ProcessingStep
 )
+from app.models.database import ProcessingStepEnum
 from app.core.auth import get_current_api_key
 from app.core.dependencies import get_db, get_redis
 from app.services.extraction import ExtractionService
@@ -47,7 +51,9 @@ async def create_extraction(
             grid_spec=request.grid,
             export_formats=request.export_formats,
             webhook_url=str(request.webhook_url) if request.webhook_url else None,
-            metadata=request.metadata
+            metadata=request.metadata,
+            processing_step=request.processing_step,
+            background_config=request.background_config.dict() if request.background_config else None
         )
         
         # Queue for processing
@@ -64,7 +70,7 @@ async def create_extraction(
         
         return JobResponse(
             job_id=str(job.id),
-            status=JobStatus(job.status),
+            status=JobStatus(job.status.value),
             created_at=job.created_at,
             updated_at=job.updated_at,
             estimated_completion=extraction_service.estimate_completion_time(job)
@@ -152,7 +158,7 @@ async def create_extraction_upload(
         
         return JobResponse(
             job_id=str(job.id),
-            status=JobStatus(job.status),
+            status=JobStatus(job.status.value),
             created_at=job.created_at,
             updated_at=job.updated_at,
             estimated_completion=extraction_service.estimate_completion_time(job)
@@ -182,18 +188,25 @@ async def get_job_status(
         job = await extraction_service.get_job(db, job_id, api_key.id)
         
         result_url = None
+        intermediate_result_url = None
+        
         if job.status == JobStatus.COMPLETED.value:
             result_url = f"/api/v1/extractions/{job_id}/results"
+            
+            # Check if this is a background removal job with intermediate result
+            if job.processing_step == ProcessingStepEnum.REMOVE and job.intermediate_result:
+                intermediate_result_url = job.intermediate_result.get("preview_url")
         
         return JobStatusResponse(
             job_id=str(job.id),
-            status=JobStatus(job.status),
+            status=JobStatus(job.status.value),
             progress=job.progress,
             created_at=job.created_at,
             updated_at=job.updated_at,
             estimated_completion=extraction_service.estimate_completion_time(job),
             result_url=result_url,
-            error=job.error_message
+            error=job.error_message,
+            intermediate_result_url=intermediate_result_url
         )
         
     except JobNotFoundError:
@@ -298,3 +311,125 @@ async def download_results(
         raise HTTPException(status_code=404, detail="Job not found")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/remove-background", response_model=BackgroundRemovalResponse)
+async def remove_background(
+    request: BackgroundRemovalRequest,
+    background_tasks: BackgroundTasks,
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends()
+):
+    """
+    Remove background from an image
+    
+    This endpoint processes an image to remove its background, returning a PNG
+    with transparency. The result can be used with the apply-background endpoint
+    to add different backgrounds without reprocessing.
+    """
+    try:
+        # Create extraction job for background removal
+        job = await extraction_service.create_background_removal_job(
+            db=db,
+            api_key_id=api_key.id,
+            image_url=str(request.image_url) if request.image_url else None,
+            image_key=request.image_key,
+            output_format=request.output_format,
+            quality=request.quality,
+            webhook_url=str(request.webhook_url) if request.webhook_url else None,
+            metadata=request.metadata
+        )
+        
+        # Queue for processing
+        background_tasks.add_task(
+            extraction_service.queue_background_removal,
+            job_id=str(job.id)
+        )
+        
+        logger.info(
+            "Background removal job created",
+            job_id=str(job.id),
+            api_key_id=str(api_key.id)
+        )
+        
+        return BackgroundRemovalResponse(
+            job_id=str(job.id),
+            status=JobStatus(job.status.value),
+            created_at=job.created_at,
+            estimated_completion=extraction_service.estimate_completion_time(job)
+        )
+        
+    except InvalidImageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Failed to create background removal job", error=str(e))
+        raise HTTPException(status_code=500, detail="Failed to create background removal job")
+
+
+@router.post("/apply-background", response_model=BackgroundApplyResponse)
+async def apply_background(
+    request: BackgroundApplyRequest,
+    background_tasks: BackgroundTasks,
+    api_key = Depends(get_current_api_key),
+    db = Depends(get_db),
+    extraction_service: ExtractionService = Depends()
+):
+    """
+    Apply background to a processed image
+    
+    This endpoint applies a new background (color, gradient, pattern, or image)
+    to an image that has already had its background removed. This allows changing
+    backgrounds without reprocessing the original image.
+    """
+    try:
+        # Verify parent job exists and belongs to the API key
+        parent_job = await extraction_service.get_job(db, request.job_id, api_key.id)
+        
+        # Verify parent job has intermediate result
+        if not parent_job.intermediate_result:
+            raise HTTPException(
+                status_code=400,
+                detail="Parent job does not have a background-removed result"
+            )
+        
+        # Create new job for background application
+        job = await extraction_service.create_background_apply_job(
+            db=db,
+            api_key_id=api_key.id,
+            parent_job_id=parent_job.id,
+            background_config=request.background.dict(),
+            output_format=request.output_format,
+            quality=request.quality,
+            webhook_url=str(request.webhook_url) if request.webhook_url else None,
+            metadata=request.metadata
+        )
+        
+        # Queue for processing
+        background_tasks.add_task(
+            extraction_service.queue_background_apply,
+            job_id=str(job.id)
+        )
+        
+        logger.info(
+            "Background apply job created",
+            job_id=str(job.id),
+            parent_job_id=str(parent_job.id),
+            api_key_id=str(api_key.id)
+        )
+        
+        return BackgroundApplyResponse(
+            job_id=str(job.id),
+            parent_job_id=str(parent_job.id),
+            status=JobStatus(job.status.value),
+            created_at=job.created_at,
+            estimated_completion=extraction_service.estimate_completion_time(job)
+        )
+        
+    except JobNotFoundError:
+        raise HTTPException(status_code=404, detail="Parent job not found")
+    except InvalidImageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Failed to create background apply job", error=str(e))
+        raise HTTPException(status_code=500, detail="Failed to create background apply job")

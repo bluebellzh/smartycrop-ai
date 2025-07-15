@@ -44,8 +44,11 @@
     "tip3": "Toggle grid guides for better visibility"
   },
   "background": {
-    "title": "Select Background Color",
-    "description": "Choose a background color for your image",
+    "title": "Select Background",
+    "description": "Choose a color, pattern, or upload an image",
+    "colorTab": "Color",
+    "patternTab": "Pattern",
+    "imageTab": "Image",
     "presets": {
       "white": "White",
       "blue": "Blue",
@@ -55,7 +58,24 @@
     },
     "showPicker": "Show Custom Color Picker",
     "hidePicker": "Hide Custom Color Picker",
-    "currentSelection": "Current selection"
+    "currentSelection": "Current selection",
+    "uploadPrompt": "Click to upload a background image",
+    "uploadHint": "PNG, JPG, WEBP up to 10MB",
+    "selectImage": "Select Image",
+    "changeImage": "Change Image",
+    "preview": "Preview"
+  },
+  "backgroundPreview": {
+    "title": "Background Removed Successfully",
+    "description": "Review the result and continue to select a new background",
+    "stepTitle": "Preview",
+    "qualityCheck": "Please check if the background was removed cleanly. If there are issues with the edges or remaining background, you can re-upload and try again.",
+    "reupload": "Re-upload Image",
+    "continue": "Continue to Select Background",
+    "nextSteps": "Next Steps",
+    "step1": "Choose from preset colors or create a custom color",
+    "step2": "Select from various patterns like stripes, dots, or gradients",
+    "step3": "Upload your own background image for a custom look"
   },
   "results": {
     "title": "Results",
@@ -75,7 +95,8 @@
     "uploadingImage": "Uploading image",
     "applyingGrid": "Applying grid configuration",
     "extractingIcons": "Extracting icons",
-    "removingBackground": "Removing background",
+    "removingBackground": "Removing Background...",
+    "removingBackgroundDesc": "This may take a moment. Please wait.",
     "segmentingObject": "Segmenting object",
     "replacingBackground": "Replacing background",
     "generatingResults": "Generating results",
@@ -87,6 +108,8 @@
     "fileTooLarge": "File size exceeds 10MB",
     "unsupportedFormat": "Unsupported file format",
     "processingFailed": "Processing failed",
+    "backgroundRemovalFailed": "Failed to remove background. Please try again.",
+    "backgroundApplicationFailed": "Failed to apply background. Please try again.",
     "networkError": "Network error. Please try again.",
     "unknownError": "An unknown error occurred",
     "retry": "Retry"
@@ -95,6 +118,7 @@
     "back": "Back",
     "next": "Next",
     "continue": "Continue",
+    "apply": "Apply Background",
     "startNew": "Start New",
     "cancel": "Cancel",
     "close": "Close",

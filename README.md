@@ -177,7 +177,8 @@ iconExtractor/
 └── 📚 docs/                         # Enhanced Documentation
     ├── AI_FEATURES.md              # AI system documentation
     ├── CUSTOM_GRID.md              # Grid positioning guide
-    └── PERFORMANCE.md              # AI performance benchmarks
+    ├── PERFORMANCE.md              # AI performance benchmarks
+    └── background-replace-flow-redesign.md # Background replace flow redesign
 ```
 
 ## ✨ Enhanced Features

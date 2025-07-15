@@ -20,9 +20,18 @@ try:
     from rembg import remove, new_session
     REMBG_AVAILABLE = True
     logger.info("✅ rembg is available for AI processing")
-except ImportError:
+except ImportError as e:
     REMBG_AVAILABLE = False
     logger.warning("⚠️ rembg not available - install with: pip install rembg")
+    logger.debug(f"Import error: {e}")
+except Exception as e:
+    # Handle LZMA or other issues
+    REMBG_AVAILABLE = False
+    if "_lzma" in str(e):
+        logger.warning("⚠️ LZMA module issue detected. Models will download on first use.")
+        logger.warning("   To fix: brew install xz && pyenv install 3.10.9 --force")
+    else:
+        logger.warning(f"⚠️ rembg initialization error: {e}")
 
 class AIProcessor:
     """Handles AI-powered image processing"""

@@ -8,7 +8,8 @@ export enum ProcessingMode {
   ICON_EXTRACTION = 'icon',
   PORTRAIT_REMOVAL = 'portrait',
   OBJECT_SEGMENTATION = 'object',
-  BACKGROUND_REPLACE = 'background'
+  BACKGROUND_REPLACE = 'background',
+  VIRTUAL_TRYON = 'tryon'
 }
 
 export interface GridLine {
@@ -53,5 +54,39 @@ export interface ExtractionResult {
   downloadUrls: {
     zipAll?: string
     spriteSheet?: string
+  }
+}
+
+export type BackgroundType = 'color' | 'gradient' | 'pattern' | 'image'
+
+export interface BackgroundConfig {
+  type: BackgroundType
+  value?: string
+  gradientStart?: string
+  gradientEnd?: string
+  gradientDirection?: 'vertical' | 'horizontal' | 'diagonal'
+  patternType?: 'stripes' | 'dots' | 'grid'
+  patternColor?: string
+  patternSize?: number
+  imageFile?: File
+  imageBlur?: number
+}
+
+export interface BackgroundRemovalResult {
+  jobId: string
+  processedImageUrl: string
+  metadata?: {
+    width: number
+    height: number
+    format: string
+  }
+}
+
+export interface BackgroundApplicationResult {
+  jobId: string
+  finalImageUrl: string
+  metadata?: {
+    backgroundType: BackgroundType
+    processingTime: number
   }
 }

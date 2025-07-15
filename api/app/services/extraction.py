@@ -10,11 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, and_
 from fastapi import UploadFile
 
-from app.models.database import ExtractionJob, ApiKey, JobStatusEnum
+from app.models.database import ExtractionJob, ApiKey, JobStatusEnum, ProcessingStepEnum
 from app.models.schemas import JobStatus, ExtractionResult, IconInfo, ExportFormat
 from app.core.exceptions import JobNotFoundError, InvalidImageError, ProcessingError
 from app.core.redis import cache
 from worker.tasks.extraction import process_extraction
+from worker.tasks.background import process_background_removal, process_background_apply
 
 logger = structlog.get_logger()
 
@@ -35,7 +36,9 @@ class ExtractionService:
         grid_spec: Optional[Dict[str, int]] = None,
         export_formats: Optional[List[str]] = None,
         webhook_url: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
+        processing_step: Optional[ProcessingStepEnum] = None,
+        background_config: Optional[Dict[str, Any]] = None
     ) -> ExtractionJob:
         """Create a new extraction job"""
         
@@ -60,6 +63,7 @@ class ExtractionService:
         job = ExtractionJob(
             api_key_id=api_key_id,
             status=JobStatusEnum.PENDING,
+            processing_step=processing_step or ProcessingStepEnum.SINGLE,
             image_url=image_url,
             image_key=image_key,
             grid_rows=grid_spec.get("rows") if grid_spec else None,
@@ -68,6 +72,7 @@ class ExtractionService:
             export_formats=export_formats,
             webhook_url=webhook_url,
             user_metadata=metadata,
+            background_config=background_config,
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow(),
         )
@@ -82,7 +87,8 @@ class ExtractionService:
             api_key_id=str(api_key_id),
             has_image_url=bool(image_url),
             has_image_key=bool(image_key),
-            grid_spec=grid_spec
+            grid_spec=grid_spec,
+            processing_step=str(processing_step or ProcessingStepEnum.SINGLE)
         )
         
         return job
@@ -362,3 +368,128 @@ class ExtractionService:
             "application/zip",
             f"extraction_{job.id}.zip"
         )
+    
+    async def create_background_removal_job(
+        self,
+        db: AsyncSession,
+        api_key_id: UUID,
+        image_url: Optional[str] = None,
+        image_key: Optional[str] = None,
+        output_format: str = "png",
+        quality: int = 95,
+        webhook_url: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> ExtractionJob:
+        """Create a new background removal job"""
+        
+        # Validate input
+        if not image_url and not image_key:
+            raise InvalidImageError("Either image_url or image_key must be provided")
+        
+        # Create job record
+        job = ExtractionJob(
+            api_key_id=api_key_id,
+            status=JobStatusEnum.PENDING,
+            processing_step=ProcessingStepEnum.REMOVE,
+            image_url=image_url,
+            image_key=image_key,
+            export_formats=[output_format],
+            webhook_url=webhook_url,
+            user_metadata=metadata or {},
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow(),
+        )
+        
+        db.add(job)
+        await db.flush()
+        await db.commit()
+        
+        logger.info(
+            "Created background removal job",
+            job_id=str(job.id),
+            api_key_id=str(api_key_id),
+            output_format=output_format
+        )
+        
+        return job
+    
+    async def create_background_apply_job(
+        self,
+        db: AsyncSession,
+        api_key_id: UUID,
+        parent_job_id: UUID,
+        background_config: Dict[str, Any],
+        output_format: str = "png",
+        quality: int = 95,
+        webhook_url: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> ExtractionJob:
+        """Create a new background apply job"""
+        
+        # Create job record
+        job = ExtractionJob(
+            api_key_id=api_key_id,
+            status=JobStatusEnum.PENDING,
+            processing_step=ProcessingStepEnum.APPLY,
+            parent_job_id=parent_job_id,
+            background_config=background_config,
+            export_formats=[output_format],
+            webhook_url=webhook_url,
+            user_metadata=metadata or {},
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow(),
+        )
+        
+        db.add(job)
+        await db.flush()
+        await db.commit()
+        
+        logger.info(
+            "Created background apply job",
+            job_id=str(job.id),
+            parent_job_id=str(parent_job_id),
+            api_key_id=str(api_key_id),
+            background_type=background_config.get("background_type")
+        )
+        
+        return job
+    
+    async def queue_background_removal(self, job_id: str):
+        """Queue background removal job for processing"""
+        try:
+            # Submit to Celery
+            task = process_background_removal.delay(job_id)
+            
+            logger.info(
+                "Queued background removal job",
+                job_id=job_id,
+                celery_task_id=task.id
+            )
+            
+        except Exception as e:
+            logger.error(
+                "Failed to queue background removal job",
+                job_id=job_id,
+                error=str(e)
+            )
+            raise ProcessingError(f"Failed to queue job: {str(e)}")
+    
+    async def queue_background_apply(self, job_id: str):
+        """Queue background apply job for processing"""
+        try:
+            # Submit to Celery
+            task = process_background_apply.delay(job_id)
+            
+            logger.info(
+                "Queued background apply job",
+                job_id=job_id,
+                celery_task_id=task.id
+            )
+            
+        except Exception as e:
+            logger.error(
+                "Failed to queue background apply job",
+                job_id=job_id,
+                error=str(e)
+            )
+            raise ProcessingError(f"Failed to queue job: {str(e)}")

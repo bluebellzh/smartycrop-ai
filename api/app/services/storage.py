@@ -103,6 +103,24 @@ class StorageService:
             )
             raise StorageError(f"Failed to upload file: {str(e)}")
     
+    async def upload_data(
+        self,
+        data: bytes,
+        key: str,
+        content_type: str = "application/octet-stream",
+        metadata: Optional[Dict[str, str]] = None
+    ):
+        """
+        Upload data directly to storage (alias for upload_file_content)
+        
+        Args:
+            data: Data content as bytes
+            key: Storage key/path
+            content_type: MIME type of the content
+            metadata: Additional metadata to store with the file
+        """
+        return await self.upload_file_content(data, key, content_type, metadata)
+    
     async def upload_file_content(
         self,
         content: bytes,

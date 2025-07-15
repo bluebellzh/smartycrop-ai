@@ -2,13 +2,30 @@
 Database models using SQLAlchemy
 """
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, JSON, Float, Integer, Boolean, ForeignKey, Index
+from sqlalchemy import Column, String, DateTime, JSON, Float, Integer, Boolean, ForeignKey, Index, Enum
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
+import enum
 
 Base = declarative_base()
+
+
+class JobStatusEnum(enum.Enum):
+    """Job status enumeration"""
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class ProcessingStepEnum(enum.Enum):
+    """Processing step for two-phase background replacement"""
+    REMOVE = "remove"
+    APPLY = "apply"
+    SINGLE = "single"  # For backward compatibility
 
 
 class ExtractionJob(Base):
@@ -16,7 +33,7 @@ class ExtractionJob(Base):
     __tablename__ = "extraction_jobs"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    status = Column(String(20), nullable=False, index=True)
+    status = Column(Enum(JobStatusEnum), nullable=False, index=True)
     
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -33,6 +50,12 @@ class ExtractionJob(Base):
     export_formats = Column(JSON, default=list)
     webhook_url = Column(String(1000))
     
+    # Background replacement fields
+    processing_step = Column(Enum(ProcessingStepEnum), default=ProcessingStepEnum.SINGLE)
+    intermediate_result = Column(JSON)  # Stores background-removed image data
+    background_config = Column(JSON)  # Stores background configuration
+    parent_job_id = Column(UUID(as_uuid=True), ForeignKey("extraction_jobs.id"))  # For linked jobs
+    
     # Progress tracking
     progress = Column(Float, default=0.0)
     processing_time_ms = Column(Integer)
@@ -44,14 +67,17 @@ class ExtractionJob(Base):
     # Metadata
     user_metadata = Column(JSON)
     api_key_id = Column(UUID(as_uuid=True), ForeignKey("api_keys.id"))
+    celery_task_id = Column(String(200))  # Added missing field
     
     # Relationships
     api_key = relationship("ApiKey", back_populates="jobs")
+    parent_job = relationship("ExtractionJob", remote_side=[id], backref="child_jobs")
     
     # Indexes
     __table_args__ = (
         Index("idx_job_status_created", "status", "created_at"),
         Index("idx_job_api_key", "api_key_id", "created_at"),
+        Index("idx_job_parent", "parent_job_id"),
     )
 
 
@@ -60,7 +86,7 @@ class BatchJob(Base):
     __tablename__ = "batch_jobs"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    status = Column(String(20), nullable=False, index=True)
+    status = Column(Enum(JobStatusEnum), nullable=False, index=True)
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
