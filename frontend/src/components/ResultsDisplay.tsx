@@ -14,10 +14,15 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
   const [copiedIcon, setCopiedIcon] = useState<string | null>(null)
   const [selectedIcons, setSelectedIcons] = useState<Set<string>>(new Set())
   
+  // Handle both icon extraction results and AI processing results
+  const isIconMode = result.icons && result.icons.length > 0
+  const isAIMode = 'processedImage' in result
+  
   console.log('ResultsDisplay rendering with:', {
+    mode: isIconMode ? 'icon' : (isAIMode ? 'ai' : 'unknown'),
     gridInfo: result.gridInfo,
-    iconCount: result.icons.length,
-    icons: result.icons.map(i => i.name)
+    iconCount: result.icons?.length || 0,
+    processedImage: (result as any).processedImage
   })
 
   const handleCopyName = (name: string) => {
@@ -85,13 +90,70 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
   }
 
   const selectAll = () => {
-    setSelectedIcons(new Set(result.icons.map(icon => icon.name)))
+    if (result.icons) {
+      setSelectedIcons(new Set(result.icons.map(icon => icon.name)))
+    }
   }
 
   const deselectAll = () => {
     setSelectedIcons(new Set())
   }
 
+  // Render AI processing results
+  if (isAIMode) {
+    const aiResult = result as any
+    return (
+      <div className="max-w-4xl mx-auto p-6">
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h1 className="text-3xl font-bold mb-2">Processing Complete!</h1>
+              <p className="text-muted-foreground">
+                Your image has been processed successfully
+              </p>
+            </div>
+            <Button onClick={onStartNew} variant="outline">
+              Process Another Image
+            </Button>
+          </div>
+          
+          {/* Processed Image Display */}
+          <Card>
+            <CardContent className="p-6">
+              <div className="space-y-4">
+                <img
+                  src={aiResult.processedImage.url}
+                  alt="Processed result"
+                  className="max-w-full h-auto mx-auto rounded-lg shadow-lg"
+                  style={{ maxHeight: '600px' }}
+                />
+                
+                <div className="flex justify-center gap-4">
+                  <Button
+                    onClick={() => handleDownload(aiResult.processedImage.url, 'processed_image.png')}
+                    className="gap-2"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download Result
+                  </Button>
+                </div>
+                
+                {aiResult.processedImage.metadata && (
+                  <div className="text-sm text-muted-foreground text-center">
+                    Mode: {aiResult.processedImage.metadata.mode} • 
+                    {aiResult.processedImage.metadata.ai_processing && ' AI Processed • '}
+                    {aiResult.processedImage.metadata.model && `Model: ${aiResult.processedImage.metadata.model}`}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  // Original icon extraction display
   return (
     <div className="max-w-7xl mx-auto p-6">
       {/* Header */}
@@ -100,7 +162,7 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
           <div>
             <h1 className="text-3xl font-bold mb-2">Extraction Complete!</h1>
             <p className="text-muted-foreground">
-              Successfully extracted {result.icons.length} icons from your {result.gridInfo.rows}×{result.gridInfo.cols} grid
+              Successfully extracted {result.icons?.length || 0} icons from your {result.gridInfo?.rows || 0}×{result.gridInfo?.cols || 0} grid
             </p>
           </div>
           <Button onClick={onStartNew} variant="outline">
@@ -146,7 +208,7 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Total Icons</p>
-              <p className="font-semibold">{result.icons.length}</p>
+              <p className="font-semibold">{result.icons?.length || 0}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Background</p>
@@ -197,7 +259,7 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {result.icons.map((icon) => {
+            {result.icons?.map((icon) => {
               const isSelected = selectedIcons.has(icon.name)
               const isCopied = copiedIcon === icon.name
 

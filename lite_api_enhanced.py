@@ -202,9 +202,8 @@ async def create_extraction(
             cmd.extend(["-g", str(grid_rows), str(grid_cols)])
     
     elif mode in ["portrait", "object", "background"]:
-        # For now, simulate AI processing with a placeholder
-        # In production, this would call rembg or similar AI models
-        cmd = ["python", "simulate_ai_processing.py", str(file_path), "-o", str(output_dir), "-m", mode]
+        # Use real AI processing
+        cmd = ["python", "ai_processor.py", str(file_path), "-o", str(output_dir), "-m", mode]
         if background_color and mode == "background":
             cmd.extend(["-b", background_color])
     
@@ -227,10 +226,7 @@ async def run_processing(job_id: str, cmd: list, mode: str):
         # Define progress stages based on mode
         progress_stages = get_progress_stages(mode)
         
-        # Check if we need to use the simulator for non-icon modes
-        if mode != "icon":
-            # Create simulator script if it doesn't exist
-            create_ai_simulator()
+        # No need for simulator - using real AI processing
         
         process = await asyncio.create_subprocess_exec(
             *cmd,
@@ -370,7 +366,7 @@ def get_completion_message(mode: str) -> str:
     }
     return messages.get(mode, "Processing completed!")
 
-def create_ai_simulator():
+def create_ai_simulator_deprecated():
     """Create a simulator script for AI processing modes"""
     simulator_path = Path("simulate_ai_processing.py")
     if not simulator_path.exists():

@@ -26,9 +26,8 @@ pytest-asyncio>=0.21.0
 # HEIC support (optional but recommended)
 pillow-heif>=0.13.1
 
-# AI Processing (for future implementation)
-# Uncomment when ready to implement real AI processing:
-# rembg>=2.0.50
-# onnxruntime>=1.16.0
-# torch>=2.0.0
-# torchvision>=0.15.0
+# AI Processing
+rembg>=2.0.50
+onnxruntime>=1.16.0
+# Note: rembg will automatically install torch dependencies if needed
+# For lighter installation, we're using CPU-only version

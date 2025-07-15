@@ -1,0 +1,11 @@
+{
+  "mode": "portrait",
+  "model": "fallback_oval",
+  "input_size": [
+    600,
+    600
+  ],
+  "output_file": "portrait_removed.png",
+  "ai_processing": false,
+  "note": "AI not available - using simple mask"
+}
