@@ -74,22 +74,30 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
       }
 
       const data = await response.json()
+      console.log('Apply background response:', data)
       
       // Poll for completion if job-based
       if (data.job_id) {
         const result = await pollForCompletion(data.job_id)
+        if (!result) {
+          throw new Error('Failed to get result from polling')
+        }
         options?.onSuccess?.(result)
         return result
       }
       
-      // Direct result
+      // Direct result (shouldn't happen with current implementation)
       const result: BackgroundApplicationResult = {
-        jobId: data.job_id || data.id,
-        finalImageUrl: data.final_image_url || data.url,
+        jobId: data.job_id || data.id || 'unknown',
+        finalImageUrl: data.final_image_url || data.url || '',
         metadata: {
           backgroundType: backgroundConfig.type,
           processingTime: data.processing_time || 0
         }
+      }
+      
+      if (!result.finalImageUrl) {
+        throw new Error('No final image URL in response')
       }
       
       options?.onSuccess?.(result)
@@ -116,12 +124,20 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
       }
 
       const data = await response.json()
+      console.log('Job status:', data)
 
       if (data.status === 'completed') {
+        // Ensure we have the full URL
+        let finalUrl = data.result_url || data.final_image_url
+        if (finalUrl && !finalUrl.startsWith('http')) {
+          finalUrl = `${window.location.origin}${finalUrl}`
+        }
+        
+        console.log('Returning result:', { jobId, finalUrl })
         return {
-          jobId: data.id,
-          finalImageUrl: data.result_url || data.final_image_url,
-          metadata: data.metadata
+          jobId: data.job_id || data.jobId || jobId,
+          finalImageUrl: finalUrl,
+          metadata: data.metadata || {}
         }
       }
 
@@ -132,6 +148,7 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
       await new Promise(resolve => setTimeout(resolve, pollInterval))
     }
 
+    console.error('Background application timed out after', maxAttempts, 'attempts')
     throw new Error('Background application timed out')
   }
 

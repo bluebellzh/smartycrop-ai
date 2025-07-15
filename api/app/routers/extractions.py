@@ -315,30 +315,67 @@ async def download_results(
 
 @router.post("/remove-background", response_model=BackgroundRemovalResponse)
 async def remove_background(
-    request: BackgroundRemovalRequest,
-    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    output_format: str = "png",
+    quality: int = 95,
+    webhook_url: Optional[str] = None,
+    background_tasks: BackgroundTasks = BackgroundTasks(),
     api_key = Depends(get_current_api_key),
     db = Depends(get_db),
-    extraction_service: ExtractionService = Depends()
+    extraction_service: ExtractionService = Depends(),
+    storage_service: StorageService = Depends()
 ):
     """
     Remove background from an image
     
-    This endpoint processes an image to remove its background, returning a PNG
+    This endpoint processes an uploaded image to remove its background, returning a PNG
     with transparency. The result can be used with the apply-background endpoint
     to add different backgrounds without reprocessing.
     """
     try:
+        # Validate file
+        if not file.content_type.startswith("image/"):
+            raise HTTPException(
+                status_code=400, 
+                detail="File must be an image"
+            )
+        
+        if file.size > 50 * 1024 * 1024:  # 50MB
+            raise HTTPException(
+                status_code=400,
+                detail="File size exceeds 50MB limit"
+            )
+        
+        # Validate output format
+        if output_format not in ["png", "webp"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Output format must be png or webp"
+            )
+        
+        # Validate quality
+        if not (1 <= quality <= 100):
+            raise HTTPException(
+                status_code=400,
+                detail="Quality must be between 1 and 100"
+            )
+        
+        # Upload to storage
+        file_key = await storage_service.upload_file(
+            file=file,
+            prefix=f"uploads/{api_key.id}"
+        )
+        
         # Create extraction job for background removal
         job = await extraction_service.create_background_removal_job(
             db=db,
             api_key_id=api_key.id,
-            image_url=str(request.image_url) if request.image_url else None,
-            image_key=request.image_key,
-            output_format=request.output_format,
-            quality=request.quality,
-            webhook_url=str(request.webhook_url) if request.webhook_url else None,
-            metadata=request.metadata
+            image_url=None,
+            image_key=file_key,
+            output_format=output_format,
+            quality=quality,
+            webhook_url=webhook_url,
+            metadata=None
         )
         
         # Queue for processing
@@ -348,9 +385,10 @@ async def remove_background(
         )
         
         logger.info(
-            "Background removal job created",
+            "Background removal job created from file upload",
             job_id=str(job.id),
-            api_key_id=str(api_key.id)
+            api_key_id=str(api_key.id),
+            file_key=file_key
         )
         
         return BackgroundRemovalResponse(
@@ -362,6 +400,8 @@ async def remove_background(
         
     except InvalidImageError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except StorageError as e:
+        raise HTTPException(status_code=500, detail="Failed to upload file")
     except Exception as e:
         logger.error("Failed to create background removal job", error=str(e))
         raise HTTPException(status_code=500, detail="Failed to create background removal job")

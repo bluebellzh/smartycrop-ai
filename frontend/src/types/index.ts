@@ -8,8 +8,7 @@ export enum ProcessingMode {
   ICON_EXTRACTION = 'icon',
   PORTRAIT_REMOVAL = 'portrait',
   OBJECT_SEGMENTATION = 'object',
-  BACKGROUND_REPLACE = 'background',
-  VIRTUAL_TRYON = 'tryon'
+  BACKGROUND_REPLACE = 'background'
 }
 
 export interface GridLine {

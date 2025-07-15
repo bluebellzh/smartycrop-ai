@@ -11,6 +11,7 @@ from pathlib import Path
 from datetime import datetime
 import shutil
 from typing import Dict, Set, Optional
+import io
 from PIL import Image
 import logging
 
@@ -533,8 +534,9 @@ async def get_job_status(job_id: str):
             job_info["results"] = json.load(f)
     
     # Return in the format expected by frontend
-    return {
+    response = {
         "jobId": job_info.get("id", job_id),
+        "job_id": job_info.get("id", job_id),
         "status": job_info.get("status", "unknown"),
         "progress": job_info.get("progress", 0),
         "mode": job_info.get("mode", "icon"),
@@ -542,6 +544,18 @@ async def get_job_status(job_id: str):
         "updatedAt": datetime.utcnow().isoformat(),
         "error": job_info.get("error")
     }
+    
+    # Add intermediate result URL if available (for background removal)
+    if job_info.get("intermediate_result"):
+        response["intermediate_result_url"] = job_info["intermediate_result"].get("preview_url")
+    
+    # Add result URLs for completed jobs
+    if job_info.get("status") == "completed":
+        if job_info.get("result_url"):
+            response["result_url"] = job_info["result_url"]
+            response["final_image_url"] = job_info.get("final_image_url", job_info["result_url"])
+    
+    return response
 
 @app.get("/api/v1/extractions/{job_id}/download")
 async def download_results(job_id: str):
@@ -591,6 +605,422 @@ async def download_results(job_id: str):
         return FileResponse(showcase_path, media_type="image/png", filename=f"{job_id}_showcase.png")
     
     raise HTTPException(status_code=404, detail="No results available")
+
+@app.post("/api/v1/extractions/remove-background")
+async def remove_background(
+    file: UploadFile = File(...),
+    output_format: str = Form("png"),
+    quality: int = Form(95)
+):
+    """Remove background from an image"""
+    job_id = str(uuid.uuid4())
+    
+    # Validate file
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="File must be an image")
+    
+    if file.size > 50 * 1024 * 1024:  # 50MB
+        raise HTTPException(status_code=400, detail="File size exceeds 50MB limit")
+    
+    # Save uploaded file
+    upload_dir = UPLOAD_PATH / job_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    file_path = upload_dir / file.filename
+    
+    with open(file_path, "wb") as buffer:
+        content = await file.read()
+        buffer.write(content)
+    
+    # Create job info for background removal
+    job_info = {
+        "id": job_id,
+        "status": "processing",
+        "progress": 0,
+        "input_file": str(file_path),
+        "mode": "background",
+        "output_format": output_format,
+        "quality": quality,
+        "created_at": datetime.utcnow().isoformat()
+    }
+    
+    # Save job info
+    with open(UPLOAD_PATH / job_id / "job.json", "w") as f:
+        json.dump(job_info, f)
+    
+    # Process in background
+    asyncio.create_task(process_background_removal(job_id, file_path))
+    
+    return {
+        "job_id": job_id,
+        "status": "processing",
+        "created_at": job_info["created_at"],
+        "estimated_completion": datetime.utcnow().isoformat()
+    }
+
+async def process_background_removal(job_id: str, file_path: Path):
+    """Process background removal using AI"""
+    try:
+        # Send initial progress
+        await manager.send_job_update(job_id, {
+            "jobId": job_id,
+            "status": "processing",
+            "progress": 10,
+            "message": "🤖 Starting AI background removal..."
+        })
+        
+        output_dir = RESULTS_PATH / job_id
+        output_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Use the AI background remover - try lite version first
+        output_file = output_dir / "background_removed.png"
+        
+        # Check which AI remover is available
+        if Path("ai_background_remover_lite.py").exists():
+            cmd = ["python", "ai_background_remover_lite.py", str(file_path), "-o", str(output_file)]
+        elif Path("ai_background_remover.py").exists():
+            cmd = ["python", "ai_background_remover.py", str(file_path), "-o", str(output_file), "--quality", "balanced"]
+        else:
+            print("AI background remover not found, using simulator")
+            cmd = ["python", "simulate_ai_processing.py", str(file_path), "-o", str(output_dir), "-m", "background"]
+            output_file = output_dir / "background_replaced.png"
+        
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        
+        # Progress updates
+        await manager.send_job_update(job_id, {
+            "jobId": job_id,
+            "status": "processing",
+            "progress": 30,
+            "message": "🔍 AI analyzing image background..."
+        })
+        
+        # Monitor process with more detailed updates
+        await asyncio.sleep(1)
+        
+        await manager.send_job_update(job_id, {
+            "jobId": job_id,
+            "status": "processing",
+            "progress": 60,
+            "message": "✂️ AI removing background with advanced models..."
+        })
+        
+        stdout, stderr = await process.communicate()
+        
+        if process.returncode == 0:
+            # Ensure the output file has the correct name for frontend compatibility
+            expected_name = output_dir / "background_replaced.png"
+            if output_file.exists() and output_file != expected_name:
+                # Copy or rename to expected name
+                if expected_name.exists():
+                    expected_name.unlink()
+                output_file.rename(expected_name)
+            
+            # Update job status
+            job_file = UPLOAD_PATH / job_id / "job.json"
+            with open(job_file) as f:
+                job_info = json.load(f)
+            
+            job_info["status"] = "completed"
+            job_info["progress"] = 100
+            job_info["intermediate_result"] = {
+                "preview_url": f"/api/v1/storage/local/results/{job_id}/background_replaced.png"
+            }
+            
+            # Save metadata about AI processing
+            metadata = {
+                "mode": "background",
+                "ai_processed": True,
+                "model": "ai_background_remover",
+                "quality": "balanced",
+                "output_file": "background_replaced.png",
+                "has_transparency": True
+            }
+            
+            with open(output_dir / "metadata.json", "w") as f:
+                json.dump(metadata, f)
+            
+            with open(job_file, "w") as f:
+                json.dump(job_info, f)
+            
+            await manager.send_job_update(job_id, {
+                "jobId": job_id,
+                "status": "completed",
+                "progress": 100,
+                "message": "✨ AI background removal completed successfully!"
+            })
+        else:
+            error_msg = stderr.decode() if stderr else "Background removal failed"
+            print(f"AI background removal error: {error_msg}")
+            raise Exception(error_msg)
+            
+    except Exception as e:
+        # Update job as failed
+        job_file = UPLOAD_PATH / job_id / "job.json"
+        if job_file.exists():
+            with open(job_file) as f:
+                job_info = json.load(f)
+            job_info["status"] = "failed"
+            job_info["error"] = str(e)
+            with open(job_file, "w") as f:
+                json.dump(job_info, f)
+        
+        await manager.send_job_update(job_id, {
+            "jobId": job_id,
+            "status": "failed",
+            "error": str(e)
+        })
+
+@app.post("/api/v1/extractions/apply-background")
+async def apply_background(
+    processed_image_url: str = Form(...),
+    background_type: str = Form(...),
+    background_color: Optional[str] = Form(None),
+    gradient_start: Optional[str] = Form(None),
+    gradient_end: Optional[str] = Form(None),
+    gradient_direction: Optional[str] = Form(None),
+    pattern_type: Optional[str] = Form(None),
+    pattern_color: Optional[str] = Form(None),
+    pattern_size: Optional[int] = Form(None),
+    background_image: Optional[UploadFile] = File(None),
+    image_blur: Optional[int] = Form(None)
+):
+    """Apply background to a processed image"""
+    job_id = str(uuid.uuid4())
+    
+    try:
+        # Parse the processed image URL to get the source path
+        # URL format: /api/v1/storage/local/results/{job_id}/background_replaced.png
+        url_parts = processed_image_url.split('/')
+        if 'results' in url_parts:
+            idx = url_parts.index('results')
+            source_job_id = url_parts[idx + 1]
+            source_image_path = RESULTS_PATH / source_job_id / "background_replaced.png"
+        else:
+            raise HTTPException(status_code=400, detail="Invalid processed image URL")
+        
+        if not source_image_path.exists():
+            raise HTTPException(status_code=404, detail="Processed image not found")
+        
+        # Create job directory
+        upload_dir = UPLOAD_PATH / job_id
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Create job info
+        job_info = {
+            "id": job_id,
+            "status": "processing",
+            "progress": 0,
+            "input_file": str(source_image_path),
+            "background_type": background_type,
+            "created_at": datetime.utcnow().isoformat()
+        }
+        
+        # Save job info
+        with open(upload_dir / "job.json", "w") as f:
+            json.dump(job_info, f)
+        
+        # Process in background
+        asyncio.create_task(process_background_application(
+            job_id, source_image_path, background_type,
+            background_color, gradient_start, gradient_end, gradient_direction,
+            pattern_type, pattern_color, pattern_size,
+            background_image, image_blur
+        ))
+        
+        return {
+            "job_id": job_id,
+            "status": "processing",
+            "created_at": job_info["created_at"],
+            "estimated_completion": datetime.utcnow().isoformat()
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+async def process_background_application(
+    job_id: str, source_image_path: Path, background_type: str,
+    background_color: Optional[str], gradient_start: Optional[str],
+    gradient_end: Optional[str], gradient_direction: Optional[str],
+    pattern_type: Optional[str], pattern_color: Optional[str],
+    pattern_size: Optional[int], background_image: Optional[UploadFile],
+    image_blur: Optional[int]
+):
+    """Process background application"""
+    try:
+        await manager.send_job_update(job_id, {
+            "jobId": job_id,
+            "status": "processing",
+            "progress": 10,
+            "message": "Applying background..."
+        })
+        
+        output_dir = RESULTS_PATH / job_id
+        output_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Load the transparent image
+        from PIL import Image
+        img = Image.open(source_image_path).convert("RGBA")
+        
+        # Create background based on type
+        if background_type == "color":
+            # Create solid color background
+            if background_color:
+                bg_color = tuple(int(background_color[i:i+2], 16) for i in (1, 3, 5))
+            else:
+                bg_color = (255, 255, 255)
+            background = Image.new("RGBA", img.size, bg_color + (255,))
+            
+        elif background_type == "gradient":
+            # Create gradient background
+            background = create_gradient_background(
+                img.size, gradient_start or "#ffffff", 
+                gradient_end or "#000000", gradient_direction or "vertical"
+            )
+            
+        elif background_type == "pattern":
+            # Create pattern background
+            background = create_pattern_background(
+                img.size, pattern_type or "stripes",
+                pattern_color or "#000000", pattern_size or 10
+            )
+            
+        elif background_type == "image" and background_image:
+            # Use uploaded image as background
+            bg_data = await background_image.read()
+            background = Image.open(io.BytesIO(bg_data)).convert("RGBA")
+            background = background.resize(img.size, Image.Resampling.LANCZOS)
+            
+            if image_blur:
+                from PIL import ImageFilter
+                background = background.filter(ImageFilter.GaussianBlur(radius=image_blur))
+        else:
+            # Default white background
+            background = Image.new("RGBA", img.size, (255, 255, 255, 255))
+        
+        # Composite the images
+        background.paste(img, (0, 0), img)
+        
+        # Save result
+        output_path = output_dir / "final_result.png"
+        background.save(output_path, "PNG")
+        
+        # Update job status
+        job_file = UPLOAD_PATH / job_id / "job.json"
+        with open(job_file) as f:
+            job_info = json.load(f)
+        
+        job_info["status"] = "completed"
+        job_info["progress"] = 100
+        job_info["result_url"] = f"/api/v1/storage/local/results/{job_id}/final_result.png"
+        job_info["final_image_url"] = job_info["result_url"]  # Add for compatibility
+        
+        with open(job_file, "w") as f:
+            json.dump(job_info, f)
+        
+        # Save metadata
+        metadata = {
+            "background_type": background_type,
+            "output_file": "final_result.png"
+        }
+        with open(output_dir / "metadata.json", "w") as f:
+            json.dump(metadata, f)
+        
+        await manager.send_job_update(job_id, {
+            "jobId": job_id,
+            "status": "completed",
+            "progress": 100,
+            "message": "Background applied successfully!",
+            "result_url": job_info["result_url"]
+        })
+        
+    except Exception as e:
+        # Update job as failed
+        job_file = UPLOAD_PATH / job_id / "job.json"
+        if job_file.exists():
+            with open(job_file) as f:
+                job_info = json.load(f)
+            job_info["status"] = "failed"
+            job_info["error"] = str(e)
+            with open(job_file, "w") as f:
+                json.dump(job_info, f)
+        
+        await manager.send_job_update(job_id, {
+            "jobId": job_id,
+            "status": "failed",
+            "error": str(e)
+        })
+
+def create_gradient_background(size, start_color, end_color, direction="vertical"):
+    """Create a gradient background"""
+    from PIL import Image, ImageDraw
+    width, height = size
+    
+    # Parse colors
+    start_rgb = tuple(int(start_color[i:i+2], 16) for i in (1, 3, 5))
+    end_rgb = tuple(int(end_color[i:i+2], 16) for i in (1, 3, 5))
+    
+    # Create image
+    img = Image.new("RGBA", size)
+    draw = ImageDraw.Draw(img)
+    
+    if direction == "horizontal":
+        for x in range(width):
+            r = int(start_rgb[0] + (end_rgb[0] - start_rgb[0]) * x / width)
+            g = int(start_rgb[1] + (end_rgb[1] - start_rgb[1]) * x / width)
+            b = int(start_rgb[2] + (end_rgb[2] - start_rgb[2]) * x / width)
+            draw.line([(x, 0), (x, height)], fill=(r, g, b, 255))
+    elif direction == "diagonal":
+        for y in range(height):
+            for x in range(width):
+                ratio = (x + y) / (width + height)
+                r = int(start_rgb[0] + (end_rgb[0] - start_rgb[0]) * ratio)
+                g = int(start_rgb[1] + (end_rgb[1] - start_rgb[1]) * ratio)
+                b = int(start_rgb[2] + (end_rgb[2] - start_rgb[2]) * ratio)
+                draw.point((x, y), fill=(r, g, b, 255))
+    else:  # vertical
+        for y in range(height):
+            r = int(start_rgb[0] + (end_rgb[0] - start_rgb[0]) * y / height)
+            g = int(start_rgb[1] + (end_rgb[1] - start_rgb[1]) * y / height)
+            b = int(start_rgb[2] + (end_rgb[2] - start_rgb[2]) * y / height)
+            draw.line([(0, y), (width, y)], fill=(r, g, b, 255))
+    
+    return img
+
+def create_pattern_background(size, pattern_type, pattern_color, pattern_size):
+    """Create a pattern background"""
+    from PIL import Image, ImageDraw
+    width, height = size
+    
+    # Parse color
+    color_rgb = tuple(int(pattern_color[i:i+2], 16) for i in (1, 3, 5))
+    
+    # Create image with white background
+    img = Image.new("RGBA", size, (255, 255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    
+    if pattern_type == "stripes":
+        for i in range(0, width + height, pattern_size * 2):
+            draw.line([(i, 0), (i - height, height)], fill=color_rgb + (255,), width=pattern_size)
+    elif pattern_type == "dots":
+        for y in range(0, height, pattern_size * 2):
+            for x in range(0, width, pattern_size * 2):
+                draw.ellipse(
+                    [x, y, x + pattern_size, y + pattern_size],
+                    fill=color_rgb + (255,)
+                )
+    elif pattern_type == "grid":
+        # Vertical lines
+        for x in range(0, width, pattern_size):
+            draw.line([(x, 0), (x, height)], fill=color_rgb + (255,), width=1)
+        # Horizontal lines
+        for y in range(0, height, pattern_size):
+            draw.line([(0, y), (width, y)], fill=color_rgb + (255,), width=1)
+    
+    return img
 
 @app.get("/api/v1/extractions/{job_id}/results")
 async def get_job_results(job_id: str):

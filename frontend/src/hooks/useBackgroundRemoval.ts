@@ -69,10 +69,28 @@ export const useBackgroundRemoval = (options?: UseBackgroundRemovalOptions) => {
       const data = await response.json()
 
       if (data.status === 'completed') {
+        // Get the actual results from the results endpoint
+        const resultsResponse = await fetch(`/api/v1/extractions/${jobId}/results`)
+        if (!resultsResponse.ok) {
+          throw new Error(`Failed to fetch results: ${resultsResponse.statusText}`)
+        }
+        
+        const results = await resultsResponse.json()
+        
+        // First check if we have the URL from the intermediate result in status
+        let imageUrl = data.intermediate_result_url || 
+                      results.processedImage?.url || 
+                      results.processed_image_url;
+        
+        // Ensure the URL is absolute
+        if (imageUrl && !imageUrl.startsWith('http')) {
+          imageUrl = `${window.location.origin}${imageUrl}`;
+        }
+        
         return {
-          jobId: data.id,
-          processedImageUrl: data.result_url || data.processed_image_url,
-          metadata: data.metadata
+          jobId: data.job_id || jobId,
+          processedImageUrl: imageUrl,
+          metadata: results.processedImage?.metadata || results.metadata || data.metadata
         }
       }
 

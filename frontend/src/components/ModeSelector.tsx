@@ -1,5 +1,5 @@
 import React from 'react'
-import { Grid3x3, User, Box, Palette, Shirt } from 'lucide-react'
+import { Grid3x3, User, Box, Palette } from 'lucide-react'
 import { ProcessingMode } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -32,12 +32,6 @@ const modes = [
     icon: Palette, 
     label: 'Background Replace',
     description: 'Replace image backgrounds'
-  },
-  { 
-    id: ProcessingMode.VIRTUAL_TRYON, 
-    icon: Shirt, 
-    label: 'Virtual Try-On',
-    description: 'Try on clothes virtually'
   }
 ]
 
