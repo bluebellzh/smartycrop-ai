@@ -131,7 +131,7 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
                     "text-sm",
                     (job.progress ?? 0) > 33 ? "text-foreground" : "text-muted-foreground"
                   )}>
-                    Detecting grid layout
+                    Applying grid configuration
                   </span>
                 </div>
                 <div className="flex items-center gap-3">

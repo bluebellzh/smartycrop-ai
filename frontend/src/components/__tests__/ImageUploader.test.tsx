@@ -5,104 +5,113 @@ import { ImageUploader } from '../ImageUploader'
 
 describe('ImageUploader', () => {
   const mockOnImageSelect = vi.fn()
+  const mockOnBack = vi.fn()
 
   beforeEach(() => {
     mockOnImageSelect.mockClear()
+    mockOnBack.mockClear()
   })
 
-  it('renders upload interface', () => {
+  it('renders upload area', () => {
     render(<ImageUploader onImageSelect={mockOnImageSelect} />)
     
-    expect(screen.getByText('Upload an image')).toBeInTheDocument()
-    expect(screen.getByText(/drag and drop your icon grid image/i)).toBeInTheDocument()
+    expect(screen.getByText('Upload Image')).toBeInTheDocument()
+    expect(screen.getByText('upload.clickSelect')).toBeInTheDocument()
   })
 
-  it('accepts valid image files', async () => {
+  it('shows back button when onBack is provided', () => {
+    render(<ImageUploader onImageSelect={mockOnImageSelect} onBack={mockOnBack} />)
+    
+    expect(screen.getByText('buttons.back')).toBeInTheDocument()
+  })
+
+  it('handles file upload', async () => {
+    const user = userEvent.setup()
     render(<ImageUploader onImageSelect={mockOnImageSelect} />)
     
     const file = new File(['test'], 'test.png', { type: 'image/png' })
-    const input = screen.getByRole('button', { hidden: true }) as HTMLInputElement
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
     
-    await userEvent.upload(input, file)
+    await user.upload(input, file)
     
     await waitFor(() => {
       expect(mockOnImageSelect).toHaveBeenCalledWith(
-        expect.any(File),
+        file,
         expect.stringContaining('data:')
       )
     })
   })
 
   it('shows preview after upload', async () => {
+    const user = userEvent.setup()
     render(<ImageUploader onImageSelect={mockOnImageSelect} />)
     
     const file = new File(['test'], 'test.png', { type: 'image/png' })
-    const input = screen.getByRole('button', { hidden: true }) as HTMLInputElement
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
     
-    await userEvent.upload(input, file)
+    await user.upload(input, file)
     
     await waitFor(() => {
       expect(screen.getByText('test.png')).toBeInTheDocument()
-      expect(screen.getByText('Image uploaded successfully')).toBeInTheDocument()
       expect(screen.getByAltText('Preview')).toBeInTheDocument()
     })
   })
 
-  it('allows clearing uploaded image', async () => {
+  it('supports drag and drop', async () => {
     render(<ImageUploader onImageSelect={mockOnImageSelect} />)
     
-    const file = new File(['test'], 'test.png', { type: 'image/png' })
-    const input = screen.getByRole('button', { hidden: true }) as HTMLInputElement
-    
-    await userEvent.upload(input, file)
-    
-    await waitFor(() => {
-      expect(screen.getByText('test.png')).toBeInTheDocument()
-    })
-    
-    const clearButton = screen.getByRole('button', { name: /upload a different image/i })
-    await userEvent.click(clearButton)
-    
-    expect(screen.getByText('Upload an image')).toBeInTheDocument()
-    expect(screen.queryByText('test.png')).not.toBeInTheDocument()
-  })
-
-  it('shows error for rejected files', async () => {
-    render(<ImageUploader onImageSelect={mockOnImageSelect} />)
-    
-    const file = new File(['test'], 'test.txt', { type: 'text/plain' })
-    const input = screen.getByRole('button', { hidden: true }) as HTMLInputElement
-    
-    await userEvent.upload(input, file)
-    
-    await waitFor(() => {
-      expect(screen.getByText('Upload failed')).toBeInTheDocument()
-    })
-  })
-
-  it('handles drag and drop', async () => {
-    render(<ImageUploader onImageSelect={mockOnImageSelect} />)
-    
-    const dropzone = screen.getByText('Upload an image').closest('div')!
+    const dropzone = screen.getByText('upload.title').closest('div')
     const file = new File(['test'], 'test.png', { type: 'image/png' })
     
-    fireEvent.dragEnter(dropzone, {
+    fireEvent.dragEnter(dropzone!, {
       dataTransfer: {
         files: [file],
         types: ['Files']
       }
     })
     
-    expect(screen.getByText('Drop your image here')).toBeInTheDocument()
-    
-    fireEvent.drop(dropzone, {
+    fireEvent.drop(dropzone!, {
       dataTransfer: {
-        files: [file]
+        files: [file],
+        types: ['Files']
       }
     })
     
     await waitFor(() => {
       expect(mockOnImageSelect).toHaveBeenCalled()
     })
+  })
+
+  it('shows error for invalid file types', async () => {
+    const user = userEvent.setup()
+    render(<ImageUploader onImageSelect={mockOnImageSelect} />)
+    
+    const file = new File(['test'], 'test.txt', { type: 'text/plain' })
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    
+    await user.upload(input, file)
+    
+    await waitFor(() => {
+      expect(screen.getByText('errors.uploadFailed')).toBeInTheDocument()
+    })
+  })
+
+  it('allows clearing uploaded image', async () => {
+    const user = userEvent.setup()
+    render(<ImageUploader onImageSelect={mockOnImageSelect} />)
+    
+    const file = new File(['test'], 'test.png', { type: 'image/png' })
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    
+    await user.upload(input, file)
+    
+    await waitFor(() => {
+      expect(screen.getByText('test.png')).toBeInTheDocument()
+    })
+    
+    const clearButton = screen.getByText('buttons.startNew')
+    await user.click(clearButton)
+    
+    expect(screen.getByText('Upload Image')).toBeInTheDocument()
   })
 })

@@ -1,0 +1,33 @@
+# Core dependencies
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pillow>=10.0.0
+numpy>=1.24.0
+opencv-python-headless>=4.8.0
+scipy>=1.11.0
+scikit-learn>=1.3.0
+
+# API dependencies
+aiofiles>=23.0.0
+sqlalchemy>=2.0.0
+aiosqlite>=0.19.0
+pydantic>=2.4.0
+python-multipart>=0.0.6
+python-jose[cryptography]>=3.3.0
+
+# WebSocket support
+websockets>=12.0
+
+# Testing
+httpx>=0.25.0
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+
+# HEIC support (optional but recommended)
+pillow-heif>=0.13.1
+
+# AI Processing
+rembg>=2.0.50
+onnxruntime>=1.16.0
+# Note: rembg will automatically install torch dependencies if needed
+# For lighter installation, we're using CPU-only version

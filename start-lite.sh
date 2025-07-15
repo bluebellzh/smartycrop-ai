@@ -37,8 +37,11 @@ if ! python -c "import fastapi" 2>/dev/null; then
     echo "📦 Installing dependencies..."
     pip install --upgrade pip
     
-    # Install from requirements-lite.txt if it exists, otherwise install manually
-    if [ -f "requirements-lite.txt" ]; then
+    # Install from requirements files in order of preference
+    if [ -f "requirements-enhanced.txt" ]; then
+        echo "📦 Installing enhanced dependencies with HEIC support..."
+        pip install -r requirements-enhanced.txt
+    elif [ -f "requirements-lite.txt" ]; then
         pip install -r requirements-lite.txt
     else
         pip install fastapi uvicorn[standard] pillow numpy opencv-python-headless scipy scikit-learn
@@ -47,6 +50,11 @@ if ! python -c "import fastapi" 2>/dev/null; then
     fi
 else
     echo "✅ Dependencies already installed"
+    # Check for HEIC support
+    if ! python -c "import pillow_heif" 2>/dev/null; then
+        echo "📦 Installing HEIC support..."
+        pip install pillow-heif
+    fi
 fi
 
 # Set environment variables for lite mode
@@ -588,8 +596,11 @@ EOF
 
 # Start the API server
 echo "🌐 Starting API server on http://localhost:8000"
-# Use the fixed API if it exists, otherwise use the generated one
-if [ -f "lite_api_fixed.py" ]; then
+# Use the enhanced API for multi-mode support, fallback to fixed, then generated
+if [ -f "lite_api_enhanced.py" ]; then
+    echo "✨ Using enhanced API with multi-mode support"
+    python lite_api_enhanced.py &
+elif [ -f "lite_api_fixed.py" ]; then
     python lite_api_fixed.py &
 else
     python lite_api.py &

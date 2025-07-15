@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Upload, Image, X, FileImage } from 'lucide-react'
+import { Upload, Image, X, FileImage, ChevronLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/Button'
 import { Card, CardContent } from './ui/Card'
@@ -8,9 +9,11 @@ import { LoadingSpinner } from './ui/LoadingSpinner'
 
 interface ImageUploaderProps {
   onImageSelect: (file: File, previewUrl: string) => void
+  onBack?: () => void
 }
 
-export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
+export function ImageUploader({ onImageSelect, onBack }: ImageUploaderProps) {
+  const { t } = useTranslation()
   const [preview, setPreview] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -38,9 +41,20 @@ export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
     onDrop,
     accept: {
       'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp']
+      // HEIC files excluded until backend supports them
     },
     maxFiles: 1,
-    maxSize: 50 * 1024 * 1024 // 50MB
+    maxSize: 50 * 1024 * 1024, // 50MB
+    validator: (file) => {
+      // Block HEIC files with helpful message
+      if (file?.name && (file.name.toLowerCase().endsWith('.heic') || file.name.toLowerCase().endsWith('.heif'))) {
+        return {
+          code: 'unsupported-format',
+          message: 'HEIC files are not supported yet. Please convert to JPEG/PNG or use a different image.'
+        };
+      }
+      return null;
+    }
   })
 
   const clearImage = () => {
@@ -51,6 +65,16 @@ export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
 
   return (
     <div className="max-w-2xl mx-auto">
+      {onBack && (
+        <Button
+          variant="ghost"
+          onClick={onBack}
+          className="mb-4 gap-2"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          {t('buttons.back')}
+        </Button>
+      )}
       {!preview ? (
         <div
           {...getRootProps()}
@@ -75,13 +99,13 @@ export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
             </div>
             
             <h3 className="text-lg font-semibold mb-2">
-              {isProcessing ? "Processing image..." : 
-               isDragActive ? "Drop your image here" : "Upload an image"}
+              {isProcessing ? t('upload.processing') : 
+               isDragActive ? t('upload.dragDrop') : t('upload.title')}
             </h3>
             
             <p className="text-sm text-muted-foreground mb-4">
-              {isProcessing ? "Please wait while we process your image" :
-               "Drag and drop your icon grid image here, or click to browse"}
+              {isProcessing ? t('upload.processing') :
+               isDragActive ? t('upload.dragDrop') : t('upload.clickSelect')}
             </p>
             
             <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
@@ -95,7 +119,7 @@ export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
             </div>
             
             <p className="text-xs text-muted-foreground mt-2">
-              Maximum file size: 50MB
+              {t('upload.supportedFormats')}
             </p>
           </div>
         </div>
@@ -108,7 +132,7 @@ export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
                   <Image className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">{fileName}</p>
-                    <p className="text-sm text-muted-foreground">Image uploaded successfully</p>
+                    <p className="text-sm text-muted-foreground">{t('upload.uploading')}</p>
                   </div>
                 </div>
                 <Button
@@ -135,7 +159,7 @@ export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
                 onClick={clearImage}
                 className="w-full"
               >
-                Upload a different image
+                {t('buttons.startNew')}
               </Button>
             </div>
           </CardContent>
@@ -144,7 +168,7 @@ export function ImageUploader({ onImageSelect }: ImageUploaderProps) {
       
       {fileRejections.length > 0 && (
         <div className="mt-4 p-4 bg-destructive/10 text-destructive rounded-lg">
-          <p className="text-sm font-medium">Upload failed</p>
+          <p className="text-sm font-medium">{t('errors.uploadFailed')}</p>
           <p className="text-sm mt-1">
             {fileRejections[0].errors[0].message}
           </p>
