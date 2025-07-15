@@ -70,8 +70,8 @@ class AIProcessor:
                     img_no_bg = remove(img, model_name='u2net_human_seg')
                 
                 # Save result
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-                output_file = output_path.parent / "portrait_removed.png"
+                output_path.mkdir(parents=True, exist_ok=True)
+                output_file = output_path / "portrait_removed.png"
                 img_no_bg.save(output_file, 'PNG')
                 
                 # Create metadata
@@ -90,7 +90,7 @@ class AIProcessor:
                 metadata = self._fallback_portrait_processing(img, output_path)
             
             # Save metadata
-            with open(output_path.parent / "metadata.json", "w") as f:
+            with open(output_path / "metadata.json", "w") as f:
                 json.dump(metadata, f, indent=2)
             
             return metadata
@@ -118,8 +118,8 @@ class AIProcessor:
                     img_no_bg = remove(img, model_name='u2net')
                 
                 # Save result
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-                output_file = output_path.parent / "object_segmented.png"
+                output_path.mkdir(parents=True, exist_ok=True)
+                output_file = output_path / "object_segmented.png"
                 img_no_bg.save(output_file, 'PNG')
                 
                 # Create metadata
@@ -138,7 +138,7 @@ class AIProcessor:
                 metadata = self._fallback_object_processing(img, output_path)
             
             # Save metadata
-            with open(output_path.parent / "metadata.json", "w") as f:
+            with open(output_path / "metadata.json", "w") as f:
                 json.dump(metadata, f, indent=2)
             
             return metadata
@@ -192,8 +192,8 @@ class AIProcessor:
                     new_img = rgb_img
                 
                 # Save result
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-                output_file = output_path.parent / "background_replaced.png"
+                output_path.mkdir(parents=True, exist_ok=True)
+                output_file = output_path / "background_replaced.png"
                 new_img.save(output_file, 'PNG')
                 
                 # Create metadata
@@ -214,7 +214,7 @@ class AIProcessor:
                 metadata = self._fallback_background_processing(img, output_path, bg_color)
             
             # Save metadata
-            with open(output_path.parent / "metadata.json", "w") as f:
+            with open(output_path / "metadata.json", "w") as f:
                 json.dump(metadata, f, indent=2)
             
             return metadata
@@ -244,8 +244,8 @@ class AIProcessor:
         img.putalpha(mask)
         
         # Save
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_file = output_path.parent / "portrait_removed.png"
+        output_path.mkdir(parents=True, exist_ok=True)
+        output_file = output_path / "portrait_removed.png"
         img.save(output_file, 'PNG')
         
         return {
@@ -277,8 +277,8 @@ class AIProcessor:
         img.putalpha(mask)
         
         # Save
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_file = output_path.parent / "object_segmented.png"
+        output_path.mkdir(parents=True, exist_ok=True)
+        output_file = output_path / "object_segmented.png"
         img.save(output_file, 'PNG')
         
         return {
@@ -317,8 +317,8 @@ class AIProcessor:
         new_img.paste(img, (0, 0), mask)
         
         # Save
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_file = output_path.parent / "background_replaced.png"
+        output_path.mkdir(parents=True, exist_ok=True)
+        output_file = output_path / "background_replaced.png"
         new_img.save(output_file, 'PNG')
         
         return {
