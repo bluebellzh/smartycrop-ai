@@ -97,7 +97,7 @@ export default function App() {
     }
   }
 
-  // Handle processing complete - now goes to background selection
+  // Handle processing complete - goes to background selection for portrait/object modes, directly to results for icon extraction
   const handleProcessingComplete = async () => {
     console.log('handleProcessingComplete called, extractionJob:', extractionJob)
     if (extractionJob && extractionJob.jobId) {
@@ -106,7 +106,13 @@ export default function App() {
         const results = await getJobResults(extractionJob.jobId)
         console.log('Got results:', results)
         setExtractionResult(results)
-        setCurrentStep('background')
+        
+        // Skip background selection for icon extraction mode
+        if (processingMode === ProcessingMode.ICON_EXTRACTION) {
+          setCurrentStep('results')
+        } else {
+          setCurrentStep('background')
+        }
       } catch (error) {
         console.error('Failed to get results:', error)
         toast.error('Failed to get extraction results. Please try again.')
@@ -209,6 +215,14 @@ export default function App() {
       setCurrentStep('processing')
     } else if (currentStep === 'upload') {
       setCurrentStep('mode')
+    } else if (currentStep === 'results') {
+      // For icon extraction, go back to processing (skipping background)
+      // For other modes, go back to background
+      if (processingMode === ProcessingMode.ICON_EXTRACTION) {
+        setCurrentStep('processing')
+      } else {
+        setCurrentStep('background')
+      }
     }
   }
 
@@ -218,7 +232,7 @@ export default function App() {
         <Toaster position="top-right" />
       
       {/* Header */}
-      <header className="border-b">
+      <header className={cn("border-b", currentStep === 'mode' && "border-transparent")}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -232,10 +246,11 @@ export default function App() {
         </div>
       </header>
 
-      {/* Progress Steps */}
-      <div className="border-b bg-muted/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
-          <div className="flex items-center justify-center gap-4 sm:gap-8 overflow-x-auto">
+      {/* Progress Steps - Only show when not on mode selection */}
+      {currentStep !== 'mode' && (
+        <div className="border-b bg-muted/30">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+            <div className="flex items-center justify-center gap-4 sm:gap-8 overflow-x-auto">
             {(() => {
               // Define steps based on processing mode
               const hasConfigureStep = processingMode === ProcessingMode.ICON_EXTRACTION
@@ -248,12 +263,17 @@ export default function App() {
                   label: t('grid.title')
                 }] : []),
                 { step: 'processing', label: t('processing.title') },
-                { step: 'background', label: 'Background' },
-                { step: 'results', label: t('results.title') }
+                ...(processingMode === ProcessingMode.ICON_EXTRACTION 
+                  ? [{ step: 'results', label: 'Download' }]
+                  : [
+                      { step: 'background', label: 'Background' },
+                      { step: 'results', label: t('results.title') }
+                    ]
+                )
               ]
 
-              const allSteps: AppStep[] = hasConfigureStep 
-                ? ['mode', 'upload', 'configure', 'processing', 'background', 'results']
+              const allSteps: AppStep[] = processingMode === ProcessingMode.ICON_EXTRACTION
+                ? ['mode', 'upload', 'configure', 'processing', 'results']
                 : ['mode', 'upload', 'processing', 'background', 'results']
               
               const currentIndex = allSteps.indexOf(currentStep)
@@ -295,6 +315,7 @@ export default function App() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Main Content */}
       <main className="py-4 sm:py-8 px-4 sm:px-0">

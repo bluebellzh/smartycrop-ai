@@ -84,9 +84,32 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
     })
   }
 
-  const downloadSelected = () => {
-    // In a real app, this would trigger a backend endpoint to create a zip of selected icons
+  const downloadSelected = async () => {
+    if (selectedIcons.size === 0) {
+      alert('Please select at least one icon to download')
+      return
+    }
+    
     console.log('Downloading selected icons:', Array.from(selectedIcons))
+    
+    // Download each selected icon individually since we don't have a batch endpoint
+    const selectedIconsArray = Array.from(selectedIcons)
+    
+    // Create a delay to avoid overwhelming the browser
+    for (let i = 0; i < selectedIconsArray.length; i++) {
+      const iconName = selectedIconsArray[i]
+      const icon = result.icons?.find(ic => ic.name === iconName)
+      
+      if (icon && icon.downloadUrls.png) {
+        // Use the existing handleDownload function
+        await handleDownload(icon.downloadUrls.png, `${icon.name}.png`)
+        
+        // Add a small delay between downloads to avoid browser blocking
+        if (i < selectedIconsArray.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 200))
+        }
+      }
+    }
   }
 
   const selectAll = () => {
