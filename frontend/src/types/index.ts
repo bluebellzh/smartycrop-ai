@@ -7,8 +7,7 @@ export interface GridConfig {
 export enum ProcessingMode {
   ICON_EXTRACTION = 'icon',
   PORTRAIT_REMOVAL = 'portrait',
-  OBJECT_SEGMENTATION = 'object',
-  BACKGROUND_REPLACE = 'background'
+  OBJECT_SEGMENTATION = 'object'
 }
 
 export interface GridLine {
@@ -34,7 +33,9 @@ export interface ExtractionJob {
 
 export interface ExtractionResult {
   jobId: string
-  gridInfo: {
+  status: string
+  mode: string
+  gridInfo?: {
     rows: number
     cols: number
     detectedBackground: {
@@ -42,7 +43,7 @@ export interface ExtractionResult {
       type: string
     }
   }
-  icons: Array<{
+  icons?: Array<{
     name: string
     position: { row: number; col: number }
     downloadUrls: {
@@ -53,7 +54,20 @@ export interface ExtractionResult {
   downloadUrls: {
     zipAll?: string
     spriteSheet?: string
+    processed?: string
   }
+  // For portrait/object modes - the processed image without background
+  processedImage?: {
+    url: string
+    metadata?: {
+      width: number
+      height: number
+      format: string
+    }
+  }
+  processedImageUrl?: string
+  // Final image URL after background is applied
+  finalImageUrl?: string
 }
 
 export type BackgroundType = 'color' | 'gradient' | 'pattern' | 'image'

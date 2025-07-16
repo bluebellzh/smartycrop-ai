@@ -16,42 +16,40 @@ settings = get_settings()
 
 @router.get("/local/{file_path:path}")
 async def serve_local_file(
-    file_path: str,
-    api_key: Annotated[str, Depends(get_current_api_key)]
+    file_path: str, api_key: Annotated[str, Depends(get_current_api_key)]
 ):
     """
     Serve files from local storage (lite mode only)
-    
+
     This endpoint is only available when STORAGE_BACKEND=local
     """
     if settings.storage_backend != "local":
         raise HTTPException(
-            status_code=404,
-            detail="Local file serving is only available in lite mode"
+            status_code=404, detail="Local file serving is only available in lite mode"
         )
-    
+
     # Security: Prevent directory traversal
     if ".." in file_path or file_path.startswith("/"):
         raise HTTPException(status_code=400, detail="Invalid file path")
-    
+
     # Get the actual file path
     base_path = Path(settings.local_storage_path)
     full_path = base_path / file_path
-    
+
     # Verify the file exists and is within the storage directory
     try:
         full_path = full_path.resolve()
         base_path = base_path.resolve()
-        
+
         if not str(full_path).startswith(str(base_path)):
             raise HTTPException(status_code=400, detail="Invalid file path")
-        
+
         if not full_path.exists() or not full_path.is_file():
             raise HTTPException(status_code=404, detail="File not found")
-        
+
     except Exception:
         raise HTTPException(status_code=404, detail="File not found")
-    
+
     # Determine content type based on file extension
     content_type = "application/octet-stream"
     if full_path.suffix.lower() == ".png":
@@ -66,9 +64,7 @@ async def serve_local_file(
         content_type = "application/json"
     elif full_path.suffix.lower() == ".zip":
         content_type = "application/zip"
-    
+
     return FileResponse(
-        path=str(full_path),
-        media_type=content_type,
-        filename=full_path.name
+        path=str(full_path), media_type=content_type, filename=full_path.name
     )

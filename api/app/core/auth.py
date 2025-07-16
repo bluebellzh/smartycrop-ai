@@ -33,14 +33,16 @@ ACCESS_TOKEN_EXPIRE_MINUTES = settings.access_token_expire_minutes
 security = HTTPBearer()
 
 
-def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(
+    data: Dict[str, Any], expires_delta: Optional[timedelta] = None
+) -> str:
     """Create JWT access token"""
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
         expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    
+
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
@@ -78,50 +80,48 @@ def hash_api_key(api_key: str) -> str:
 async def validate_api_key(api_key: str, db: AsyncSession) -> Optional[ApiKey]:
     """Validate API key and return key object"""
     key_hash = hash_api_key(api_key)
-    
-    stmt = select(ApiKey).where(
-        ApiKey.key_hash == key_hash,
-        ApiKey.is_active == True
-    )
+
+    stmt = select(ApiKey).where(ApiKey.key_hash == key_hash, ApiKey.is_active == True)
     result = await db.execute(stmt)
     api_key_obj = result.scalar_one_or_none()
-    
+
     if not api_key_obj:
         return None
-    
+
     # Check expiration
     if api_key_obj.expires_at and api_key_obj.expires_at < datetime.utcnow():
         return None
-    
+
     # Update last used timestamp
-    update_stmt = update(ApiKey).where(
-        ApiKey.id == api_key_obj.id
-    ).values(
-        last_used_at=datetime.utcnow(),
-        total_requests=ApiKey.total_requests + 1
+    update_stmt = (
+        update(ApiKey)
+        .where(ApiKey.id == api_key_obj.id)
+        .values(
+            last_used_at=datetime.utcnow(), total_requests=ApiKey.total_requests + 1
+        )
     )
     await db.execute(update_stmt)
     await db.commit()
-    
+
     return api_key_obj
 
 
 async def get_current_api_key(
     credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ) -> ApiKey:
     """Dependency to get current API key from request"""
     api_key = credentials.credentials
-    
+
     if not api_key.startswith("ik_"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid API key format",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     api_key_obj = await validate_api_key(api_key, db)
-    
+
     if not api_key_obj:
         logger.warning("Invalid API key attempt", api_key_prefix=api_key[:10])
         raise HTTPException(
@@ -129,46 +129,43 @@ async def get_current_api_key(
             detail="Invalid or expired API key",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     return api_key_obj
 
 
 async def check_rate_limit(api_key: ApiKey, redis_client) -> bool:
     """Check if API key has exceeded rate limit"""
     from app.core.redis import cache
-    
+
     # Use sliding window counter
     current_minute = datetime.utcnow().strftime("%Y%m%d%H%M")
     key = f"rate_limit:{api_key.id}:{current_minute}"
-    
+
     current_count = await cache.increment(key)
-    
+
     # Set expiration on first increment
     if current_count == 1:
         await cache.expire(key, 60)
-    
+
     return current_count <= api_key.rate_limit
 
 
 class RateLimitDependency:
     """Rate limiting dependency"""
-    
-    async def __call__(
-        self,
-        api_key: ApiKey = Depends(get_current_api_key)
-    ) -> ApiKey:
+
+    async def __call__(self, api_key: ApiKey = Depends(get_current_api_key)) -> ApiKey:
         """Check rate limit for current request"""
         from app.core.redis import get_redis
-        
+
         redis_client = await get_redis()
-        
+
         if not await check_rate_limit(api_key, redis_client):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"Rate limit exceeded: {api_key.rate_limit} requests per minute",
-                headers={"Retry-After": "60"}
+                headers={"Retry-After": "60"},
             )
-        
+
         return api_key
 
 

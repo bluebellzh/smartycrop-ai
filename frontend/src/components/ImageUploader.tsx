@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Upload, Image, X, FileImage, ChevronLeft } from 'lucide-react'
+import { CloudArrowUpIcon } from '@heroicons/react/24/outline'
+import { Image, X, ChevronLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/Button'
@@ -79,49 +80,33 @@ export function ImageUploader({ onImageSelect, onBack }: ImageUploaderProps) {
         <div
           {...getRootProps()}
           className={cn(
-            "relative cursor-pointer transition-all duration-200",
-            "border-2 border-dashed rounded-lg",
-            isDragActive 
-              ? "border-primary bg-primary/5 scale-105" 
-              : "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/5"
+            "w-full max-w-2xl mx-auto h-64 rounded-2xl transition-all duration-200",
+            "border-2 border-dashed flex flex-col items-center justify-center gap-4",
+            "cursor-pointer bg-gray-50",
+            isDragActive
+              ? "border-primary-500 bg-primary-50"
+              : "border-gray-300 hover:border-gray-400"
           )}
         >
           <input {...getInputProps()} />
-          <div className="p-12 text-center">
-            <div className="mx-auto w-16 h-16 mb-4 text-muted-foreground/50">
-              {isProcessing ? (
-                <LoadingSpinner size="lg" />
-              ) : isDragActive ? (
-                <FileImage className="w-full h-full animate-pulse" />
-              ) : (
-                <Upload className="w-full h-full" />
-              )}
-            </div>
-            
-            <h3 className="text-lg font-semibold mb-2">
-              {isProcessing ? t('upload.processing') : 
-               isDragActive ? t('upload.dragDrop') : t('upload.title')}
-            </h3>
-            
-            <p className="text-sm text-muted-foreground mb-4">
-              {isProcessing ? t('upload.processing') :
-               isDragActive ? t('upload.dragDrop') : t('upload.clickSelect')}
-            </p>
-            
-            <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
-              <span>PNG</span>
-              <span>•</span>
-              <span>JPEG</span>
-              <span>•</span>
-              <span>GIF</span>
-              <span>•</span>
-              <span>WebP</span>
-            </div>
-            
-            <p className="text-xs text-muted-foreground mt-2">
-              {t('upload.supportedFormats')}
-            </p>
-          </div>
+          {isProcessing ? (
+            <LoadingSpinner size="lg" />
+          ) : (
+            <CloudArrowUpIcon className="w-12 h-12 text-gray-400" />
+          )}
+          
+          <p className="text-lg font-medium text-gray-700">
+            {isProcessing ? t('upload.processing') : 
+             isDragActive ? 'Drop your image here' : 'Drop your image here'}
+          </p>
+          
+          <p className="text-sm text-gray-500">
+            {isProcessing ? '' : 'or click to browse'}
+          </p>
+          
+          <p className="text-xs text-gray-400">
+            Supports: JPG, PNG, WEBP
+          </p>
         </div>
       ) : (
         <Card>

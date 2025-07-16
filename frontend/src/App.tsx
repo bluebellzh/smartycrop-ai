@@ -9,19 +9,15 @@ import { ProcessingStatus } from './components/ProcessingStatus'
 import { ResultsDisplay } from './components/ResultsDisplay'
 import { ModeSelector } from './components/ModeSelector'
 import { BackgroundSelector } from './components/BackgroundSelector'
-import { BackgroundPreview } from './components/BackgroundPreview'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
-import { Button } from './components/ui/Button'
-import { Card, CardContent } from './components/ui/Card'
 import { useExtractionJob } from './hooks/useExtractionJob'
-import { useBackgroundRemoval } from './hooks/useBackgroundRemoval'
 import { useBackgroundApplication } from './hooks/useBackgroundApplication'
 import type { GridConfig, ExtractionJob, ExtractionResult, BackgroundConfig } from './types'
 import { ProcessingMode } from './types'
 import { Sparkles } from 'lucide-react'
 import { cn } from './lib/utils'
 
-type AppStep = 'mode' | 'upload' | 'background-preview' | 'configure' | 'processing' | 'results'
+type AppStep = 'mode' | 'upload' | 'configure' | 'processing' | 'background' | 'results'
 
 export default function App() {
   const { t } = useTranslation()
@@ -30,13 +26,11 @@ export default function App() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string>('')
   const [_gridConfig, setGridConfig] = useState<GridConfig | null>(null)
-  const [backgroundColor, setBackgroundColor] = useState<BackgroundConfig>({ type: 'color', value: '#FFFFFF' })
-  const [transparentImageUrl, setTransparentImageUrl] = useState<string>('')
+  const [backgroundConfig, setBackgroundConfig] = useState<BackgroundConfig>({ type: 'color', value: '#FFFFFF' })
   const [extractionJob, setExtractionJob] = useState<ExtractionJob | null>(null)
   const [extractionResult, setExtractionResult] = useState<ExtractionResult | null>(null)
   const { submitExtraction, pollJobStatus, getJobResults, isSubmitting } = useExtractionJob()
-  const { removeBackground, isLoading: isRemoving } = useBackgroundRemoval()
-  const { applyBackground, isLoading: isApplying } = useBackgroundApplication()
+  const { applyBackground, isLoading: isApplyingBackground } = useBackgroundApplication()
 
   // Handle mode selection
   const handleModeSelect = (mode: ProcessingMode) => {
@@ -50,25 +44,9 @@ export default function App() {
     setUploadedFile(file)
     setImagePreviewUrl(previewUrl)
     
-    // Skip grid configuration for non-icon modes
+    // Grid configuration only for icon extraction mode
     if (processingMode === ProcessingMode.ICON_EXTRACTION) {
       setCurrentStep('configure')
-    } else if (processingMode === ProcessingMode.BACKGROUND_REPLACE) {
-      // First remove the background
-      setCurrentStep('processing')
-      try {
-        const result = await removeBackground(file)
-        if (result) {
-          setTransparentImageUrl(result.processedImageUrl)
-          setCurrentStep('background-preview')
-        } else {
-          throw new Error('Background removal returned no result')
-        }
-      } catch (error) {
-        console.error('Background removal failed:', error)
-        toast.error(t('errors.backgroundRemovalFailed'))
-        setCurrentStep('upload')
-      }
     } else {
       // For portrait and object modes, go directly to processing
       handleDirectProcessing(file)
@@ -94,51 +72,14 @@ export default function App() {
     }
   }
 
-  // Handle configuration complete (grid or background)
+  // Handle configuration complete (grid configuration for icon extraction)
   const handleConfigComplete = async (config?: GridConfig) => {
     if (config) {
       setGridConfig(config)
     }
     setCurrentStep('processing')
 
-    // For background replacement, apply the selected background
-    if (processingMode === ProcessingMode.BACKGROUND_REPLACE && transparentImageUrl) {
-      try {
-        const result = await applyBackground(transparentImageUrl, backgroundColor)
-        if (result) {
-          setExtractionResult({
-            jobId: result.jobId,
-            gridInfo: {
-              rows: 1,
-              cols: 1,
-              detectedBackground: {
-                color: backgroundColor.value || '#FFFFFF',
-                type: backgroundColor.type
-              }
-            },
-            icons: [{
-              name: 'result',
-              position: { row: 0, col: 0 },
-              downloadUrls: {
-                png: result.finalImageUrl
-              }
-            }],
-            downloadUrls: {
-              zipAll: result.finalImageUrl,
-              spriteSheet: result.finalImageUrl
-            }
-          })
-          setCurrentStep('results')
-        } else {
-          throw new Error('Background application returned no result')
-        }
-      } catch (error) {
-        console.error('Failed to apply background:', error)
-        toast.error(t('errors.backgroundApplicationFailed'))
-        setCurrentStep('configure')
-      }
-    } else if (uploadedFile) {
-      // Submit normal extraction job
+    if (uploadedFile) {
       try {
         const jobConfig = config || { rows: 1, cols: 1 }
         const job = await submitExtraction(uploadedFile, jobConfig, processingMode)
@@ -156,7 +97,7 @@ export default function App() {
     }
   }
 
-  // Handle processing complete
+  // Handle processing complete - now goes to background selection
   const handleProcessingComplete = async () => {
     console.log('handleProcessingComplete called, extractionJob:', extractionJob)
     if (extractionJob && extractionJob.jobId) {
@@ -165,7 +106,7 @@ export default function App() {
         const results = await getJobResults(extractionJob.jobId)
         console.log('Got results:', results)
         setExtractionResult(results)
-        setCurrentStep('results')
+        setCurrentStep('background')
       } catch (error) {
         console.error('Failed to get results:', error)
         toast.error('Failed to get extraction results. Please try again.')
@@ -178,15 +119,69 @@ export default function App() {
     }
   }
 
-  // Handle background preview continue
-  const handleBackgroundPreviewContinue = () => {
-    setCurrentStep('configure')
-  }
+  // Handle background selection
+  const handleBackgroundSelect = async (config: BackgroundConfig) => {
+    setBackgroundConfig(config)
+    
+    if (!extractionResult) {
+      toast.error('No processed image available')
+      return
+    }
 
-  // Handle background preview re-upload
-  const handleBackgroundPreviewReupload = () => {
-    setTransparentImageUrl('')
-    setCurrentStep('upload')
+    try {
+      // Get the job ID for background application
+      const jobId = extractionResult.jobId
+      
+      if (!jobId) {
+        toast.error('No job ID available')
+        return
+      }
+
+      console.log('Applying background to job:', jobId, 'with config:', config)
+      
+      // Get the processed image URL from the extraction result  
+      let processedImageUrl = extractionResult.processedImageUrl || extractionResult.processedImage?.url
+      
+      // Convert full URL to relative path if needed
+      if (processedImageUrl && processedImageUrl.startsWith('http')) {
+        const url = new URL(processedImageUrl)
+        processedImageUrl = url.pathname
+      }
+      
+      console.log('Using processed image URL:', processedImageUrl)
+      
+      // Apply the background
+      const result = await applyBackground(jobId, config, processedImageUrl)
+      
+      if (result) {
+        // Update the extraction result with the new combined image
+        // Update processedImage to display the new result
+        setExtractionResult({
+          ...extractionResult,
+          finalImageUrl: result.finalImageUrl,
+          processedImage: {
+            url: result.finalImageUrl,
+            metadata: {
+              ...extractionResult.processedImage?.metadata,
+              backgroundType: config.type,
+              backgroundApplied: true
+            }
+          },
+          downloadUrls: {
+            ...extractionResult.downloadUrls,
+            processed: result.finalImageUrl
+          }
+        })
+        
+        toast.success('Background applied successfully!')
+        setCurrentStep('results')
+      } else {
+        throw new Error('Background application returned no result')
+      }
+    } catch (error) {
+      console.error('Failed to apply background:', error)
+      toast.error('Failed to apply background. Please try again.')
+    }
   }
 
   // Handle processing error
@@ -199,24 +194,19 @@ export default function App() {
   const handleStartNew = () => {
     setUploadedFile(null)
     setImagePreviewUrl('')
-    setTransparentImageUrl('')
     setGridConfig(null)
     setExtractionJob(null)
     setExtractionResult(null)
-    setBackgroundColor({ type: 'color', value: '#FFFFFF' })
-    setCurrentStep('upload')
+    setBackgroundConfig({ type: 'color', value: '#FFFFFF' })
+    setCurrentStep('mode')
   }
 
   // Go back to previous step
   const handleBack = () => {
     if (currentStep === 'configure') {
-      if (processingMode === ProcessingMode.BACKGROUND_REPLACE) {
-        setCurrentStep('background-preview')
-      } else {
-        setCurrentStep('upload')
-      }
-    } else if (currentStep === 'background-preview') {
       setCurrentStep('upload')
+    } else if (currentStep === 'background') {
+      setCurrentStep('processing')
     } else if (currentStep === 'upload') {
       setCurrentStep('mode')
     }
@@ -248,29 +238,23 @@ export default function App() {
           <div className="flex items-center justify-center gap-4 sm:gap-8 overflow-x-auto">
             {(() => {
               // Define steps based on processing mode
-              const hasConfigureStep = processingMode === ProcessingMode.ICON_EXTRACTION || 
-                                     processingMode === ProcessingMode.BACKGROUND_REPLACE
+              const hasConfigureStep = processingMode === ProcessingMode.ICON_EXTRACTION
               
               const stepItems = [
                 { step: 'mode', label: t('modes.title') },
                 { step: 'upload', label: t('upload.title') },
-                ...(processingMode === ProcessingMode.BACKGROUND_REPLACE ? [{
-                  step: 'background-preview',
-                  label: t('backgroundPreview.stepTitle', 'Preview')
-                }] : []),
                 ...(hasConfigureStep ? [{
                   step: 'configure',
-                  label: processingMode === ProcessingMode.ICON_EXTRACTION ? t('grid.title') : t('background.title')
+                  label: t('grid.title')
                 }] : []),
                 { step: 'processing', label: t('processing.title') },
+                { step: 'background', label: 'Background' },
                 { step: 'results', label: t('results.title') }
               ]
 
-              const allSteps: AppStep[] = processingMode === ProcessingMode.BACKGROUND_REPLACE
-                  ? ['mode', 'upload', 'background-preview', 'configure', 'processing', 'results']
-                  : hasConfigureStep 
-                    ? ['mode', 'upload', 'configure', 'processing', 'results']
-                    : ['mode', 'upload', 'processing', 'results']
+              const allSteps: AppStep[] = hasConfigureStep 
+                ? ['mode', 'upload', 'configure', 'processing', 'background', 'results']
+                : ['mode', 'upload', 'processing', 'background', 'results']
               
               const currentIndex = allSteps.indexOf(currentStep)
 
@@ -331,51 +315,51 @@ export default function App() {
           />
         )}
         
-        {currentStep === 'background-preview' && (
-          <BackgroundPreview
-            imageUrl={transparentImageUrl}
-            onContinue={handleBackgroundPreviewContinue}
-            onReupload={handleBackgroundPreviewReupload}
-          />
-        )}
-        
-        {currentStep === 'configure' && processingMode === ProcessingMode.BACKGROUND_REPLACE && (
+        {currentStep === 'background' && extractionResult && (
           <div className="max-w-4xl mx-auto">
-            <div className="mb-8">
-              <BackgroundSelector
-                selected={backgroundColor}
-                onChange={setBackgroundColor}
-                previewImageUrl={transparentImageUrl}
-              />
+            <div className="text-center mb-8">
+              <h2 className="text-2xl font-semibold text-gray-900 mb-2">
+                Choose Background
+              </h2>
+              <p className="text-gray-600">
+                Select a background for your processed image
+              </p>
             </div>
-            <div className="flex justify-between">
-              <Button variant="outline" onClick={handleBack}>
-                {t('buttons.back')}
-              </Button>
-              <Button onClick={() => handleConfigComplete()} disabled={isApplying}>
-                {isApplying ? t('upload.processing') : t('buttons.apply')}
-              </Button>
+            <BackgroundSelector 
+              selected={backgroundConfig}
+              onChange={setBackgroundConfig}
+              previewImageUrl={(() => {
+                // For portrait and object modes, use the processed image without background
+                if (processingMode === ProcessingMode.PORTRAIT_REMOVAL || 
+                    processingMode === ProcessingMode.OBJECT_SEGMENTATION) {
+                  // Look for processed image URL in the result
+                  const previewUrl = extractionResult.processedImage?.url || 
+                                   extractionResult.processedImageUrl || 
+                                   extractionResult?.icons?.[0]?.downloadUrls?.png;
+                  return previewUrl;
+                }
+                // For icon extraction, use the first icon
+                const previewUrl = extractionResult?.icons?.[0]?.downloadUrls?.png;
+                console.log('Icon mode preview URL:', previewUrl);
+                console.log('Extraction result:', extractionResult);
+                return previewUrl;
+              })()}
+            />
+            <div className="flex justify-between mt-8">
+              <button 
+                onClick={() => setCurrentStep('processing')}
+                className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                Back
+              </button>
+              <button 
+                onClick={() => handleBackgroundSelect(backgroundConfig)}
+                disabled={isApplyingBackground}
+                className="px-6 py-3 bg-gradient-to-r from-purple-500 to-primary-500 text-white font-semibold rounded-lg hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+              >
+                {isApplyingBackground ? 'Applying Background...' : 'Apply & Download'}
+              </button>
             </div>
-          </div>
-        )}
-        
-        {currentStep === 'processing' && processingMode === ProcessingMode.BACKGROUND_REPLACE && isRemoving && (
-          <div className="max-w-4xl mx-auto">
-            <Card>
-              <CardContent className="py-12">
-                <div className="text-center space-y-4">
-                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10">
-                    <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                  </div>
-                  <h3 className="text-lg font-medium">
-                    {t('processing.removingBackground', 'Removing Background...')}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {t('processing.removingBackgroundDesc', 'This may take a moment. Please wait.')}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         )}
         

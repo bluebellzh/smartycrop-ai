@@ -793,12 +793,14 @@ async def apply_background(
     
     try:
         # Parse the processed image URL to get the source path
-        # URL format: /api/v1/storage/local/results/{job_id}/background_replaced.png
+        # URL format: /api/v1/storage/local/results/{job_id}/{filename}
         url_parts = processed_image_url.split('/')
         if 'results' in url_parts:
             idx = url_parts.index('results')
             source_job_id = url_parts[idx + 1]
-            source_image_path = RESULTS_PATH / source_job_id / "background_replaced.png"
+            # Get the actual filename from the URL (e.g., portrait_removed.png, object_segmented.png, etc.)
+            filename = url_parts[idx + 2] if len(url_parts) > idx + 2 else "background_replaced.png"
+            source_image_path = RESULTS_PATH / source_job_id / filename
         else:
             raise HTTPException(status_code=400, detail="Invalid processed image URL")
         

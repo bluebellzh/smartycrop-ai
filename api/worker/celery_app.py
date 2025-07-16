@@ -21,7 +21,7 @@ celery_app = Celery(
         "worker.tasks.extraction",
         "worker.tasks.webhook",
         "worker.tasks.cleanup",
-    ]
+    ],
 )
 
 # Celery configuration
@@ -31,27 +31,22 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
-    
     # Task execution limits
     task_time_limit=settings.celery_task_time_limit,
     task_soft_time_limit=settings.celery_task_soft_time_limit,
-    
     # Result backend settings
     result_expires=3600,  # 1 hour
     result_persistent=True,
-    
     # Worker settings
     worker_prefetch_multiplier=4,
     worker_max_tasks_per_child=1000,
     worker_disable_rate_limits=False,
-    
     # Task routing
     task_routes={
         "worker.tasks.extraction.*": {"queue": "extraction"},
         "worker.tasks.webhook.*": {"queue": "webhook"},
         "worker.tasks.cleanup.*": {"queue": "cleanup"},
     },
-    
     # Beat schedule for periodic tasks
     beat_schedule={
         "cleanup-expired-jobs": {
@@ -68,31 +63,47 @@ celery_app.conf.update(
 
 # Signal handlers for logging
 @task_prerun.connect
-def task_prerun_handler(sender=None, task_id=None, task=None, args=None, kwargs=None, **kw):
+def task_prerun_handler(
+    sender=None, task_id=None, task=None, args=None, kwargs=None, **kw
+):
     """Log task start"""
     logger.info(
-        "Task started",
-        task_name=task.name,
-        task_id=task_id,
-        args=args,
-        kwargs=kwargs
+        "Task started", task_name=task.name, task_id=task_id, args=args, kwargs=kwargs
     )
 
 
 @task_postrun.connect
-def task_postrun_handler(sender=None, task_id=None, task=None, args=None, kwargs=None, retval=None, state=None, **kw):
+def task_postrun_handler(
+    sender=None,
+    task_id=None,
+    task=None,
+    args=None,
+    kwargs=None,
+    retval=None,
+    state=None,
+    **kw
+):
     """Log task completion"""
     logger.info(
         "Task completed",
         task_name=task.name,
         task_id=task_id,
         state=state,
-        runtime=getattr(task.request, "runtime", None)
+        runtime=getattr(task.request, "runtime", None),
     )
 
 
 @task_failure.connect
-def task_failure_handler(sender=None, task_id=None, exception=None, args=None, kwargs=None, traceback=None, einfo=None, **kw):
+def task_failure_handler(
+    sender=None,
+    task_id=None,
+    exception=None,
+    args=None,
+    kwargs=None,
+    traceback=None,
+    einfo=None,
+    **kw
+):
     """Log task failure"""
     logger.error(
         "Task failed",
@@ -101,7 +112,7 @@ def task_failure_handler(sender=None, task_id=None, exception=None, args=None, k
         exception=str(exception),
         args=args,
         kwargs=kwargs,
-        exc_info=einfo.exc_info
+        exc_info=einfo.exc_info,
     )
 
 

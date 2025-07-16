@@ -7,11 +7,17 @@ from typing import Optional
 import structlog
 
 from app.models.schemas import (
-    ExtractionRequest, JobResponse, JobStatusResponse, 
-    ExtractionResult, ErrorResponse, JobStatus,
-    BackgroundRemovalRequest, BackgroundRemovalResponse,
-    BackgroundApplyRequest, BackgroundApplyResponse,
-    ProcessingStep
+    ExtractionRequest,
+    JobResponse,
+    JobStatusResponse,
+    ExtractionResult,
+    ErrorResponse,
+    JobStatus,
+    BackgroundRemovalRequest,
+    BackgroundRemovalResponse,
+    BackgroundApplyRequest,
+    BackgroundApplyResponse,
+    ProcessingStep,
 )
 from app.models.database import ProcessingStepEnum
 from app.core.auth import get_current_api_key
@@ -19,8 +25,10 @@ from app.core.dependencies import get_db, get_redis
 from app.services.extraction import ExtractionService
 from app.services.storage import StorageService
 from app.core.exceptions import (
-    JobNotFoundError, InvalidImageError, 
-    ProcessingError, StorageError
+    JobNotFoundError,
+    InvalidImageError,
+    ProcessingError,
+    StorageError,
 )
 
 logger = structlog.get_logger()
@@ -31,13 +39,13 @@ router = APIRouter(prefix="/extractions")
 async def create_extraction(
     request: ExtractionRequest,
     background_tasks: BackgroundTasks,
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
-    extraction_service: ExtractionService = Depends()
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
+    extraction_service: ExtractionService = Depends(),
 ):
     """
     Submit a new icon extraction job
-    
+
     This endpoint accepts an image URL and optional parameters to extract icons.
     The extraction is processed asynchronously, and you can poll the status endpoint
     or provide a webhook URL for completion notification.
@@ -53,29 +61,26 @@ async def create_extraction(
             webhook_url=str(request.webhook_url) if request.webhook_url else None,
             metadata=request.metadata,
             processing_step=request.processing_step,
-            background_config=request.background_config.dict() if request.background_config else None
+            background_config=request.background_config.dict()
+            if request.background_config
+            else None,
         )
-        
+
         # Queue for processing
-        background_tasks.add_task(
-            extraction_service.queue_job,
-            job_id=str(job.id)
-        )
-        
+        background_tasks.add_task(extraction_service.queue_job, job_id=str(job.id))
+
         logger.info(
-            "Extraction job created",
-            job_id=str(job.id),
-            api_key_id=str(api_key.id)
+            "Extraction job created", job_id=str(job.id), api_key_id=str(api_key.id)
         )
-        
+
         return JobResponse(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
             created_at=job.created_at,
             updated_at=job.updated_at,
-            estimated_completion=extraction_service.estimate_completion_time(job)
+            estimated_completion=extraction_service.estimate_completion_time(job),
         )
-        
+
     except InvalidImageError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -92,54 +97,51 @@ async def create_extraction_upload(
     export_formats: str = "png",
     webhook_url: Optional[str] = None,
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends()
+    storage_service: StorageService = Depends(),
 ):
     """
     Submit extraction job with direct file upload
-    
+
     Upload an image file directly instead of providing a URL.
     Supports PNG, JPEG, GIF, and WebP formats up to 50MB.
     """
     try:
         # Validate file
         if not file.content_type.startswith("image/"):
-            raise HTTPException(
-                status_code=400, 
-                detail="File must be an image"
-            )
-        
+            raise HTTPException(status_code=400, detail="File must be an image")
+
         if file.size > 50 * 1024 * 1024:  # 50MB
-            raise HTTPException(
-                status_code=400,
-                detail="File size exceeds 50MB limit"
-            )
-        
+            raise HTTPException(status_code=400, detail="File size exceeds 50MB limit")
+
         # Upload to storage
         file_key = await storage_service.upload_file(
-            file=file,
-            prefix=f"uploads/{api_key.id}"
+            file=file, prefix=f"uploads/{api_key.id}"
         )
-        
+
         # Parse export formats
         formats = [f.strip() for f in export_formats.split(",")]
-        
+
         # Parse custom grid lines if provided
         grid_spec = None
         if grid_rows or grid_cols:
             grid_spec = {"rows": grid_rows, "cols": grid_cols}
-            
+
             # Add custom grid lines if provided
             if custom_grid_lines:
                 try:
                     import json
+
                     custom_lines_data = json.loads(custom_grid_lines)
                     grid_spec["custom_lines"] = custom_lines_data
                 except json.JSONDecodeError:
-                    logger.warning("Failed to parse custom grid lines", custom_grid_lines=custom_grid_lines)
-        
+                    logger.warning(
+                        "Failed to parse custom grid lines",
+                        custom_grid_lines=custom_grid_lines,
+                    )
+
         # Create job
         job = await extraction_service.create_job(
             db=db,
@@ -147,23 +149,20 @@ async def create_extraction_upload(
             image_key=file_key,
             grid_spec=grid_spec,
             export_formats=formats,
-            webhook_url=webhook_url
+            webhook_url=webhook_url,
         )
-        
+
         # Queue for processing
-        background_tasks.add_task(
-            extraction_service.queue_job,
-            job_id=str(job.id)
-        )
-        
+        background_tasks.add_task(extraction_service.queue_job, job_id=str(job.id))
+
         return JobResponse(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
             created_at=job.created_at,
             updated_at=job.updated_at,
-            estimated_completion=extraction_service.estimate_completion_time(job)
+            estimated_completion=extraction_service.estimate_completion_time(job),
         )
-        
+
     except StorageError as e:
         raise HTTPException(status_code=500, detail="Failed to upload file")
     except Exception as e:
@@ -174,29 +173,32 @@ async def create_extraction_upload(
 @router.get("/{job_id}", response_model=JobStatusResponse)
 async def get_job_status(
     job_id: str,
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
-    extraction_service: ExtractionService = Depends()
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
+    extraction_service: ExtractionService = Depends(),
 ):
     """
     Get extraction job status
-    
+
     Poll this endpoint to check the status of your extraction job.
     Once completed, the result_url will contain a link to the full results.
     """
     try:
         job = await extraction_service.get_job(db, job_id, api_key.id)
-        
+
         result_url = None
         intermediate_result_url = None
-        
+
         if job.status == JobStatus.COMPLETED.value:
             result_url = f"/api/v1/extractions/{job_id}/results"
-            
+
             # Check if this is a background removal job with intermediate result
-            if job.processing_step == ProcessingStepEnum.REMOVE and job.intermediate_result:
+            if (
+                job.processing_step == ProcessingStepEnum.REMOVE
+                and job.intermediate_result
+            ):
                 intermediate_result_url = job.intermediate_result.get("preview_url")
-        
+
         return JobStatusResponse(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
@@ -206,9 +208,9 @@ async def get_job_status(
             estimated_completion=extraction_service.estimate_completion_time(job),
             result_url=result_url,
             error=job.error_message,
-            intermediate_result_url=intermediate_result_url
+            intermediate_result_url=intermediate_result_url,
         )
-        
+
     except JobNotFoundError:
         raise HTTPException(status_code=404, detail="Job not found")
 
@@ -216,34 +218,31 @@ async def get_job_status(
 @router.get("/{job_id}/results", response_model=ExtractionResult)
 async def get_job_results(
     job_id: str,
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends()
+    storage_service: StorageService = Depends(),
 ):
     """
     Get extraction job results
-    
+
     Returns detailed results including extracted icons, grid information,
     and download URLs for different export formats.
     """
     try:
         job = await extraction_service.get_job(db, job_id, api_key.id)
-        
+
         if job.status != JobStatus.COMPLETED.value:
             raise HTTPException(
                 status_code=400,
-                detail=f"Job is not completed. Current status: {job.status}"
+                detail=f"Job is not completed. Current status: {job.status}",
             )
-        
+
         # Get result data with presigned URLs
-        result = await extraction_service.get_job_results(
-            job, 
-            storage_service
-        )
-        
+        result = await extraction_service.get_job_results(job, storage_service)
+
         return result
-        
+
     except JobNotFoundError:
         raise HTTPException(status_code=404, detail="Job not found")
 
@@ -251,19 +250,19 @@ async def get_job_results(
 @router.delete("/{job_id}")
 async def cancel_job(
     job_id: str,
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
-    extraction_service: ExtractionService = Depends()
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
+    extraction_service: ExtractionService = Depends(),
 ):
     """
     Cancel an extraction job
-    
+
     Cancel a pending or processing job. Completed jobs cannot be cancelled.
     """
     try:
         await extraction_service.cancel_job(db, job_id, api_key.id)
         return {"message": "Job cancelled successfully"}
-        
+
     except JobNotFoundError:
         raise HTTPException(status_code=404, detail="Job not found")
     except ProcessingError as e:
@@ -274,39 +273,37 @@ async def cancel_job(
 async def download_results(
     job_id: str,
     format: str,
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends()
+    storage_service: StorageService = Depends(),
 ):
     """
     Download extraction results in specific format
-    
+
     Stream the results directly in the requested format.
     Supported formats: png (zip), svg (zip), sprite_sheet, zip (all formats).
     """
     try:
         job = await extraction_service.get_job(db, job_id, api_key.id)
-        
+
         if job.status != JobStatus.COMPLETED.value:
             raise HTTPException(
                 status_code=400,
-                detail=f"Job is not completed. Current status: {job.status}"
+                detail=f"Job is not completed. Current status: {job.status}",
             )
-        
+
         # Get download stream
         stream, content_type, filename = await extraction_service.get_download_stream(
             job, format, storage_service
         )
-        
+
         return StreamingResponse(
             stream,
             media_type=content_type,
-            headers={
-                "Content-Disposition": f"attachment; filename={filename}"
-            }
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
         )
-        
+
     except JobNotFoundError:
         raise HTTPException(status_code=404, detail="Job not found")
     except ValueError as e:
@@ -320,14 +317,14 @@ async def remove_background(
     quality: int = 95,
     webhook_url: Optional[str] = None,
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends()
+    storage_service: StorageService = Depends(),
 ):
     """
     Remove background from an image
-    
+
     This endpoint processes an uploaded image to remove its background, returning a PNG
     with transparency. The result can be used with the apply-background endpoint
     to add different backgrounds without reprocessing.
@@ -335,37 +332,28 @@ async def remove_background(
     try:
         # Validate file
         if not file.content_type.startswith("image/"):
-            raise HTTPException(
-                status_code=400, 
-                detail="File must be an image"
-            )
-        
+            raise HTTPException(status_code=400, detail="File must be an image")
+
         if file.size > 50 * 1024 * 1024:  # 50MB
-            raise HTTPException(
-                status_code=400,
-                detail="File size exceeds 50MB limit"
-            )
-        
+            raise HTTPException(status_code=400, detail="File size exceeds 50MB limit")
+
         # Validate output format
         if output_format not in ["png", "webp"]:
             raise HTTPException(
-                status_code=400,
-                detail="Output format must be png or webp"
+                status_code=400, detail="Output format must be png or webp"
             )
-        
+
         # Validate quality
         if not (1 <= quality <= 100):
             raise HTTPException(
-                status_code=400,
-                detail="Quality must be between 1 and 100"
+                status_code=400, detail="Quality must be between 1 and 100"
             )
-        
+
         # Upload to storage
         file_key = await storage_service.upload_file(
-            file=file,
-            prefix=f"uploads/{api_key.id}"
+            file=file, prefix=f"uploads/{api_key.id}"
         )
-        
+
         # Create extraction job for background removal
         job = await extraction_service.create_background_removal_job(
             db=db,
@@ -375,49 +363,50 @@ async def remove_background(
             output_format=output_format,
             quality=quality,
             webhook_url=webhook_url,
-            metadata=None
+            metadata=None,
         )
-        
+
         # Queue for processing
         background_tasks.add_task(
-            extraction_service.queue_background_removal,
-            job_id=str(job.id)
+            extraction_service.queue_background_removal, job_id=str(job.id)
         )
-        
+
         logger.info(
             "Background removal job created from file upload",
             job_id=str(job.id),
             api_key_id=str(api_key.id),
-            file_key=file_key
+            file_key=file_key,
         )
-        
+
         return BackgroundRemovalResponse(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
             created_at=job.created_at,
-            estimated_completion=extraction_service.estimate_completion_time(job)
+            estimated_completion=extraction_service.estimate_completion_time(job),
         )
-        
+
     except InvalidImageError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except StorageError as e:
         raise HTTPException(status_code=500, detail="Failed to upload file")
     except Exception as e:
         logger.error("Failed to create background removal job", error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to create background removal job")
+        raise HTTPException(
+            status_code=500, detail="Failed to create background removal job"
+        )
 
 
 @router.post("/apply-background", response_model=BackgroundApplyResponse)
 async def apply_background(
     request: BackgroundApplyRequest,
     background_tasks: BackgroundTasks,
-    api_key = Depends(get_current_api_key),
-    db = Depends(get_db),
-    extraction_service: ExtractionService = Depends()
+    api_key=Depends(get_current_api_key),
+    db=Depends(get_db),
+    extraction_service: ExtractionService = Depends(),
 ):
     """
     Apply background to a processed image
-    
+
     This endpoint applies a new background (color, gradient, pattern, or image)
     to an image that has already had its background removed. This allows changing
     backgrounds without reprocessing the original image.
@@ -425,14 +414,14 @@ async def apply_background(
     try:
         # Verify parent job exists and belongs to the API key
         parent_job = await extraction_service.get_job(db, request.job_id, api_key.id)
-        
+
         # Verify parent job has intermediate result
         if not parent_job.intermediate_result:
             raise HTTPException(
                 status_code=400,
-                detail="Parent job does not have a background-removed result"
+                detail="Parent job does not have a background-removed result",
             )
-        
+
         # Create new job for background application
         job = await extraction_service.create_background_apply_job(
             db=db,
@@ -442,34 +431,35 @@ async def apply_background(
             output_format=request.output_format,
             quality=request.quality,
             webhook_url=str(request.webhook_url) if request.webhook_url else None,
-            metadata=request.metadata
+            metadata=request.metadata,
         )
-        
+
         # Queue for processing
         background_tasks.add_task(
-            extraction_service.queue_background_apply,
-            job_id=str(job.id)
+            extraction_service.queue_background_apply, job_id=str(job.id)
         )
-        
+
         logger.info(
             "Background apply job created",
             job_id=str(job.id),
             parent_job_id=str(parent_job.id),
-            api_key_id=str(api_key.id)
+            api_key_id=str(api_key.id),
         )
-        
+
         return BackgroundApplyResponse(
             job_id=str(job.id),
             parent_job_id=str(parent_job.id),
             status=JobStatus(job.status.value),
             created_at=job.created_at,
-            estimated_completion=extraction_service.estimate_completion_time(job)
+            estimated_completion=extraction_service.estimate_completion_time(job),
         )
-        
+
     except JobNotFoundError:
         raise HTTPException(status_code=404, detail="Parent job not found")
     except InvalidImageError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Failed to create background apply job", error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to create background apply job")
+        raise HTTPException(
+            status_code=500, detail="Failed to create background apply job"
+        )

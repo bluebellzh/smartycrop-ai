@@ -28,9 +28,9 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Icon Extractor API", version=settings.app_version)
     await init_db()
     await init_redis()
-    
+
     yield
-    
+
     # Shutdown
     logger.info("Shutting down Icon Extractor API")
     await close_db()
@@ -44,7 +44,7 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 # Add middleware
@@ -59,35 +59,17 @@ app.add_middleware(
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Include routers
-app.include_router(
-    health.router,
-    prefix=settings.api_v1_prefix,
-    tags=["health"]
-)
+app.include_router(health.router, prefix=settings.api_v1_prefix, tags=["health"])
 
 app.include_router(
-    extractions.router,
-    prefix=settings.api_v1_prefix,
-    tags=["extractions"]
+    extractions.router, prefix=settings.api_v1_prefix, tags=["extractions"]
 )
 
-app.include_router(
-    batch.router,
-    prefix=settings.api_v1_prefix,
-    tags=["batch"]
-)
+app.include_router(batch.router, prefix=settings.api_v1_prefix, tags=["batch"])
 
-app.include_router(
-    storage.router,
-    prefix=settings.api_v1_prefix,
-    tags=["storage"]
-)
+app.include_router(storage.router, prefix=settings.api_v1_prefix, tags=["storage"])
 
-app.include_router(
-    analytics.router,
-    prefix=settings.api_v1_prefix,
-    tags=["analytics"]
-)
+app.include_router(analytics.router, prefix=settings.api_v1_prefix, tags=["analytics"])
 
 # Mount Prometheus metrics
 if settings.prometheus_enabled:
@@ -101,5 +83,5 @@ async def root():
     return {
         "name": settings.app_name,
         "version": settings.app_version,
-        "docs": "/api/docs"
+        "docs": "/api/docs",
     }

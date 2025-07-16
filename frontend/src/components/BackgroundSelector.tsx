@@ -344,13 +344,24 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
         )}
 
         {/* Preview Section */}
-        {previewImageUrl && (
-          <div className="pt-4 border-t">
-            <h4 className="text-sm font-medium mb-3">
-              {t('background.preview', 'Preview')}
-            </h4>
-            <div className="relative rounded-lg overflow-hidden border-2 border-border">
-              {/* Background */}
+        <div className="pt-4 border-t">
+          <h4 className="text-sm font-medium mb-3">
+            {t('background.preview', 'Preview')}
+          </h4>
+          <div className="relative rounded-xl overflow-hidden border border-gray-200 bg-gradient-to-br from-gray-50 to-gray-100 p-6">
+            {/* Preview Container with Checkered Background */}
+            <div 
+              className="relative mx-auto max-w-sm rounded-lg overflow-hidden shadow-lg"
+              style={{
+                backgroundImage: `
+                  linear-gradient(45deg, #f0f0f0 25%, transparent 25%, transparent 75%, #f0f0f0 75%),
+                  linear-gradient(45deg, #f0f0f0 25%, transparent 25%, transparent 75%, #f0f0f0 75%)
+                `,
+                backgroundSize: '20px 20px',
+                backgroundPosition: '0 0, 10px 10px'
+              }}
+            >
+              {/* Selected Background Layer */}
               <div 
                 className="absolute inset-0"
                 style={{
@@ -374,17 +385,38 @@ export const BackgroundSelector: React.FC<BackgroundSelectorProps> = ({
                 }}
               />
               
-              {/* Preview Image */}
-              <div className="relative z-10 p-8">
-                <img
-                  src={previewImageUrl}
-                  alt="Preview"
-                  className="max-w-full max-h-60 mx-auto object-contain"
-                />
+              {/* Portrait Image Container */}
+              <div className="relative z-10 flex items-center justify-center min-h-[280px]">
+                {previewImageUrl ? (
+                  <img
+                    src={previewImageUrl}
+                    alt="Preview"
+                    className="w-full h-full object-contain drop-shadow-md"
+                    onError={(e) => {
+                      console.error('Preview image failed to load:', previewImageUrl);
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <div className="text-gray-400">
+                    <div className="text-center">
+                      <div className="text-4xl mb-2">🖼️</div>
+                      <p className="text-sm">No preview image available</p>
+                      <p className="text-xs mt-1">Upload and process an image to see preview</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
+            
+            {/* Preview Label */}
+            <div className="text-center mt-3">
+              <span className="text-xs text-gray-500 bg-white px-2 py-1 rounded-full">
+                Live Preview
+              </span>
+            </div>
           </div>
-        )}
+        </div>
 
         {/* Current selection display */}
         <div className="pt-4 border-t">

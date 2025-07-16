@@ -2,9 +2,9 @@
 
 ## Executive Summary
 
-The Icon Extractor Pro is a modern, production-ready web application designed for comprehensive image processing tasks including icon extraction, portrait background removal, object segmentation, and background replacement. Built with a microservices architecture, it provides a RESTful API for image processing, supports multiple export formats, and handles both synchronous and asynchronous workloads efficiently.
+The Icon Extractor Pro is a modern, production-ready web application designed for comprehensive image processing tasks including icon extraction, portrait removal, and object segmentation with unified background options. Built with a microservices architecture, it provides a RESTful API for image processing, supports multiple export formats, and handles both synchronous and asynchronous workloads efficiently.
 
-The system leverages computer vision algorithms and AI models to detect icon grids, remove backgrounds from portraits and objects, replace backgrounds with custom colors or images, and deliver results in various formats including PNG, SVG, sprite sheets, and ZIP archives. The application supports both English and Chinese languages with a modern glass morphism UI design.
+The system leverages computer vision algorithms and AI models to detect icon grids, remove backgrounds from portraits and objects, and apply custom backgrounds (transparent, solid colors, blur effects) across all processing modes. Results are delivered in various formats including PNG, SVG, sprite sheets, and ZIP archives. The application features a modern, streamlined UI design inspired by services like remove.bg with a simplified linear workflow.
 
 **Key Production Features:**
 - Local filesystem storage with automatic file cleanup
@@ -106,14 +106,13 @@ graph TB
 - **Purpose**: Interactive UI for comprehensive image processing
 - **Features**:
   - Drag-and-drop image upload
-  - Multiple processing modes (icon, portrait, object, background)
-  - Real-time grid detection preview
-  - Manual grid adjustment tools
-  - Background color selection with presets
+  - Three processing modes (icon extract, object segmentation, portrait removal)
+  - Unified background options for all modes
+  - Simple linear workflow (Mode → Upload → Process → Background → Download)
+  - Background presets (transparent, white, black, custom color, blur)
   - Export format selection
   - Job status monitoring
-  - Internationalization (English/Chinese)
-  - Glass morphism and neumorphism design
+  - Modern, clean design inspired by remove.bg
   - Mobile-responsive interface
 
 #### API Clients
@@ -177,9 +176,9 @@ graph TB
   - Sprite sheet generation
 - **Processing Modes**:
   - Icon extraction from grid layouts
-  - Portrait background removal (人像抠图)
-  - Object segmentation (物体分割)
-  - Background replacement (背景替换)
+  - Portrait removal (focused on removing backgrounds from portraits)
+  - Object segmentation (extract any objects from images)
+  - Unified background application (all modes support same background options)
 
 ### Data Storage
 
@@ -261,8 +260,9 @@ graph TB
 - `GET /api/v1/process/{job_id}/download/{format}` - Download results
 
 #### Processing Parameters
-- `mode`: `icon` | `portrait` | `object` | `background`
-- `background_color`: Hex color for background replacement
+- `mode`: `icon` | `portrait` | `object`
+- `background_type`: `transparent` | `color` | `blur`
+- `background_color`: Hex color (when background_type is 'color')
 - `output_format`: `png` | `jpg` | `webp`
 - `quality`: Image quality (1-100)
 
@@ -734,15 +734,14 @@ def update_metrics():
 
 ### Current Features
 1. **AI-Powered Processing**: 
-   - Portrait segmentation (人像抠图)
-   - Object detection and extraction (物体分割)
-   - Background replacement (背景替换)
+   - Portrait removal (optimized for removing backgrounds from portraits)
+   - Object detection and extraction
    - Icon grid extraction
-2. **Real-time Processing**: WebSocket-based live updates
-3. **Internationalization**: English and Chinese language support
-4. **Modern UI Design**: Glass morphism and neumorphism effects
-5. **Background Presets**: ID photo colors (white, blue, red, gray)
-6. **Automatic File Management**: Retention policies and cleanup
+   - Unified background system across all modes
+2. **Simplified Workflow**: Linear process without live preview
+3. **Modern UI Design**: Clean, minimalist design inspired by remove.bg
+4. **Background Options**: Transparent, solid colors, blur original
+5. **Automatic File Management**: Retention policies and cleanup
 
 ### Planned Features
 1. **Advanced AI Models**: Enhanced segmentation accuracy

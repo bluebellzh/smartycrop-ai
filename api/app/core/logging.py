@@ -14,34 +14,33 @@ from app.core.config import get_settings
 def setup_logging():
     """Configure structured logging for the application"""
     settings = get_settings()
-    
+
     # Configure Python logging
     log_level = getattr(logging, settings.log_level.upper())
-    
+
     # Create formatter based on format setting
     if settings.log_format == "json":
         formatter = jsonlogger.JsonFormatter(
-            "%(timestamp)s %(level)s %(name)s %(message)s",
-            timestamp=True
+            "%(timestamp)s %(level)s %(name)s %(message)s", timestamp=True
         )
     else:
         formatter = logging.Formatter(
             "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
         )
-    
+
     # Configure root logger
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
-    
+
     # Remove existing handlers
     for handler in root_logger.handlers[:]:
         root_logger.removeHandler(handler)
-    
+
     # Add console handler
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
-    
+
     # Configure structlog
     structlog.configure(
         processors=[
@@ -61,7 +60,9 @@ def setup_logging():
                     structlog.processors.CallsiteParameter.LINENO,
                 ]
             ),
-            structlog.processors.JSONRenderer() if settings.log_format == "json" else structlog.dev.ConsoleRenderer()
+            structlog.processors.JSONRenderer()
+            if settings.log_format == "json"
+            else structlog.dev.ConsoleRenderer(),
         ],
         context_class=dict,
         logger_factory=LoggerFactory(),
@@ -69,7 +70,9 @@ def setup_logging():
     )
 
 
-def add_app_context(logger: logging.Logger, method_name: str, event_dict: Dict[str, Any]) -> Dict[str, Any]:
+def add_app_context(
+    logger: logging.Logger, method_name: str, event_dict: Dict[str, Any]
+) -> Dict[str, Any]:
     """Add application context to log entries"""
     settings = get_settings()
     event_dict["app_name"] = settings.app_name
