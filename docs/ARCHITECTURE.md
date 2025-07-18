@@ -1,10 +1,10 @@
-# Icon Extractor Web Application Architecture
+# Icon Extractor Pro - System Architecture
 
 ## Executive Summary
 
-The Icon Extractor Pro is a modern, production-ready web application designed for comprehensive image processing tasks including icon extraction, portrait removal, and object segmentation with unified background options. Built with a microservices architecture, it provides a RESTful API for image processing, supports multiple export formats, and handles both synchronous and asynchronous workloads efficiently.
+Icon Extractor Pro is a modern, production-ready web application designed for comprehensive image processing tasks with three core processing modes: icon extraction, portrait removal, and object segmentation. Built with a microservices architecture, it provides a RESTful API for image processing, supports multiple export formats, and handles both synchronous and asynchronous workloads efficiently.
 
-The system leverages computer vision algorithms and AI models to detect icon grids, remove backgrounds from portraits and objects, and apply custom backgrounds (transparent, solid colors, blur effects) across all processing modes. Results are delivered in various formats including PNG, SVG, sprite sheets, and ZIP archives. The application features a modern, streamlined UI design inspired by services like remove.bg with a simplified linear workflow.
+The system leverages computer vision algorithms and AI models to detect icon grids, remove backgrounds from portraits and objects, and segment complex images. Background replacement is now implemented as a two-phase process (remove then apply) rather than a separate mode, providing more flexibility and efficiency. Results are delivered in various formats including PNG, WebP, sprite sheets, and ZIP archives.
 
 **Key Production Features:**
 - Local filesystem storage with automatic file cleanup
@@ -106,13 +106,12 @@ graph TB
 - **Purpose**: Interactive UI for comprehensive image processing
 - **Features**:
   - Drag-and-drop image upload
-  - Three processing modes (icon extract, object segmentation, portrait removal)
-  - Unified background options for all modes
-  - Simple linear workflow (Mode → Upload → Process → Background → Download)
-  - Background presets (transparent, white, black, custom color, blur)
-  - Export format selection
-  - Job status monitoring
-  - Modern, clean design inspired by remove.bg
+  - Three processing modes (icon extraction, portrait removal, object segmentation)
+  - Real-time job status monitoring (WebSocket optional)
+  - Two-phase background processing (remove → apply)
+  - Multiple export formats (PNG, WebP, ZIP)
+  - API key authentication
+  - Batch processing support
   - Mobile-responsive interface
 
 #### API Clients
@@ -175,10 +174,12 @@ graph TB
   - SVG vectorization
   - Sprite sheet generation
 - **Processing Modes**:
-  - Icon extraction from grid layouts
-  - Portrait removal (focused on removing backgrounds from portraits)
-  - Object segmentation (extract any objects from images)
-  - Unified background application (all modes support same background options)
+  - **Icon Extraction**: Extract icons from grid layouts and sprite sheets
+  - **Portrait Removal**: AI-powered background removal from portraits
+  - **Object Segmentation**: Extract and segment objects from complex backgrounds
+- **Background Processing** (Two-phase approach):
+  - **Phase 1**: Background removal (`/remove-background`)
+  - **Phase 2**: Background application (`/apply-background`)
 
 ### Data Storage
 
@@ -251,20 +252,32 @@ graph TB
 
 ### Core Endpoints
 
-#### Processing Management
-- `POST /api/v1/process` - Submit processing job
-- `POST /api/v1/process/upload` - Submit with file upload
-- `GET /api/v1/process/{job_id}` - Get job status
-- `GET /api/v1/process/{job_id}/results` - Get results
-- `DELETE /api/v1/process/{job_id}` - Cancel job
-- `GET /api/v1/process/{job_id}/download/{format}` - Download results
+#### Extraction Management
+- `POST /api/v1/extractions` - Submit extraction job (multipart form data)
+- `GET /api/v1/extractions/{job_id}` - Get job status
+- `GET /api/v1/extractions/{job_id}/results` - Get job results
+- `DELETE /api/v1/extractions/{job_id}` - Cancel job
+- `GET /api/v1/extractions/{job_id}/download/{format}` - Download results
 
-#### Processing Parameters
+#### Background Processing
+- `POST /api/v1/extractions/remove-background` - Remove background (Phase 1)
+- `POST /api/v1/extractions/apply-background` - Apply new background (Phase 2)
+
+#### Extraction Parameters
+- `file`: Image file (multipart upload)
 - `mode`: `icon` | `portrait` | `object`
-- `background_type`: `transparent` | `color` | `blur`
-- `background_color`: Hex color (when background_type is 'color')
-- `output_format`: `png` | `jpg` | `webp`
-- `quality`: Image quality (1-100)
+- `grid_rows`: Number of rows (for icon mode)
+- `grid_cols`: Number of columns (for icon mode)
+- `custom_grid_lines`: Custom grid positions (JSON)
+- `export_formats`: Comma-separated formats
+- `webhook_url`: Optional webhook for completion
+
+#### Background Parameters
+- `background_type`: `COLOR` | `GRADIENT` | `PATTERN` | `IMAGE`
+- `color`: Hex color for solid backgrounds
+- `gradient_start` / `gradient_end`: For gradients
+- `pattern_type`: For pattern backgrounds
+- `image_url`: For image backgrounds
 
 #### Batch Processing
 - `POST /api/v1/batch` - Submit batch job
@@ -733,15 +746,28 @@ def update_metrics():
 ## Future Enhancements
 
 ### Current Features
-1. **AI-Powered Processing**: 
-   - Portrait removal (optimized for removing backgrounds from portraits)
-   - Object detection and extraction
-   - Icon grid extraction
-   - Unified background system across all modes
-2. **Simplified Workflow**: Linear process without live preview
-3. **Modern UI Design**: Clean, minimalist design inspired by remove.bg
-4. **Background Options**: Transparent, solid colors, blur original
-5. **Automatic File Management**: Retention policies and cleanup
+1. **Three Processing Modes**: 
+   - Icon extraction from grids and sprite sheets
+   - Portrait removal with AI-powered segmentation
+   - Object segmentation from complex backgrounds
+2. **Two-Phase Background System**: 
+   - Separate removal and application endpoints
+   - Reusable background-removed results
+   - Multiple background types supported
+3. **Production Architecture**:
+   - PostgreSQL for metadata
+   - Redis for task queue and caching
+   - Celery for distributed processing
+   - Local storage with automatic cleanup
+4. **API Features**:
+   - RESTful API with OpenAPI documentation
+   - API key authentication
+   - Multipart form data support
+   - WebSocket support (optional)
+5. **File Management**: 
+   - Automatic retention policies
+   - Scheduled cleanup tasks
+   - Configurable retention periods
 
 ### Planned Features
 1. **Advanced AI Models**: Enhanced segmentation accuracy
