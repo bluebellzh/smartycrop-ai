@@ -23,10 +23,11 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
 
   useEffect(() => {
     console.log('ProcessingStatus job status:', job.status, job)
-    if (job.status === 'completed') {
+    const status = job.status?.toLowerCase()
+    if (status === 'completed') {
       console.log('Job completed, calling onComplete')
       onComplete()
-    } else if (job.status === 'failed') {
+    } else if (status === 'failed') {
       console.log('Job failed, calling onError')
       onError()
     }
@@ -39,7 +40,8 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
   }
 
   const getStatusIcon = () => {
-    switch (job.status) {
+    const status = job.status?.toLowerCase()
+    switch (status) {
       case 'pending':
         return <Clock className="h-12 w-12 text-muted-foreground animate-pulse" />
       case 'processing':
@@ -52,7 +54,8 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
   }
 
   const getStatusMessage = () => {
-    switch (job.status) {
+    const status = job.status?.toLowerCase()
+    switch (status) {
       case 'pending':
         return 'Your job is queued for processing...'
       case 'processing':
@@ -61,11 +64,14 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
         return 'Icons extracted successfully!'
       case 'failed':
         return 'Failed to extract icons'
+      default:
+        return 'Processing...'
     }
   }
 
   const getStatusDescription = () => {
-    switch (job.status) {
+    const status = job.status?.toLowerCase()
+    switch (status) {
       case 'pending':
         return 'Your request has been received and will be processed shortly.'
       case 'processing':
@@ -74,6 +80,8 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
         return 'All icons have been extracted and are ready for download.'
       case 'failed':
         return job.error || 'An error occurred during processing. Please try again.'
+      default:
+        return 'Please wait while we process your request.'
     }
   }
 

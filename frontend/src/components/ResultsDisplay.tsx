@@ -4,6 +4,8 @@ import { Button } from './ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/Card'
 import type { ExtractionResult } from '@/types'
 import { cn } from '@/lib/utils'
+import { config } from '@/lib/config'
+import { AuthenticatedImage } from './AuthenticatedImage'
 
 interface ResultsDisplayProps {
   result: ExtractionResult
@@ -47,7 +49,11 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
       }
       
       // For HTTP URLs, fetch the blob
-      const response = await fetch(url)
+      const response = await fetch(url, {
+        headers: {
+          ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
+        }
+      })
       console.log('Fetch response:', response.status, response.statusText)
       if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`)
       
@@ -144,11 +150,13 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
           <Card>
             <CardContent className="p-6">
               <div className="space-y-4">
-                <img
+                <AuthenticatedImage
                   src={aiResult.processedImage.url}
                   alt="Processed result"
                   className="max-w-full h-auto mx-auto rounded-lg shadow-lg"
-                  style={{ maxHeight: '600px' }}
+                  onError={(error) => {
+                    console.error('Failed to load processed image:', error)
+                  }}
                 />
                 
                 <div className="flex justify-center gap-4">
@@ -195,18 +203,16 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
 
         {/* Quick Actions */}
         <div className="flex flex-wrap gap-3">
-          {result.downloadUrls.zipAll && (
-            <Button onClick={() => result.downloadUrls.zipAll && handleDownload(result.downloadUrls.zipAll, `${result.jobId}_icons.zip`)}>
+          {result.downloadUrls?.zipAll && (
+            <Button onClick={() => handleDownload(result.downloadUrls.zipAll, `${result.jobId}_icons.zip`)}>
               <Package className="h-4 w-4 mr-2" />
               Download All (ZIP)
             </Button>
           )}
-          {result.downloadUrls.spriteSheet && (
-            <Button variant="outline" asChild>
-              <a href={result.downloadUrls.spriteSheet} download>
-                <Grid className="h-4 w-4 mr-2" />
-                Download Sprite Sheet
-              </a>
+          {result.downloadUrls?.spriteSheet && (
+            <Button variant="outline" onClick={() => handleDownload(result.downloadUrls.spriteSheet, `${result.jobId}_sprite.png`)}>
+              <Grid className="h-4 w-4 mr-2" />
+              Download Sprite Sheet
             </Button>
           )}
           {selectedIcons.size > 0 && (
@@ -219,46 +225,52 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
       </div>
 
       {/* Grid Info */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle>Grid Information</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div>
-              <p className="text-sm text-muted-foreground">Grid Size</p>
-              <p className="font-semibold">{result.gridInfo.rows} × {result.gridInfo.cols}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Total Icons</p>
-              <p className="font-semibold">{result.icons?.length || 0}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Background</p>
-              <div className="flex items-center gap-2">
-                <div 
-                  className="w-6 h-6 rounded border"
-                  style={{ backgroundColor: result.gridInfo.detectedBackground.color }}
-                />
-                <p className="font-semibold capitalize">
-                  {result.gridInfo.detectedBackground.type}
-                </p>
+      {result.gridInfo && (
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle>Grid Information</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">Grid Size</p>
+                <p className="font-semibold">{result.gridInfo.rows || 0} × {result.gridInfo.cols || 0}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Total Icons</p>
+                <p className="font-semibold">{result.icons?.length || 0}</p>
+              </div>
+              {result.gridInfo.detectedBackground && (
+                <div>
+                  <p className="text-sm text-muted-foreground">Background</p>
+                  <div className="flex items-center gap-2">
+                    {result.gridInfo.detectedBackground.color && (
+                      <div 
+                        className="w-6 h-6 rounded border"
+                        style={{ backgroundColor: result.gridInfo.detectedBackground.color }}
+                      />
+                    )}
+                    <p className="font-semibold capitalize">
+                      {result.gridInfo.detectedBackground.type || 'Unknown'}
+                    </p>
+                  </div>
+                </div>
+              )}
+              <div>
+                <p className="text-sm text-muted-foreground">Formats</p>
+                <div className="flex gap-2">
+                  {result.icons?.[0]?.downloadUrls?.png && (
+                    <span className="text-xs bg-muted px-2 py-1 rounded">PNG</span>
+                  )}
+                  {result.icons?.[0]?.downloadUrls?.svg && (
+                    <span className="text-xs bg-muted px-2 py-1 rounded">SVG</span>
+                  )}
+                </div>
               </div>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Formats</p>
-              <div className="flex gap-2">
-                {result.icons[0]?.downloadUrls.png && (
-                  <span className="text-xs bg-muted px-2 py-1 rounded">PNG</span>
-                )}
-                {result.icons[0]?.downloadUrls.svg && (
-                  <span className="text-xs bg-muted px-2 py-1 rounded">SVG</span>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Icon Grid */}
       <Card>
@@ -312,31 +324,17 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
                   {/* Icon Preview */}
                   <div className="aspect-square p-4 flex items-center justify-center bg-muted/5">
                     {icon.downloadUrls.png ? (
-                      <>
-                        <img
-                          src={icon.downloadUrls.png}
-                          alt={icon.name}
-                          className="max-w-full max-h-full object-contain"
-                          onError={(e) => {
-                            console.error(`Failed to load image for ${icon.name}:`, icon.downloadUrls.png)
-                            const parent = e.currentTarget.parentElement
-                            if (parent) {
-                              e.currentTarget.style.display = 'none'
-                              const placeholder = parent.querySelector('.icon-placeholder')
-                              if (placeholder) {
-                                placeholder.classList.remove('hidden')
-                              }
-                            }
-                          }}
-                          onLoad={() => {
-                            console.log(`Successfully loaded image for ${icon.name}`)
-                          }}
-                        />
-                        <div className="icon-placeholder hidden flex flex-col items-center justify-center">
-                          <FileImage className="h-12 w-12 text-muted-foreground/50 mb-2" />
-                          <span className="text-xs text-muted-foreground">Failed to load</span>
-                        </div>
-                      </>
+                      <AuthenticatedImage
+                        src={icon.downloadUrls.png}
+                        alt={icon.name}
+                        className="max-w-full max-h-full object-contain"
+                        onError={(error) => {
+                          console.error(`Failed to load image for ${icon.name}:`, error)
+                        }}
+                        onLoad={() => {
+                          console.log(`Successfully loaded image for ${icon.name}`)
+                        }}
+                      />
                     ) : (
                       <FileImage className="h-12 w-12 text-muted-foreground/50" />
                     )}

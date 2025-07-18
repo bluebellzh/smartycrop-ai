@@ -106,13 +106,22 @@ export function useExtractionJob() {
         {
           headers: {
             // Let axios set the Content-Type for multipart/form-data
-            ...(config.apiKey && { 'X-API-Key': config.apiKey })
+            ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
           }
         }
       )
 
       toast.success('Extraction job submitted successfully')
-      return response.data
+      
+      // Handle API response that might use snake_case (job_id) instead of camelCase (jobId)
+      const jobData = response.data as any
+      if (jobData && typeof jobData === 'object' && 'job_id' in jobData && !('jobId' in jobData)) {
+        return {
+          ...jobData,
+          jobId: jobData.job_id,
+        } as ExtractionJob
+      }
+      return jobData as ExtractionJob
     } catch (error) {
       const apiError = parseErrorResponse(error)
       const userMessage = getErrorMessage(apiError)
@@ -137,6 +146,12 @@ export function useExtractionJob() {
     jobId: string,
     onUpdate: (job: ExtractionJob) => void
   ) => {
+    // Validate job ID before starting polling
+    if (!jobId || jobId === 'undefined' || jobId === 'null') {
+      console.error('Invalid job ID provided for polling:', jobId)
+      return
+    }
+
     // Store the callback for WebSocket updates
     jobUpdateCallbackRef.current = onUpdate
 
@@ -157,21 +172,39 @@ export function useExtractionJob() {
     }
 
     pollIntervalRef.current = setInterval(async () => {
+      // Double-check job ID is still valid
+      if (!jobId || jobId === 'undefined' || jobId === 'null') {
+        console.error('Invalid job ID detected during polling:', jobId)
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current)
+          pollIntervalRef.current = null
+        }
+        return
+      }
+
       try {
         const response = await axios.get<ExtractionJob>(
           `${config.apiBaseUrl}/extractions/${jobId}`,
           {
             headers: {
-              ...(config.apiKey && { 'X-API-Key': config.apiKey })
+              ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
             }
           }
         )
 
         console.log('Poll response:', response.data)
-        onUpdate(response.data)
+        
+        // Handle API response that might use snake_case
+        const jobData = response.data as any
+        const normalizedData = jobData && typeof jobData === 'object' && 'job_id' in jobData && !('jobId' in jobData) 
+          ? { ...jobData, jobId: jobData.job_id } as ExtractionJob
+          : jobData as ExtractionJob
+          
+        onUpdate(normalizedData)
 
-        // Stop polling if job is complete or failed
-        if (response.data.status === 'completed' || response.data.status === 'failed') {
+        // Stop polling if job is complete or failed (check both cases)
+        const status = response.data.status?.toLowerCase()
+        if (status === 'completed' || status === 'failed') {
           if (pollIntervalRef.current) {
             clearInterval(pollIntervalRef.current)
             pollIntervalRef.current = null
@@ -199,12 +232,50 @@ export function useExtractionJob() {
         `${config.apiBaseUrl}/extractions/${jobId}/results`,
         {
           headers: {
-            ...(config.apiKey && { 'X-API-Key': config.apiKey })
+            ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
           }
         }
       )
 
-      return response.data
+      // Handle API response that might use snake_case and different structure
+      const resultData = response.data as any
+      console.log('Raw API results:', resultData)
+      
+      // Normalize the data structure
+      const normalized: any = {
+        jobId: resultData.job_id || resultData.jobId,
+        status: resultData.status,
+        mode: resultData.mode || 'icon_extraction',
+        gridInfo: resultData.grid_info || resultData.gridInfo,
+        downloadUrls: resultData.export_urls || resultData.downloadUrls || {},
+        // Add other fields that might be present
+        createdAt: resultData.created_at || resultData.createdAt,
+        completedAt: resultData.completed_at || resultData.completedAt,
+        processingTimeMs: resultData.processing_time_ms || resultData.processingTimeMs
+      }
+      
+      // Normalize icons array if present
+      if (resultData.icons && Array.isArray(resultData.icons)) {
+        normalized.icons = resultData.icons.map((icon: any) => ({
+          name: icon.name,
+          position: icon.grid_position ? {
+            row: icon.grid_position[0],
+            col: icon.grid_position[1]
+          } : { row: 0, col: 0 },
+          downloadUrls: {
+            png: icon.download_url || icon.downloadUrl,
+            svg: icon.svg_url || icon.svgUrl
+          }
+        }))
+      }
+      
+      // Handle icons_extracted count
+      if (resultData.icons_extracted !== undefined) {
+        normalized.iconsExtracted = resultData.icons_extracted
+      }
+      
+      console.log('Normalized results:', normalized)
+      return normalized as ExtractionResult
     } catch (error) {
       const apiError = parseErrorResponse(error)
       const userMessage = getErrorMessage(apiError)
