@@ -255,13 +255,58 @@ def apply_new_background(task: BackgroundTask, job_id: str, background_data: Dic
 
 
 def _remove_background_sync(image_data: bytes, output_format: str = "png") -> bytes:
-    """Remove background from image synchronously"""
+    """Remove background from image synchronously using AI models"""
     try:
-        # Import rembg for background removal
-        from rembg import remove
+        # Import AI model manager
+        from app.core.ai_models import get_ai_model_manager
+        from app.core.config import get_settings
         
-        # Remove background
-        output_data = remove(image_data)
+        settings = get_settings()
+        
+        # Use AI model manager if available and enabled
+        if settings.enable_ai_models:
+            try:
+                # Get AI model manager instance
+                ai_manager = get_ai_model_manager()
+                
+                # Initialize if not already done
+                if not ai_manager.is_available():
+                    ai_manager.initialize_sync()
+                
+                # Convert image data to PIL Image for analysis
+                img = Image.open(io.BytesIO(image_data))
+                
+                # Determine if this looks like a portrait/human image
+                # Simple heuristic: check aspect ratio and size
+                width, height = img.size
+                aspect_ratio = height / width
+                is_portrait_like = aspect_ratio > 1.2 and min(width, height) > 200
+                
+                # Select appropriate model
+                model_type = "portrait" if is_portrait_like else "general"
+                
+                logger.info(
+                    "Using AI model for background removal",
+                    model_type=model_type,
+                    image_size=f"{width}x{height}",
+                    aspect_ratio=aspect_ratio
+                )
+                
+                # Remove background using appropriate AI model
+                output_data = ai_manager.remove_background_sync(image_data, model_type)
+                
+            except Exception as ai_error:
+                logger.warning(
+                    "AI model failed, falling back to basic removal",
+                    error=str(ai_error)
+                )
+                # Fallback to basic rembg
+                from rembg import remove
+                output_data = remove(image_data)
+        else:
+            # Use basic rembg if AI models disabled
+            from rembg import remove
+            output_data = remove(image_data)
         
         # Convert to PIL Image for format conversion if needed
         img = Image.open(io.BytesIO(output_data))

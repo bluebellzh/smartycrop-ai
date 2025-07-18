@@ -10,7 +10,10 @@ class Settings(BaseSettings):
     """Application settings"""
 
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", case_sensitive=False
+        env_file=[".env", ".env.production"], 
+        env_file_encoding="utf-8", 
+        case_sensitive=False,
+        extra="ignore"
     )
 
     # Application
@@ -45,7 +48,7 @@ class Settings(BaseSettings):
     celery_task_soft_time_limit: int = 240  # 4 minutes
 
     # Storage (S3-compatible)
-    storage_backend: str = "s3"  # s3 or local
+    storage_backend: str = "local"  # s3 or local
     s3_endpoint_url: Optional[str] = None  # For S3-compatible services
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
@@ -83,6 +86,13 @@ class Settings(BaseSettings):
     enable_batch_processing: bool = True
     enable_svg_export: bool = True
     enable_sprite_sheets: bool = True
+
+    # AI Models Configuration
+    enable_ai_models: bool = True
+    ai_models_path: str = "/tmp/iconextractor/models"
+    rembg_model: str = "u2net"
+    portrait_model: str = "u2netp"
+    enable_modnet: bool = True
 
 
 @lru_cache()

@@ -78,16 +78,19 @@ async def create_extraction(
             file=file, prefix=f"uploads/{api_key.id}", content_type=file.content_type
         )
 
-        # Parse custom grid lines if provided
+        # Parse grid configuration - prioritize custom grid lines when available
         grid_spec = None
-        if grid_rows and grid_cols:
-            grid_spec = {"rows": grid_rows, "cols": grid_cols}
-        elif custom_grid_lines:
+        if custom_grid_lines:
             try:
                 lines_data = json.loads(custom_grid_lines)
                 grid_spec = {"custom_lines": lines_data}
+                # Also include grid dimensions if provided for reference
+                if grid_rows and grid_cols:
+                    grid_spec.update({"rows": grid_rows, "cols": grid_cols})
             except json.JSONDecodeError:
                 raise HTTPException(status_code=400, detail="Invalid custom grid lines format")
+        elif grid_rows and grid_cols:
+            grid_spec = {"rows": grid_rows, "cols": grid_cols}
 
         # Create extraction job
         job = await extraction_service.create_job(
