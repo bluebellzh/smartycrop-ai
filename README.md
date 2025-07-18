@@ -1,6 +1,6 @@
-# 🎯 AI-Enhanced Icon Extractor - Complete Web Application
+# 🎯 Icon Extractor Pro - AI-Powered Image Processing Suite
 
-A production-ready, AI-powered icon extraction tool featuring intelligent background removal, custom grid positioning, and real-time quality assessment. Extract individual icons from sprite sheets, icon grids, and image collections with cutting-edge AI precision.
+A production-ready, AI-powered image processing application featuring three core modes: icon extraction, portrait background removal, and object segmentation. Built with modern web technologies and scalable architecture for both lite and production deployments.
 
 ## 🔒 GitHub Setup Instructions (PRIVATE REPOSITORY)
 
@@ -31,7 +31,39 @@ To push this repository to GitHub as a **PRIVATE** repository:
 
 **Note:** This repository contains proprietary code and should remain private.
 
-> 💡 **New here?** Use `pure_ai_icon_extractor.py` for maximum quality, `ai_icon_extractor.py` for compatibility, or `perfect-icon-extractor-black-bg.py` for quick processing without setup.
+## 🚀 Deployment Options
+
+### 🌟 Production Deployment (Docker Compose)
+Full-featured deployment with PostgreSQL, Redis, Celery, and Nginx:
+```bash
+# Start production environment
+./start-production.sh
+
+# Access the application
+# Frontend: http://localhost
+# API: http://localhost:8000
+# API Docs: http://localhost:8000/docs
+```
+
+### ⚡ Lite Deployment (Minimal Setup)
+Lightweight deployment with SQLite and local storage:
+```bash
+# Start lite version
+./start-lite.sh
+
+# Access the application
+# Frontend: http://localhost:3000
+# API: http://localhost:8000
+# API Docs: http://localhost:8000/docs
+```
+
+## 🎯 Three Processing Modes
+
+1. **Icon Extraction** - Extract individual icons from grids and sprite sheets
+2. **Portrait Removal** - Remove backgrounds from portrait images with AI precision
+3. **Object Segmentation** - Segment and extract objects from complex backgrounds
+
+> 💡 **New here?** Use the web interface for easy access, or the CLI scripts for batch processing.
 
 ## 🚀 **Which Script Should I Use?** - Quick Decision Guide
 
@@ -73,15 +105,44 @@ python lite_api_ai.py  # Visit http://localhost:8000/docs
 
 ---
 
-## 📋 **Script Comparison Table**
+## 📋 **Deployment Comparison**
 
-| Script | Best For | AI Features | Setup Time | Processing Speed |
-|--------|----------|-------------|------------|------------------|
-| **`pure_ai_icon_extractor.py`** 🌟 | Maximum quality, pure AI processing | ✅ AI-ONLY (no fallbacks) | 5 mins (one-time) | Medium (AI processing) |
-| **`ai_icon_extractor.py`** ⭐ | Good quality with compatibility | ✅ AI + Traditional fallback | 5 mins (one-time) | Medium (AI processing) |
-| **`perfect-icon-extractor-black-bg.py`** | Quick tasks, simple backgrounds | ❌ Enhanced traditional | 0 mins | Fast |
-| **`lite_api_ai.py`** | Web apps, API integration | ✅ Full AI + API | 5 mins (one-time) | Medium (AI processing) |
-| **`lite_api_fixed.py`** | Simple web interface | ❌ Traditional | 0 mins | Fast |
+| Feature | Production | Lite |
+|---------|------------|------|
+| **Database** | PostgreSQL | SQLite |
+| **Cache** | Redis | In-memory |
+| **Queue** | Celery + Redis | Subprocess |
+| **Storage** | S3/R2/Local | Local only |
+| **WebSocket** | Optional | Disabled |
+| **Scalability** | High | Limited |
+| **Setup Time** | 10 mins | 2 mins |
+| **Resource Usage** | High | Low |
+
+## 📦 **Production Requirements**
+
+### System Requirements
+- Docker & Docker Compose
+- 4GB+ RAM recommended
+- 10GB+ disk space
+
+### Environment Configuration
+Create `.env.production` file:
+```bash
+# Database
+DB_NAME=iconextractor
+DB_USER=postgres
+DB_PASSWORD=your_secure_password
+
+# API Keys
+SECRET_KEY=your-secret-key-change-this
+API_KEY=ik_dev_test_key_1234567890123456
+
+# Storage (optional S3/R2)
+S3_BUCKET_NAME=your-bucket
+S3_ACCESS_KEY_ID=your-access-key
+S3_SECRET_ACCESS_KEY=your-secret-key
+S3_ENDPOINT_URL=https://your-endpoint.r2.cloudflarestorage.com
+```
 
 ---
 
@@ -310,9 +371,65 @@ python lite_api_fixed.py
 
 ### 🐳 Option 5: Full Production System
 
-**Complete frontend + backend with AI integration:**
+**Complete production deployment with Docker, PostgreSQL, and AI background removal:**
 
-Follow the original setup instructions but use the enhanced API endpoints for AI features.
+#### **Prerequisites:**
+- Docker and Docker Compose installed
+- At least 8GB RAM and 10GB disk space
+- Port 80 available (or configure different port)
+
+#### **Quick Production Start:**
+```bash
+# 1. Clone and navigate to project
+cd /Users/haiyanzhang/dev/iconExtractor
+
+# 2. Start production deployment
+./start-production.sh
+
+# Or manually:
+docker-compose -f docker-compose.production.yml up -d
+
+# 3. Access the system
+- API Documentation: http://localhost/api/docs
+- API Base URL: http://localhost/api/v1/
+- Monitoring (Flower): http://localhost:5555 (admin/admin)
+```
+
+#### **Production Features:**
+- ✅ **PostgreSQL Database**: Persistent metadata storage
+- ✅ **Redis Cache**: High-performance caching and task queue
+- ✅ **Celery Workers**: Async background job processing
+- ✅ **AI Background Removal**: CPU-optimized AI models (u2net)
+- ✅ **Stateless Architecture**: Files cleaned up after 24 hours
+- ✅ **Local Storage**: No S3 dependencies, temporary file storage
+- ✅ **Nginx Proxy**: Production-grade reverse proxy
+- ✅ **Docker Containerization**: All services containerized
+- ✅ **Sync Database Fix**: Resolved SQLAlchemy greenlet/async issues in Celery workers
+
+#### **🔧 Latest Production Updates (v2.0.0)**
+- **Fixed**: SQLAlchemy greenlet/async context issue in Celery background tasks
+- **Added**: Synchronous database operations for Celery workers
+- **Improved**: Background removal task reliability and stability
+- **Enhanced**: Error handling and task monitoring
+- **Updated**: All Celery tasks (background, extraction, webhook, cleanup) to use sync operations
+
+#### **API Authentication:**
+```bash
+# Create API key (one-time)
+docker-compose -f docker-compose.production.yml exec api python -c "
+from app.core.auth import generate_api_key
+print(f'Your API Key: {generate_api_key()}')
+"
+
+# Use API key in requests
+curl -H "Authorization: Bearer YOUR_API_KEY" http://localhost/api/v1/extractions/
+```
+
+#### **Production Configuration:**
+- Database: PostgreSQL with username `postgres` and password `admin123`
+- All configuration in `.env.production`
+- AI models automatically downloaded on first use
+- Supports both icon extraction and background removal workflows
 
 ## 🤖 AI System Usage Guide
 
@@ -552,6 +669,37 @@ AI processing takes too long
 2. Enable GPU acceleration if available
 3. Reduce image size before processing
 
+### **Production System Issues**
+
+**6. SQLAlchemy Greenlet/Async Errors (FIXED in v2.0.0)**
+```
+Error: "Cannot use AsyncSession with sync code"
+Error: "greenlet_spawn has not been called"
+```
+✅ **Solution**: This issue has been resolved in v2.0.0 with the sync database fix:
+- All Celery tasks now use synchronous database operations
+- Background removal tasks work reliably without async context issues
+- No configuration changes needed - works out of the box
+
+**7. Background Removal Tasks Failing**
+```
+Error: Background removal task failed with database connection issue
+```
+✅ **Solution**: 
+1. Verify you're using the latest version (v2.0.0+)
+2. Check Celery worker logs: `docker-compose logs celery_worker`
+3. Restart Celery workers: `docker-compose restart celery_worker`
+4. Test the sync database fix: `python test_sync_database_fix.py`
+
+**8. Database Connection Pool Issues**
+```
+Error: "connection pool limit exceeded"
+```
+✅ **Solution**: 
+1. The sync database fix uses separate connection pools for API and workers
+2. Check PostgreSQL connections: `docker-compose exec postgres psql -U postgres -c "SELECT count(*) FROM pg_stat_activity;"`
+3. Restart database if needed: `docker-compose restart postgres`
+
 ## 🔄 Migration from Traditional to AI
 
 ### **Gradual Migration**
@@ -648,6 +796,43 @@ GET /api/v1/extractions/{job_id}/analysis
 }
 ```
 
+#### **Background Removal (Production API)**
+```http
+POST /api/v1/extractions/remove-background
+Authorization: Bearer YOUR_API_KEY
+Content-Type: multipart/form-data
+
+file: <image_file>
+output_format: png
+quality: 95
+```
+
+**Response:**
+```json
+{
+  "job_id": "c94f917a-f996-469d-a938-e412b07a7b3a",
+  "status": "PENDING",
+  "created_at": "2025-07-17T14:37:28.585160",
+  "estimated_completion": "2025-07-17T14:37:58.609773",
+  "intermediate_result_url": null
+}
+```
+
+#### **Apply Background (Production API)**
+```http
+POST /api/v1/extractions/apply-background
+Authorization: Bearer YOUR_API_KEY
+Content-Type: application/json
+
+{
+  "job_id": "c94f917a-f996-469d-a938-e412b07a7b3a",
+  "background_config": {
+    "background_type": "COLOR",
+    "color": "#FF0000"
+  }
+}
+```
+
 ## 🎯 Use Cases and Examples
 
 ### **E-commerce Product Icons**
@@ -686,27 +871,165 @@ python pure_ai_icon_extractor.py emoji_sheet.png --ai-quality fast
 python ai_icon_extractor.py emoji_sheet.png --ai-quality fast
 ```
 
-## 🤝 Contributing to AI Features
+### **Production API Usage**
+```bash
+# Create API key
+curl -X POST http://localhost/api/v1/api-keys \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Production App"}'
 
+# Icon extraction
+curl -X POST http://localhost/api/v1/extractions \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -F "file=@icons.jpg" \
+  -F "mode=icon" \
+  -F "grid_rows=4" \
+  -F "grid_cols=4"
+
+# Portrait background removal
+curl -X POST http://localhost/api/v1/extractions \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -F "file=@portrait.jpg" \
+  -F "mode=portrait"
+
+# Object segmentation
+curl -X POST http://localhost/api/v1/extractions \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -F "file=@object.jpg" \
+  -F "mode=object"
+```
+
+## 🤝 Contributing
+
+### Development Setup
+```bash
+# Clone repository
+git clone https://github.com/YOUR_USERNAME/iconExtractor.git
+cd iconExtractor
+
+# Create virtual environment
+python -m venv venv
+source venv/bin/activate  # or `venv\Scripts\activate` on Windows
+
+# Install dependencies
+pip install -r api/requirements.txt
+pip install -r api/requirements-ai.txt  # For AI features
+
+# Install frontend dependencies
+cd frontend
+npm install
+```
+
+### Running Tests
+```bash
+# Backend tests
+cd api
+pytest tests/
+
+# Frontend tests
+cd frontend
+npm test
+```
+
+### AI Feature Development
 1. **AI Model Integration**: Add new ONNX models to the model manager
 2. **Quality Metrics**: Enhance quality assessment algorithms  
 3. **Performance Optimization**: Improve processing speed and memory usage
 4. **Background Analysis**: Add new background type detection
 5. **Edge Refinement**: Implement advanced matting techniques
 
+## 📚 Documentation
+
+- [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) - Detailed deployment instructions
+- [API Documentation](http://localhost/api/docs) - Interactive API documentation
+- [Architecture Overview](docs/ARCHITECTURE.md) - System design and components
+- [AI Features Guide](docs/AI_FEATURES.md) - AI system documentation
+- [Migration Guide](docs/MIGRATION_GUIDE.md) - Upgrading from older versions
+
+## 🔒 Security
+
+- All API endpoints require authentication via API keys
+- Files are stored with unique keys to prevent unauthorized access
+- Automatic cleanup of temporary files after 24 hours
+- Rate limiting per API key (configurable)
+- CORS configuration for frontend security
+
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
 
-## 🆘 Enhanced Support
+## 🆘 Support & Monitoring
 
-- **AI Documentation**: `/api/docs` - Enhanced Swagger UI with AI endpoints
-- **Capabilities Check**: `/api/v1/capabilities` - AI system status
-- **Performance Monitoring**: Quality reports and real-time metrics
-- **Issues**: GitHub Issues with AI-specific labels
+### Production Monitoring
+- **API Documentation**: `http://localhost/api/docs` - Interactive API docs
+- **System Health**: `http://localhost/api/v1/health` - Health check endpoint
+- **Flower (Celery)**: `http://localhost:5555` - Task queue monitoring (admin/admin)
+- **Logs**: `docker-compose -f docker-compose.production.yml logs -f [service]`
+
+### Debugging Commands
+```bash
+# View all service logs
+docker-compose -f docker-compose.production.yml logs -f
+
+# Check specific service
+docker-compose -f docker-compose.production.yml logs -f api
+docker-compose -f docker-compose.production.yml logs -f celery_worker
+
+# Database queries
+docker-compose -f docker-compose.production.yml exec postgres psql -U postgres -d iconextractor
+
+# Redis monitoring
+docker-compose -f docker-compose.production.yml exec redis redis-cli monitor
+```
+
+### Common Issues
+
+**1. API Returns 403 Forbidden**
+- Ensure API key is created and valid
+- Check Authorization header format: `Bearer YOUR_API_KEY`
+
+**2. Jobs Stay in PENDING Status**
+- Check Celery workers are running: `docker-compose ps celery_worker`
+- View worker logs: `docker-compose logs -f celery_worker`
+
+**3. WebSocket Connection Errors**
+- Production deployment has WebSocket disabled by default
+- This is normal and doesn't affect functionality
+
+**4. Storage Issues**
+- Ensure `/tmp/iconextractor` directory has write permissions
+- Check disk space: `df -h`
+
+## 📈 Performance Tuning
+
+### Scaling Workers
+```bash
+# Scale Celery workers
+docker-compose -f docker-compose.production.yml up -d --scale celery_worker=4
+```
+
+### Database Optimization
+```sql
+-- Check slow queries
+SELECT query, calls, total_time, mean_time
+FROM pg_stat_user_tables
+ORDER BY total_time DESC;
+
+-- Vacuum and analyze
+VACUUM ANALYZE extraction_jobs;
+```
+
+### Redis Optimization
+```bash
+# Monitor memory usage
+docker-compose exec redis redis-cli info memory
+
+# Set max memory policy
+docker-compose exec redis redis-cli config set maxmemory-policy allkeys-lru
+```
 
 ---
 
-Built with ❤️ using **FastAPI**, **Advanced AI Models**, **Custom Grid Technology**, and the **Perfect Icon Extraction Engine**.
+Built with ❤️ using **FastAPI**, **React**, **PostgreSQL**, **Redis**, **Celery**, and **AI-Powered Processing**.
 
-**🌟 Now with AI SuperPowers! 🌟**
+**🌟 Production-Ready Icon Extraction Suite 🌟**
