@@ -1,6 +1,32 @@
 # 🎯 Icon Extractor Pro - AI-Powered Image Processing Suite
 
-A production-ready, AI-powered image processing application featuring three core modes: icon extraction, portrait background removal, and object segmentation. Built with modern web technologies and scalable architecture for both lite and production deployments.
+A production-ready, AI-powered image processing application featuring advanced icon extraction with custom grid support, portrait background removal, and intelligent object segmentation. Built with modern web technologies and scalable architecture for both lite and production deployments.
+
+## ✨ Latest Updates (v2.1.0)
+
+### 🤖 Enhanced AI Model Integration
+- **Multi-Model AI System**: Integrated `u2net` and `u2netp` models for superior background removal
+- **Intelligent Model Selection**: Automatic portrait vs. general image detection for optimal processing
+- **Quality Optimization**: Fine-tuned AI thresholds for better detail preservation and edge quality
+- **Fallback Support**: Graceful degradation when AI models unavailable
+
+### 🎯 Custom Grid Line Support  
+- **Precise Boundaries**: Respects user-defined grid lines from frontend interface
+- **No More Cutoffs**: Icons extracted exactly where grid lines are positioned
+- **Backward Compatible**: Maintains support for automatic grid detection
+- **Visual Accuracy**: What you see in the UI is exactly what gets extracted
+
+### 🔐 Production Authentication
+- **Authenticated Image Loading**: Secure access to extraction results
+- **Bearer Token Support**: API key-based authentication throughout
+- **Frontend Security**: AuthenticatedImage component for protected resources
+- **Session Management**: Proper handling of authentication states
+
+### 🎨 Improved User Experience
+- **Data Normalization**: Seamless API response handling (snake_case ↔ camelCase)
+- **Case-Insensitive Status**: Robust job status checking and polling
+- **Error Recovery**: Better error handling and user feedback
+- **Real-time Updates**: Enhanced WebSocket integration for live progress
 
 ## 🔒 GitHub Setup Instructions (PRIVATE REPOSITORY)
 
@@ -588,24 +614,48 @@ cat test_pure_ai_icons/ai_quality_report.txt
 
 ### **Environment Variables**
 
-AI-specific configuration options:
+Enhanced AI-specific configuration options (v2.1.0):
 
 ```bash
-# AI Features
+# AI Model System (NEW)
+ENABLE_AI_MODELS=true
+AI_MODELS_PATH=/tmp/iconextractor/models
+REMBG_MODEL=u2net
+PORTRAIT_MODEL=u2netp
+ENABLE_MODNET=true
+
+# Legacy AI Features (maintained for compatibility)
 USE_AI_BACKGROUND_REMOVAL=true
 DEFAULT_AI_QUALITY=balanced
-AI_MODEL_PATH=/path/to/models
 GPU_ACCELERATION=auto
 
-# Performance
+# Performance Tuning
 AI_BATCH_SIZE=4
 AI_TIMEOUT_SECONDS=30
 AI_FALLBACK_ENABLED=true
 
-# Quality Settings
+# Quality Optimization (v2.1.0)
 EDGE_REFINEMENT=true
 ALPHA_MATTING=true
 QUALITY_THRESHOLD=0.5
+AI_THRESHOLD_ALPHA=0.15      # Fine-tuned for better detail preservation
+AI_THRESHOLD_COLOR=0.3       # Optimized for black background handling
+```
+
+### **AI Model Integration Architecture**
+
+The system now features a sophisticated AI model manager:
+
+```python
+# Automatic Model Selection
+- Portrait Images: u2netp model (optimized for human subjects)
+- General Images: u2net model (versatile background removal)
+- Fallback: Basic rembg processing if AI models fail
+
+# Quality Levels
+- ULTRA: 0.1 threshold (maximum detail preservation)
+- STANDARD: 0.15 threshold (balanced quality/performance)
+- Custom: User-configurable thresholds
 ```
 
 ### **Model Management**
