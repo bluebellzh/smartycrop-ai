@@ -45,15 +45,23 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       return
     }
 
-    if (config.isDevelopment && !config.wsBaseUrl) {
-      console.warn('WebSocket URL not configured, skipping WebSocket connection')
+    if (!config.wsBaseUrl) {
+      console.log('WebSocket URL not configured, skipping WebSocket connection')
       return
     }
 
     setIsConnecting(true)
     
     try {
-      const wsUrl = config.wsBaseUrl.replace(/^http/, 'ws')
+      let wsUrl = config.wsBaseUrl.replace(/^http/, 'ws')
+      
+      // Add API key as query parameter if available
+      if (config.apiKey) {
+        const url = new URL(wsUrl)
+        url.searchParams.append('token', config.apiKey)
+        wsUrl = url.toString()
+      }
+      
       wsRef.current = new WebSocket(wsUrl)
 
       wsRef.current.onopen = () => {

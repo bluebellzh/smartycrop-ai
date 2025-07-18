@@ -22,7 +22,7 @@ function getEnvVar(key: string, fallback: string = ''): string {
 // Configuration based on environment
 export const config: AppConfig = {
   apiBaseUrl: getEnvVar('VITE_API_BASE_URL', 'http://localhost:8000/api/v1'),
-  wsBaseUrl: getEnvVar('VITE_WS_BASE_URL', 'ws://localhost:8000/ws'),
+  wsBaseUrl: getEnvVar('VITE_WS_BASE_URL', ''),  // No default - empty means disabled
   apiKey: getEnvVar('VITE_API_KEY'),
   isDevelopment: getEnvVar('VITE_NODE_ENV', 'development') === 'development',
   isProduction: getEnvVar('VITE_NODE_ENV', 'development') === 'production',
