@@ -1,10 +1,11 @@
 """
 Icon extraction endpoints
 """
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, BackgroundTasks, Form
 from fastapi.responses import StreamingResponse
 from typing import Optional
 import structlog
+import json
 
 from app.models.schemas import (
     ExtractionRequest,
@@ -18,12 +19,14 @@ from app.models.schemas import (
     BackgroundApplyRequest,
     BackgroundApplyResponse,
     ProcessingStep,
+    GridSpecification,
+    CustomGridLines,
 )
-from app.models.database import ProcessingStepEnum
+from app.models.database import ProcessingStep as ProcessingStepEnum, JobStatus as JobStatusDB
 from app.core.auth import get_current_api_key
 from app.core.dependencies import get_db, get_redis
 from app.services.extraction import ExtractionService
-from app.services.storage import StorageService
+from app.services.storage import StorageService, get_storage_service
 from app.core.exceptions import (
     JobNotFoundError,
     InvalidImageError,
@@ -37,33 +40,67 @@ router = APIRouter(prefix="/extractions")
 
 @router.post("/", response_model=JobResponse)
 async def create_extraction(
-    request: ExtractionRequest,
-    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    grid_rows: Optional[int] = Form(None),
+    grid_cols: Optional[int] = Form(None),
+    custom_grid_lines: Optional[str] = Form(None),
+    mode: Optional[str] = Form("icon"),
+    export_formats: str = Form("png"),
+    webhook_url: Optional[str] = Form(None),
+    background_tasks: BackgroundTasks = BackgroundTasks(),
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
+    storage_service: StorageService = Depends(get_storage_service),
 ):
     """
-    Submit a new icon extraction job
+    Submit a new extraction job with direct file upload
 
-    This endpoint accepts an image URL and optional parameters to extract icons.
+    This endpoint accepts multipart form data with an image file and optional parameters.
     The extraction is processed asynchronously, and you can poll the status endpoint
     or provide a webhook URL for completion notification.
+    
+    Modes:
+    - icon: Extract icons from grid layouts
+    - portrait: Remove background from portraits
+    - object: Segment objects from images
     """
     try:
+        # Validate file
+        if not file.content_type.startswith("image/"):
+            raise HTTPException(status_code=400, detail="File must be an image")
+
+        if file.size > 50 * 1024 * 1024:  # 50MB
+            raise HTTPException(status_code=400, detail="File size exceeds 50MB limit")
+
+        # Upload to storage
+        file_key = await storage_service.upload_file(
+            file=file, prefix=f"uploads/{api_key.id}", content_type=file.content_type
+        )
+
+        # Parse custom grid lines if provided
+        grid_spec = None
+        if grid_rows and grid_cols:
+            grid_spec = {"rows": grid_rows, "cols": grid_cols}
+        elif custom_grid_lines:
+            try:
+                lines_data = json.loads(custom_grid_lines)
+                grid_spec = {"custom_lines": lines_data}
+            except json.JSONDecodeError:
+                raise HTTPException(status_code=400, detail="Invalid custom grid lines format")
+
         # Create extraction job
         job = await extraction_service.create_job(
             db=db,
             api_key_id=api_key.id,
-            image_url=str(request.image_url) if request.image_url else None,
-            grid_spec=request.grid,
-            export_formats=request.export_formats,
-            webhook_url=str(request.webhook_url) if request.webhook_url else None,
-            metadata=request.metadata,
-            processing_step=request.processing_step,
-            background_config=request.background_config.dict()
-            if request.background_config
-            else None,
+            image_url=None,
+            image_key=file_key,
+            grid_spec=grid_spec,
+            export_formats=[fmt.strip() for fmt in export_formats.split(",")] if export_formats else ["png"],
+            webhook_url=webhook_url,
+            metadata={"mode": mode},
+            processing_step=ProcessingStepEnum.SINGLE,
+            background_config=None,  # Background config handled separately in two-phase process
         )
 
         # Queue for processing
@@ -88,8 +125,8 @@ async def create_extraction(
         raise HTTPException(status_code=500, detail="Failed to create extraction job")
 
 
-@router.post("/upload", response_model=JobResponse)
-async def create_extraction_upload(
+@router.post("/upload-legacy", response_model=JobResponse, deprecated=True)
+async def create_extraction_upload_legacy(
     file: UploadFile = File(...),
     grid_rows: Optional[int] = None,
     grid_cols: Optional[int] = None,
@@ -100,7 +137,7 @@ async def create_extraction_upload(
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends(),
+    storage_service: StorageService = Depends(get_storage_service),
 ):
     """
     Submit extraction job with direct file upload
@@ -221,7 +258,7 @@ async def get_job_results(
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends(),
+    storage_service: StorageService = Depends(get_storage_service),
 ):
     """
     Get extraction job results
@@ -232,7 +269,7 @@ async def get_job_results(
     try:
         job = await extraction_service.get_job(db, job_id, api_key.id)
 
-        if job.status != JobStatus.COMPLETED.value:
+        if job.status != JobStatusDB.COMPLETED:
             raise HTTPException(
                 status_code=400,
                 detail=f"Job is not completed. Current status: {job.status}",
@@ -276,7 +313,7 @@ async def download_results(
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends(),
+    storage_service: StorageService = Depends(get_storage_service),
 ):
     """
     Download extraction results in specific format
@@ -287,7 +324,7 @@ async def download_results(
     try:
         job = await extraction_service.get_job(db, job_id, api_key.id)
 
-        if job.status != JobStatus.COMPLETED.value:
+        if job.status != JobStatusDB.COMPLETED:
             raise HTTPException(
                 status_code=400,
                 detail=f"Job is not completed. Current status: {job.status}",
@@ -320,7 +357,7 @@ async def remove_background(
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
-    storage_service: StorageService = Depends(),
+    storage_service: StorageService = Depends(get_storage_service),
 ):
     """
     Remove background from an image

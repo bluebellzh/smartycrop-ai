@@ -23,22 +23,22 @@ import enum
 Base = declarative_base()
 
 
-class JobStatusEnum(enum.Enum):
+class JobStatus(enum.Enum):
     """Job status enumeration"""
 
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
+    PENDING = "PENDING"
+    PROCESSING = "PROCESSING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
 
 
-class ProcessingStepEnum(enum.Enum):
+class ProcessingStep(enum.Enum):
     """Processing step for two-phase background replacement"""
 
-    REMOVE = "remove"
-    APPLY = "apply"
-    SINGLE = "single"  # For backward compatibility
+    REMOVE = "REMOVE"
+    APPLY = "APPLY"
+    SINGLE = "SINGLE"  # For backward compatibility
 
 
 class ExtractionJob(Base):
@@ -47,7 +47,7 @@ class ExtractionJob(Base):
     __tablename__ = "extraction_jobs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    status = Column(Enum(JobStatusEnum), nullable=False, index=True)
+    status = Column(Enum(JobStatus, name="jobstatusenum", create_constraint=True), nullable=False, index=True)
 
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -66,7 +66,7 @@ class ExtractionJob(Base):
 
     # Background replacement fields
     processing_step = Column(
-        Enum(ProcessingStepEnum), default=ProcessingStepEnum.SINGLE
+        Enum(ProcessingStep, name="processingstep", create_constraint=True), default=ProcessingStep.SINGLE
     )
     intermediate_result = Column(JSON)  # Stores background-removed image data
     background_config = Column(JSON)  # Stores background configuration
@@ -105,7 +105,7 @@ class BatchJob(Base):
     __tablename__ = "batch_jobs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    status = Column(Enum(JobStatusEnum), nullable=False, index=True)
+    status = Column(Enum(JobStatus, name="jobstatusenum", create_constraint=True), nullable=False, index=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

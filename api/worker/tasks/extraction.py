@@ -19,7 +19,7 @@ sys.path.append(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 )
 
-from worker.celery_app import app, async_context
+from worker.celery_app import app
 from worker.tasks.webhook import send_webhook_notification
 from pure_ai_icon_extractor import PureAIIconExtractor
 
@@ -36,18 +36,18 @@ class ExtractionTask(Task):
     def db_engine(self):
         """Lazy load database engine"""
         if self._db_engine is None:
-            from app.core.database import engine
+            from app.core.sync_database import sync_engine
 
-            self._db_engine = engine
+            self._db_engine = sync_engine
         return self._db_engine
 
     @property
     def storage_client(self):
         """Lazy load storage client"""
         if self._storage_client is None:
-            from app.services.storage import StorageService
+            from app.services.storage import StorageService, get_storage_service
 
-            self._storage_client = StorageService()
+            self._storage_client = get_storage_service()
         return self._storage_client
 
 
@@ -64,37 +64,36 @@ def process_extraction(self, job_id: str) -> Dict[str, Any]:
     Returns:
         Dict with extraction results
     """
-    with async_context() as loop:
-        return loop.run_until_complete(_process_extraction_async(self, job_id))
+    return _process_extraction_sync(self, job_id)
 
 
-async def _process_extraction_async(
+def _process_extraction_sync(
     task: ExtractionTask, job_id: str
 ) -> Dict[str, Any]:
-    """Async implementation of extraction processing"""
-    from sqlalchemy.ext.asyncio import AsyncSession
+    """Synchronous implementation of extraction processing"""
+    from sqlalchemy.orm import Session
     from sqlalchemy import select, update
-    from app.models.database import ExtractionJob, JobStatusEnum
-    from app.services.storage import StorageService
+    from app.models.database import ExtractionJob
+    from app.models.schemas import JobStatus
+    from app.services.storage import StorageService, get_storage_service
+    from app.core.sync_database import get_sync_db
 
     start_time = datetime.utcnow()
     temp_dir = None
 
     try:
         # Get job from database
-        async with AsyncSession(task.db_engine) as session:
-            stmt = select(ExtractionJob).where(ExtractionJob.id == job_id)
-            result = await session.execute(stmt)
-            job = result.scalar_one_or_none()
+        with next(get_sync_db()) as session:
+            job = session.query(ExtractionJob).filter(ExtractionJob.id == job_id).first()
 
             if not job:
                 raise ValueError(f"Job {job_id} not found")
 
             # Update job status to processing
-            job.status = JobStatusEnum.PROCESSING
+            job.status = JobStatus.PROCESSING.value
             job.started_at = datetime.utcnow()
             job.celery_task_id = task.request.id
-            await session.commit()
+            session.commit()
 
             # Store job data for processing
             job_data = {
@@ -113,46 +112,41 @@ async def _process_extraction_async(
         logger.info("Created temp directory", temp_dir=temp_dir, job_id=job_id)
 
         # Download image
-        image_path = await download_image(job_data, temp_dir, task.storage_client)
+        image_path = download_image_sync(job_data, temp_dir, task.storage_client)
 
         # Extract icons
-        extraction_results = await extract_icons(image_path, temp_dir, job_data)
+        extraction_results = extract_icons_sync(image_path, temp_dir, job_data)
 
         # Upload results to storage
-        storage_results = await upload_results(
+        storage_results = upload_results_sync(
             temp_dir, extraction_results, job_data, task.storage_client
         )
 
         # Update job with results
-        async with AsyncSession(task.db_engine) as session:
+        with next(get_sync_db()) as session:
             processing_time = int(
                 (datetime.utcnow() - start_time).total_seconds() * 1000
             )
 
-            stmt = (
-                update(ExtractionJob)
-                .where(ExtractionJob.id == job_id)
-                .values(
-                    status=JobStatusEnum.COMPLETED,
-                    completed_at=datetime.utcnow(),
-                    processing_time_ms=processing_time,
-                    progress=100.0,
-                    result_data={
-                        "source_image": {
-                            "url": job_data.get("image_url"),
-                            "key": job_data.get("image_key"),
-                            "size": extraction_results.get("source_size"),
-                        },
-                        "grid_info": extraction_results.get("grid_info"),
-                        "background_info": extraction_results.get("background_info"),
-                        "icons_extracted": extraction_results.get("icons_extracted", 0),
-                        "icons": extraction_results.get("icons", []),
-                        "storage": storage_results,
+            session.query(ExtractionJob).filter(ExtractionJob.id == job_id).update({
+                "status": JobStatus.COMPLETED.value,
+                "completed_at": datetime.utcnow(),
+                "processing_time_ms": processing_time,
+                "progress": 100.0,
+                "result_data": {
+                    "source_image": {
+                        "url": job_data.get("image_url"),
+                        "key": job_data.get("image_key"),
+                        "size": extraction_results.get("source_size"),
                     },
-                )
-            )
-            await session.execute(stmt)
-            await session.commit()
+                    "grid_info": extraction_results.get("grid_info"),
+                    "background_info": extraction_results.get("background_info"),
+                    "icons_extracted": extraction_results.get("icons_extracted", 0),
+                    "icons": extraction_results.get("icons", []),
+                    "storage": storage_results,
+                },
+            })
+            session.commit()
 
         # Send webhook notification if configured
         if job_data.get("webhook_url"):
@@ -175,19 +169,14 @@ async def _process_extraction_async(
         logger.error("Extraction failed", job_id=job_id, error=str(e), exc_info=True)
 
         # Update job status to failed
-        async with AsyncSession(task.db_engine) as session:
-            stmt = (
-                update(ExtractionJob)
-                .where(ExtractionJob.id == job_id)
-                .values(
-                    status=JobStatusEnum.FAILED,
-                    completed_at=datetime.utcnow(),
-                    error_message=str(e),
-                    progress=0.0,
-                )
-            )
-            await session.execute(stmt)
-            await session.commit()
+        with next(get_sync_db()) as session:
+            session.query(ExtractionJob).filter(ExtractionJob.id == job_id).update({
+                "status": JobStatus.FAILED.value,
+                "completed_at": datetime.utcnow(),
+                "error_message": str(e),
+                "progress": 0.0,
+            })
+            session.commit()
 
         raise
 
@@ -198,7 +187,7 @@ async def _process_extraction_async(
             logger.info("Cleaned up temp directory", temp_dir=temp_dir)
 
 
-async def download_image(
+def download_image_sync(
     job_data: Dict[str, Any], temp_dir: str, storage_service
 ) -> str:
     """Download image from URL or storage"""
@@ -207,7 +196,7 @@ async def download_image(
     if job_data.get("image_key"):
         # Download from storage
         logger.info("Downloading from storage", key=job_data["image_key"])
-        content = await storage_service.download_file(job_data["image_key"])
+        content = _download_file_sync(storage_service, job_data["image_key"])
 
         # Determine extension from key
         ext = Path(job_data["image_key"]).suffix or ".png"
@@ -220,8 +209,8 @@ async def download_image(
         # Download from URL
         logger.info("Downloading from URL", url=job_data["image_url"])
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.get(job_data["image_url"])
+        with httpx.Client(timeout=30.0) as client:
+            response = client.get(job_data["image_url"])
             response.raise_for_status()
 
             # Determine extension from content type
@@ -243,7 +232,7 @@ async def download_image(
     return output_path
 
 
-async def extract_icons(
+def extract_icons_sync(
     image_path: str, output_dir: str, job_data: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Extract icons using PerfectIconExtractor"""
@@ -291,7 +280,7 @@ async def extract_icons(
     }
 
 
-async def upload_results(
+def upload_results_sync(
     temp_dir: str,
     extraction_results: Dict[str, Any],
     job_data: Dict[str, Any],
@@ -316,8 +305,8 @@ async def upload_results(
                 icon_key = f"{base_path}/icons/{storage_name}"
 
                 with open(icon_path, "rb") as f:
-                    await storage_service.upload_file_content(
-                        f.read(), icon_key, content_type="image/png"
+                    _upload_file_content_sync(
+                        storage_service, f.read(), icon_key, content_type="image/png"
                     )
 
                 icon_name = icon_file.replace(".png", "")
@@ -330,8 +319,8 @@ async def upload_results(
     if os.path.exists(showcase_path):
         showcase_key = f"{base_path}/showcase.png"
         with open(showcase_path, "rb") as f:
-            await storage_service.upload_file_content(
-                f.read(), showcase_key, content_type="image/png"
+            _upload_file_content_sync(
+                storage_service, f.read(), showcase_key, content_type="image/png"
             )
         storage_results["showcase"] = showcase_key
 
@@ -344,7 +333,8 @@ async def upload_results(
         "storage_paths": storage_results,
     }
 
-    await storage_service.upload_file_content(
+    _upload_file_content_sync(
+        storage_service,
         json.dumps(metadata, indent=2).encode(),
         metadata_key,
         content_type="application/json",
@@ -364,28 +354,50 @@ async def upload_results(
 @app.task(name="worker.tasks.extraction.update_job_progress")
 def update_job_progress(job_id: str, progress: float, message: Optional[str] = None):
     """Update job progress in database"""
-    with async_context() as loop:
-        loop.run_until_complete(_update_job_progress_async(job_id, progress, message))
+    _update_job_progress_sync(job_id, progress, message)
 
 
-async def _update_job_progress_async(
+def _update_job_progress_sync(
     job_id: str, progress: float, message: Optional[str] = None
 ):
-    """Async implementation of progress update"""
-    from sqlalchemy.ext.asyncio import AsyncSession
-    from sqlalchemy import update
+    """Synchronous implementation of progress update"""
+    from sqlalchemy.orm import Session
     from app.models.database import ExtractionJob
-    from app.core.database import engine
+    from app.core.sync_database import get_sync_db
 
-    async with AsyncSession(engine) as session:
-        stmt = (
-            update(ExtractionJob)
-            .where(ExtractionJob.id == job_id)
-            .values(progress=progress, updated_at=datetime.utcnow())
-        )
-        await session.execute(stmt)
-        await session.commit()
+    with next(get_sync_db()) as session:
+        session.query(ExtractionJob).filter(ExtractionJob.id == job_id).update({
+            "progress": progress,
+            "updated_at": datetime.utcnow()
+        })
+        session.commit()
 
     logger.info(
         "Updated job progress", job_id=job_id, progress=progress, message=message
     )
+
+
+def _download_file_sync(storage_service, key: str) -> bytes:
+    """Download file from storage synchronously"""
+    import asyncio
+    
+    # Create a new event loop for this sync context
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        return loop.run_until_complete(storage_service.download_file(key))
+    finally:
+        loop.close()
+
+
+def _upload_file_content_sync(storage_service, content: bytes, key: str, content_type: str):
+    """Upload file content to storage synchronously"""
+    import asyncio
+    
+    # Create a new event loop for this sync context
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(storage_service.upload_file_content(content, key, content_type))
+    finally:
+        loop.close()

@@ -10,12 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, and_
 from fastapi import UploadFile
 
-from app.models.database import ExtractionJob, ApiKey, JobStatusEnum, ProcessingStepEnum
+from app.models.database import ExtractionJob, ApiKey, JobStatus as JobStatusEnum, ProcessingStep as ProcessingStepEnum
 from app.models.schemas import JobStatus, ExtractionResult, IconInfo, ExportFormat
 from app.core.exceptions import JobNotFoundError, InvalidImageError, ProcessingError
 from app.core.redis import cache
-from worker.tasks.extraction import process_extraction
-from worker.tasks.background import process_background_removal, process_background_apply
+from app.core.celery_app import app as celery_app
 
 logger = structlog.get_logger()
 
@@ -118,7 +117,7 @@ class ExtractionService:
         """Queue job for processing with Celery"""
         try:
             # Submit to Celery
-            task = process_extraction.delay(job_id)
+            task = celery_app.send_task("worker.tasks.extraction.process_extraction", args=[job_id])
 
             logger.info(
                 "Queued job for processing", job_id=job_id, celery_task_id=task.id
@@ -147,9 +146,7 @@ class ExtractionService:
         # Try to revoke Celery task if it has one
         if job.celery_task_id:
             try:
-                from worker.celery_app import app
-
-                app.control.revoke(job.celery_task_id, terminate=True)
+                celery_app.control.revoke(job.celery_task_id, terminate=True)
             except Exception as e:
                 logger.warning(
                     "Failed to revoke Celery task",
@@ -189,10 +186,17 @@ class ExtractionService:
                     {"name": icon_name, "size": (0, 0), "grid_pos": None},
                 )
 
+                # Convert size from dict to tuple if needed
+                size_data = icon_info.get("size", (0, 0))
+                if isinstance(size_data, dict):
+                    size = (size_data.get("width", 0), size_data.get("height", 0))
+                else:
+                    size = size_data
+                    
                 icons.append(
                     IconInfo(
                         name=icon_name,
-                        size=icon_info.get("size", (0, 0)),
+                        size=size,
                         grid_position=icon_info.get("grid_pos"),
                         download_url=download_url,
                     )
@@ -272,7 +276,10 @@ class ExtractionService:
         """Create temporary URL for zip download"""
         # This would be implemented to create a temporary zip file or stream
         # For now, return a placeholder URL
-        return f"/api/v1/extractions/{job_id}/download/{format}"
+        from app.core.config import get_settings
+        settings = get_settings()
+        base_url = settings.api_base_url or "http://localhost:8000"
+        return f"{base_url}/api/v1/extractions/{job_id}/download/{format}"
 
     async def _stream_icons_zip(self, job: ExtractionJob, storage_service):
         """Stream icons as ZIP file"""
@@ -458,7 +465,7 @@ class ExtractionService:
         """Queue background removal job for processing"""
         try:
             # Submit to Celery
-            task = process_background_removal.delay(job_id)
+            task = celery_app.send_task("tasks.background.remove", args=[job_id])
 
             logger.info(
                 "Queued background removal job", job_id=job_id, celery_task_id=task.id
@@ -474,7 +481,7 @@ class ExtractionService:
         """Queue background apply job for processing"""
         try:
             # Submit to Celery
-            task = process_background_apply.delay(job_id)
+            task = celery_app.send_task("tasks.background.apply", args=[job_id])
 
             logger.info(
                 "Queued background apply job", job_id=job_id, celery_task_id=task.id
