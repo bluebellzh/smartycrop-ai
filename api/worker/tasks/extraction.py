@@ -21,9 +21,12 @@ sys.path.append(
 
 from worker.celery_app import app
 from worker.tasks.webhook import send_webhook_notification
-from pure_ai_icon_extractor import PureAIIconExtractor
 
 logger = structlog.get_logger()
+
+# Use the original PureAIIconExtractor which has better background removal
+from pure_ai_icon_extractor import PureAIIconExtractor
+logger.info("Using original PureAIIconExtractor for better background removal")
 
 
 class ExtractionTask(Task):
@@ -248,9 +251,9 @@ def extract_icons_sync(
     if job_data.get("custom_grid_lines"):
         custom_lines = job_data["custom_grid_lines"]
 
-    # Create extractor with AI-only mode for better black background removal
+    # Create enhanced extractor with advanced edge refinement
     extractor = PureAIIconExtractor(
-        grid_size=grid_spec, custom_grid_lines=custom_lines, ai_quality="high_quality"
+        grid_size=grid_spec, custom_grid_lines=custom_lines, ai_quality="ultra"
     )
 
     # Extract icons (this is synchronous)
