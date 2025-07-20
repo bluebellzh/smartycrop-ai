@@ -24,9 +24,22 @@ from worker.tasks.webhook import send_webhook_notification
 
 logger = structlog.get_logger()
 
-# Use the original PureAIIconExtractor which has better background removal
-from pure_ai_icon_extractor import PureAIIconExtractor
-logger.info("Using original PureAIIconExtractor for better background removal")
+# Use stable extractor that was working well
+try:
+    from stable_icon_extractor import StableIconExtractor as PureAIIconExtractor
+    logger.info("Using StableIconExtractor for reliable extraction")
+except ImportError:
+    try:
+        from fixed_icon_extractor import FixedIconExtractor as PureAIIconExtractor
+        logger.info("Using FixedIconExtractor with proper transparency")
+    except ImportError:
+        try:
+            from simple_icon_extractor_enhanced import SimpleIconExtractorEnhanced as PureAIIconExtractor
+            logger.info("Using SimpleIconExtractorEnhanced with color preservation")
+        except ImportError:
+            # Fallback to original if improved version not available
+            from pure_ai_icon_extractor import PureAIIconExtractor
+            logger.info("Using original PureAIIconExtractor")
 
 
 class ExtractionTask(Task):
