@@ -1,0 +1,37 @@
+{
+  "test_timestamp": 1753040686.586439,
+  "performance": {
+    "first_request_time": 9.329424142837524,
+    "second_request_time": 0.0003719329833984375,
+    "third_request_time": 11.384052991867065,
+    "fourth_request_time": 0.0003769397735595703,
+    "cache_speedup_1": 25083.616025641026,
+    "cache_speedup_2": 30201.25173940544
+  },
+  "cache_stats": {
+    "intelligent_cache": {
+      "hit_rate_percent": 50.0,
+      "total_requests": 4,
+      "cache_hits": 2,
+      "cache_misses": 2,
+      "l1_hits": 2,
+      "l2_hits": 0,
+      "l3_hits": 0,
+      "total_time_saved_seconds": 0.00018930435180664062,
+      "l1_memory_usage_mb": 2.721822738647461,
+      "l1_entries": 2,
+      "popular_patterns": {
+        "3x3_balanced": 1,
+        "4x4_balanced": 1
+      }
+    },
+    "traditional_cache": {
+      "redis_connected": false
+    },
+    "processing_service": {
+      "icon_extractor_type": "OptimizedIconExtractor",
+      "batch_processing_enabled": true,
+      "max_workers": 4
+    }
+  }
+}

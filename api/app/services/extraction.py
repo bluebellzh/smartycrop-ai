@@ -35,7 +35,7 @@ class ExtractionService:
     async def create_job(
         self,
         db: AsyncSession,
-        api_key_id: UUID,
+        api_key_id: Optional[UUID],
         image_url: Optional[str] = None,
         image_key: Optional[str] = None,
         grid_spec: Optional[Dict[str, int]] = None,
@@ -99,12 +99,18 @@ class ExtractionService:
         return job
 
     async def get_job(
-        self, db: AsyncSession, job_id: str, api_key_id: UUID
+        self, db: AsyncSession, job_id: str, api_key_id: Optional[UUID]
     ) -> ExtractionJob:
-        """Get extraction job by ID, ensuring it belongs to the API key"""
-        stmt = select(ExtractionJob).where(
-            and_(ExtractionJob.id == job_id, ExtractionJob.api_key_id == api_key_id)
-        )
+        """Get extraction job by ID, ensuring it belongs to the API key or is anonymous"""
+        if api_key_id:
+            stmt = select(ExtractionJob).where(
+                and_(ExtractionJob.id == job_id, ExtractionJob.api_key_id == api_key_id)
+            )
+        else:
+            # For anonymous access, only allow access to anonymous jobs
+            stmt = select(ExtractionJob).where(
+                and_(ExtractionJob.id == job_id, ExtractionJob.api_key_id.is_(None))
+            )
         result = await db.execute(stmt)
         job = result.scalar_one_or_none()
 
@@ -127,7 +133,7 @@ class ExtractionService:
             logger.error("Failed to queue job", job_id=job_id, error=str(e))
             raise ProcessingError(f"Failed to queue job: {str(e)}")
 
-    async def cancel_job(self, db: AsyncSession, job_id: str, api_key_id: UUID):
+    async def cancel_job(self, db: AsyncSession, job_id: str, api_key_id: Optional[UUID]):
         """Cancel a pending or processing job"""
         job = await self.get_job(db, job_id, api_key_id)
 
@@ -221,6 +227,19 @@ class ExtractionService:
                     storage_data["showcase"]
                 )
 
+        # Parse grid_info if it's a string like "4x4"
+        grid_info = result_data.get("grid_info")
+        if isinstance(grid_info, str) and "x" in grid_info:
+            try:
+                rows, cols = grid_info.split("x")
+                grid_info = {"rows": int(rows), "cols": int(cols)}
+            except (ValueError, AttributeError):
+                # If parsing fails, keep original
+                pass
+        elif grid_info and not isinstance(grid_info, dict):
+            # Convert to dict if it's some other type
+            grid_info = {"grid_size": str(grid_info)}
+            
         return ExtractionResult(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
@@ -228,7 +247,7 @@ class ExtractionService:
             completed_at=job.completed_at,
             processing_time_ms=job.processing_time_ms,
             source_image=result_data.get("source_image", {}),
-            grid_info=result_data.get("grid_info"),
+            grid_info=grid_info,
             background_info=result_data.get("background_info"),
             icons_extracted=result_data.get("icons_extracted", 0),
             icons=icons,

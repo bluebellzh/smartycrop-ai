@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ModeSelector } from '../ModeSelector'
 import { ProcessingMode } from '@/types'
@@ -43,10 +43,10 @@ describe('ModeSelector', () => {
   })
 
   it('shows pulse animation on active mode', () => {
-    render(<ModeSelector mode={ProcessingMode.BACKGROUND_REPLACE} onChange={mockOnChange} />)
+    render(<ModeSelector mode={ProcessingMode.PORTRAIT_REMOVAL} onChange={mockOnChange} />)
     
-    const backgroundButton = screen.getByText('Background Replace').closest('button')
-    const pulseIndicator = backgroundButton?.querySelector('.animate-pulse')
+    const portraitButton = screen.getByText('Portrait Removal').closest('button')
+    const pulseIndicator = portraitButton?.querySelector('.animate-pulse')
     
     expect(pulseIndicator).toBeInTheDocument()
   })

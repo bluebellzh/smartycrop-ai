@@ -1,0 +1,66 @@
+FROM python:3.11-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY requirements-consolidated.txt .
+
+# Build args for pip configuration
+ARG PIP_TIMEOUT=300
+ARG PIP_RETRIES=5
+
+# Upgrade pip first
+RUN pip install --upgrade pip
+
+# Install Python dependencies with better error handling
+RUN pip install --no-cache-dir \
+    --timeout=${PIP_TIMEOUT} \
+    --retries=${PIP_RETRIES} \
+    -r requirements-consolidated.txt
+
+# Copy model download script first
+COPY download_models.py /tmp/download_models.py
+
+# Pre-download rembg models during build to avoid runtime downloads
+# This ensures models are cached in the image
+RUN python /tmp/download_models.py && rm /tmp/download_models.py
+
+# Copy application code
+COPY . .
+
+# Copy startup script and entrypoint
+COPY worker/startup.py /app/worker/startup.py
+COPY worker_entrypoint.sh /app/worker_entrypoint.sh
+RUN chmod +x /app/worker_entrypoint.sh
+
+# Create necessary directories
+RUN mkdir -p /tmp/iconextractor
+
+# Expose port
+EXPOSE 8000
+
+# Set environment variables
+ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
+# Prevent rembg from re-downloading if models exist
+ENV REMBG_CACHE_DIR=/root/.u2net
+
+# Default command for API
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# For worker containers, use the entrypoint script
+# Override CMD in docker-compose with: command: /app/worker_entrypoint.sh

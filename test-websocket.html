@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Test</title>
+</head>
+<body>
+    <h1>WebSocket Connection Test</h1>
+    <div id="status">Loading...</div>
+    <div id="logs"></div>
+    
+    <script>
+        // Check if WebSocket should be disabled
+        const disableWebSocket = localStorage.getItem('VITE_DISABLE_WEBSOCKET') === 'true';
+        const wsBaseUrl = localStorage.getItem('VITE_WS_BASE_URL') || '';
+        
+        const statusEl = document.getElementById('status');
+        const logsEl = document.getElementById('logs');
+        
+        function log(msg) {
+            const div = document.createElement('div');
+            div.textContent = `[${new Date().toISOString()}] ${msg}`;
+            logsEl.appendChild(div);
+            console.log(msg);
+        }
+        
+        log(`WebSocket disabled: ${disableWebSocket}`);
+        log(`WebSocket URL: "${wsBaseUrl}"`);
+        
+        if (disableWebSocket || !wsBaseUrl) {
+            statusEl.textContent = 'WebSocket is disabled or URL not configured';
+            log('Not attempting WebSocket connection');
+        } else {
+            statusEl.textContent = 'Attempting connection...';
+            try {
+                const ws = new WebSocket(wsBaseUrl);
+                
+                ws.onopen = () => {
+                    statusEl.textContent = 'Connected!';
+                    log('WebSocket connected successfully');
+                };
+                
+                ws.onerror = (error) => {
+                    statusEl.textContent = 'Connection error';
+                    log(`WebSocket error: ${error}`);
+                };
+                
+                ws.onclose = (event) => {
+                    statusEl.textContent = 'Connection closed';
+                    log(`WebSocket closed: code=${event.code}, reason=${event.reason}`);
+                };
+            } catch (error) {
+                statusEl.textContent = 'Failed to create WebSocket';
+                log(`Failed to create WebSocket: ${error}`);
+            }
+        }
+    </script>
+</body>
+</html>

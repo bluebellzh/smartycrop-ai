@@ -1,0 +1,19 @@
+{
+  "summary": {
+    "error": "No successful tests"
+  },
+  "detailed_results": {
+    "4x4_optimized": {
+      "success": false,
+      "error": "'>' not supported between instances of 'str' and 'int'",
+      "time_seconds": 3.1948089599609375e-05
+    },
+    "6x6_optimized": {
+      "success": false,
+      "error": "'>' not supported between instances of 'str' and 'int'",
+      "time_seconds": 5.9604644775390625e-06
+    }
+  },
+  "test_image": "animal_moods.jpeg",
+  "timestamp": 1753044679.152479
+}

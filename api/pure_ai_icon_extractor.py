@@ -315,30 +315,40 @@ class PureAIIconExtractor:
             return None
     
     def _additional_black_cleanup(self, icon_rgba: np.ndarray) -> np.ndarray:
-        """Additional cleanup specifically for black backgrounds"""
+        """Additional cleanup specifically for black backgrounds - less aggressive"""
         # Extract alpha channel
         alpha = icon_rgba[:,:,3]
         
-        # Find very dark pixels in RGB channels
+        # Only remove very dark pixels that are also near edges
+        # This preserves dark icon content while removing background artifacts
         rgb = icon_rgba[:,:,:3]
-        dark_pixels = np.all(rgb < 20, axis=2)
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
         
-        # Remove dark pixels from alpha channel
-        alpha[dark_pixels] = 0
+        # Find edges to preserve icon content
+        edges = cv2.Canny(gray, 50, 150)
+        edges_dilated = cv2.dilate(edges, np.ones((5,5), np.uint8), iterations=2)
         
-        # Clean up small isolated regions
-        alpha_binary = (alpha > 128).astype(np.uint8)
+        # Only remove very dark pixels (< 10) that are NOT near edges
+        very_dark_pixels = np.all(rgb < 10, axis=2)
+        dark_and_not_edge = very_dark_pixels & (edges_dilated == 0)
         
-        # Remove small noise
-        kernel = np.ones((3,3), np.uint8)
-        alpha_cleaned = cv2.morphologyEx(alpha_binary, cv2.MORPH_OPEN, kernel)
-        alpha_cleaned = cv2.morphologyEx(alpha_cleaned, cv2.MORPH_CLOSE, kernel)
+        # Gradually reduce alpha for dark pixels based on distance from edges
+        alpha_new = alpha.copy()
+        alpha_new[dark_and_not_edge] = alpha_new[dark_and_not_edge] * 0.3
         
-        # Smooth edges
-        alpha_smooth = cv2.GaussianBlur(alpha_cleaned.astype(float), (5,5), 1.0)
+        # Very gentle cleanup - smaller kernel and fewer iterations
+        kernel = np.ones((2,2), np.uint8)
+        alpha_binary = (alpha_new > 100).astype(np.uint8)
+        alpha_cleaned = cv2.morphologyEx(alpha_binary, cv2.MORPH_CLOSE, kernel, iterations=1)
+        
+        # Preserve original alpha values, only clean up binary mask areas
+        alpha_result = np.where(alpha_cleaned > 0, alpha_new, 0)
+        
+        # Very gentle edge smoothing - smaller kernel
+        alpha_smooth = cv2.GaussianBlur(alpha_result.astype(float), (3,3), 0.5)
         
         # Update alpha channel
-        icon_rgba[:,:,3] = (alpha_smooth * 255).astype(np.uint8)
+        icon_rgba[:,:,3] = alpha_smooth.astype(np.uint8)
         
         return icon_rgba
     

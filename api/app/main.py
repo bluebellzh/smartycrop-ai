@@ -10,7 +10,7 @@ import structlog
 
 from app.core.config import get_settings
 from app.core.logging import setup_logging
-from app.routers import extractions, health, batch, storage, analytics
+from app.routers import extractions, health, batch, storage, monitoring
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
 
@@ -69,7 +69,7 @@ app.include_router(batch.router, prefix=settings.api_v1_prefix, tags=["batch"])
 
 app.include_router(storage.router, prefix=settings.api_v1_prefix, tags=["storage"])
 
-app.include_router(analytics.router, prefix=settings.api_v1_prefix, tags=["analytics"])
+app.include_router(monitoring.router, prefix=settings.api_v1_prefix, tags=["monitoring"])
 
 # Mount Prometheus metrics
 if settings.prometheus_enabled:

@@ -1,0 +1,42 @@
+{
+  "timestamp": "2025-07-21 10:36:57",
+  "results": {
+    "animal_moods.jpeg": [
+      {
+        "success": false,
+        "extractor": "Production Optimized (ONNX)",
+        "error": "ProductionOptimizedExtractor.__init__() got an unexpected keyword argument 'grid_rows'"
+      },
+      {
+        "success": false,
+        "extractor": "Enhanced Icon Extractor",
+        "error": "No module named 'app'"
+      }
+    ],
+    "portrait.jpeg": [
+      {
+        "success": false,
+        "extractor": "Production Optimized (ONNX)",
+        "error": "ProductionOptimizedExtractor.__init__() got an unexpected keyword argument 'grid_rows'"
+      },
+      {
+        "success": false,
+        "extractor": "Enhanced Icon Extractor",
+        "error": "No module named 'app'"
+      }
+    ],
+    "test-image.png": [
+      {
+        "success": false,
+        "extractor": "Production Optimized (ONNX)",
+        "error": "ProductionOptimizedExtractor.__init__() got an unexpected keyword argument 'grid_rows'"
+      },
+      {
+        "success": false,
+        "extractor": "Enhanced Icon Extractor",
+        "error": "No module named 'app'"
+      }
+    ]
+  },
+  "summary": {}
+}

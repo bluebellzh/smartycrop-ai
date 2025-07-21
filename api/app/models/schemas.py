@@ -4,18 +4,18 @@ API Request/Response Schemas
 from datetime import datetime
 from enum import Enum
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field, HttpUrl, validator
+from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 import uuid
 
 
 class JobStatus(str, Enum):
     """Job processing status"""
 
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
+    PENDING = "PENDING"
+    PROCESSING = "PROCESSING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
 
 
 class ExportFormat(str, Enum):
@@ -30,9 +30,9 @@ class ExportFormat(str, Enum):
 class ProcessingStep(str, Enum):
     """Processing step for two-phase background replacement"""
 
-    REMOVE = "remove"
-    APPLY = "apply"
-    SINGLE = "single"
+    REMOVE = "REMOVE"
+    APPLY = "APPLY"
+    SINGLE = "SINGLE"
 
 
 class BackgroundType(str, Enum):
@@ -93,12 +93,13 @@ class ExtractionRequest(BaseModel):
         default=ProcessingStep.SINGLE,
         description="Processing step for two-phase background replacement",
     )
-    background_config: Optional[BackgroundConfig] = Field(
+    background_config: Optional["BackgroundConfig"] = Field(
         None, description="Background configuration (for single-step processing)"
     )
     metadata: Optional[Dict[str, Any]] = Field(None, description="Custom metadata")
 
-    @validator("export_formats")
+    @field_validator("export_formats")
+    @classmethod
     def validate_formats(cls, v):
         if not v:
             raise ValueError("At least one export format must be specified")
@@ -284,29 +285,21 @@ class BackgroundConfig(BaseModel):
         None, ge=0, le=100, description="Blur radius for image backgrounds"
     )
 
-    @validator("*", pre=True)
-    def validate_config(cls, v, field, values):
-        bg_type = values.get("background_type")
-        if bg_type == BackgroundType.COLOR and field.name == "color" and not v:
+    @model_validator(mode='after')
+    def validate_background_config(self):
+        """Validate background configuration based on type"""
+        bg_type = self.background_type
+        
+        if bg_type == BackgroundType.COLOR and not self.color:
             raise ValueError("Color must be provided for COLOR background type")
-        elif bg_type == BackgroundType.GRADIENT and field.name == "gradient" and not v:
-            raise ValueError(
-                "Gradient config must be provided for GRADIENT background type"
-            )
-        elif bg_type == BackgroundType.PATTERN and field.name == "pattern" and not v:
-            raise ValueError(
-                "Pattern config must be provided for PATTERN background type"
-            )
-        elif (
-            bg_type == BackgroundType.IMAGE
-            and field.name in ["image_url", "image_key"]
-            and not values.get("image_url")
-            and not values.get("image_key")
-        ):
-            raise ValueError(
-                "Either image_url or image_key must be provided for IMAGE background type"
-            )
-        return v
+        elif bg_type == BackgroundType.GRADIENT and not self.gradient:
+            raise ValueError("Gradient config must be provided for GRADIENT background type")
+        elif bg_type == BackgroundType.PATTERN and not self.pattern:
+            raise ValueError("Pattern config must be provided for PATTERN background type")
+        elif bg_type == BackgroundType.IMAGE and not self.image_url and not self.image_key:
+            raise ValueError("Either image_url or image_key must be provided for IMAGE background type")
+        
+        return self
 
 
 class BackgroundRemovalRequest(BaseModel):
@@ -325,11 +318,11 @@ class BackgroundRemovalRequest(BaseModel):
     )
     metadata: Optional[Dict[str, Any]] = Field(None, description="Custom metadata")
 
-    @validator("image_key")
-    def validate_input(cls, v, values):
-        if not v and not values.get("image_url"):
+    @model_validator(mode='after')
+    def validate_input(self):
+        if not self.image_key and not self.image_url:
             raise ValueError("Either image_url or image_key must be provided")
-        return v
+        return self
 
 
 class BackgroundRemovalResponse(BaseModel):
@@ -372,3 +365,7 @@ class BackgroundApplyResponse(BaseModel):
     result_url: Optional[HttpUrl] = Field(
         None, description="URL to download final result"
     )
+
+
+# Rebuild models to resolve forward references
+ExtractionRequest.model_rebuild()

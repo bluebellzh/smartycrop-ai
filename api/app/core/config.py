@@ -58,6 +58,7 @@ class Settings(BaseSettings):
 
     # Local storage (fallback)
     local_storage_path: str = "/tmp/icon-extractor"
+    temp_dir: str = "/tmp/iconextractor/temp"
 
     # Security
     secret_key: str = "your-secret-key-change-this"
@@ -86,6 +87,7 @@ class Settings(BaseSettings):
     enable_batch_processing: bool = True
     enable_svg_export: bool = True
     enable_sprite_sheets: bool = True
+    enable_result_cache: bool = True
 
     # AI Models Configuration
     enable_ai_models: bool = True

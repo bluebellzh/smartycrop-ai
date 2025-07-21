@@ -16,7 +16,7 @@ settings = get_settings()
 
 @router.get("/local/{file_path:path}")
 async def serve_local_file(
-    file_path: str, api_key: Annotated[str, Depends(get_current_api_key)]
+    file_path: str
 ):
     """
     Serve files from local storage (lite mode only)

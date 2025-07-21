@@ -13,7 +13,7 @@ from app.models.schemas import (
 )
 from app.core.auth import get_current_api_key
 from app.core.dependencies import get_db
-from app.services.batch import BatchService
+from app.services.batch import BatchService, get_batch_service
 from app.core.exceptions import JobNotFoundError
 
 logger = structlog.get_logger()
@@ -26,7 +26,7 @@ async def create_batch_extraction(
     background_tasks: BackgroundTasks,
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
-    batch_service: BatchService = Depends(),
+    batch_service: BatchService = Depends(get_batch_service),
 ):
     """
     Submit a batch of extraction jobs
@@ -72,7 +72,7 @@ async def get_batch_status(
     batch_id: str,
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
-    batch_service: BatchService = Depends(),
+    batch_service: BatchService = Depends(get_batch_service),
 ):
     """
     Get batch job status
@@ -93,7 +93,7 @@ async def get_batch_summary(
     batch_id: str,
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
-    batch_service: BatchService = Depends(),
+    batch_service: BatchService = Depends(get_batch_service),
 ):
     """
     Get batch processing summary
@@ -115,7 +115,7 @@ async def retry_failed_jobs(
     background_tasks: BackgroundTasks,
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
-    batch_service: BatchService = Depends(),
+    batch_service: BatchService = Depends(get_batch_service),
 ):
     """
     Retry failed jobs in a batch
@@ -145,7 +145,7 @@ async def cancel_batch(
     batch_id: str,
     api_key=Depends(get_current_api_key),
     db=Depends(get_db),
-    batch_service: BatchService = Depends(),
+    batch_service: BatchService = Depends(get_batch_service),
 ):
     """
     Cancel all pending jobs in a batch

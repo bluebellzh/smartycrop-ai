@@ -24,22 +24,31 @@ from worker.tasks.webhook import send_webhook_notification
 
 logger = structlog.get_logger()
 
-# Use stable extractor that was working well
+# For production performance, use the optimized extractor with ONNX models
 try:
-    from stable_icon_extractor import StableIconExtractor as PureAIIconExtractor
-    logger.info("Using StableIconExtractor for reliable extraction")
-except ImportError:
+    # Try V2 with smart model loading first
+    from production_optimized_extractor_v2 import ProductionOptimizedExtractorV2 as PureAIIconExtractor
+    logger.info("✅ Using ProductionOptimizedExtractorV2 with smart model loading")
+except ImportError as e:
+    logger.warning(f"Failed to import ProductionOptimizedExtractorV2: {e}")
     try:
-        from fixed_icon_extractor import FixedIconExtractor as PureAIIconExtractor
-        logger.info("Using FixedIconExtractor with proper transparency")
-    except ImportError:
+        from production_optimized_extractor import ProductionOptimizedExtractor as PureAIIconExtractor
+        logger.info("✅ Using ProductionOptimizedExtractor with ONNX models and batch processing")
+    except ImportError as e2:
+        logger.warning(f"Failed to import ProductionOptimizedExtractor: {e2}")
         try:
-            from simple_icon_extractor_enhanced import SimpleIconExtractorEnhanced as PureAIIconExtractor
-            logger.info("Using SimpleIconExtractorEnhanced with color preservation")
-        except ImportError:
-            # Fallback to original if improved version not available
+            # Try the pure AI version (uses ONNX models)
             from pure_ai_icon_extractor import PureAIIconExtractor
-            logger.info("Using original PureAIIconExtractor")
+            logger.info("Using PureAIIconExtractor with ONNX AI models")
+        except ImportError as e3:
+            logger.warning(f"Failed to import PureAIIconExtractor: {e3}")
+            try:
+                from stable_icon_extractor import StableIconExtractor as PureAIIconExtractor
+                logger.info("Fallback: Using StableIconExtractor")
+            except ImportError:
+                # Last resort fallback
+                from simple_icon_extractor import SimpleIconExtractor as PureAIIconExtractor
+                logger.info("Fallback: Using SimpleIconExtractor")
 
 
 class ExtractionTask(Task):
@@ -259,40 +268,75 @@ def extract_icons_sync(
     custom_lines = None
 
     if job_data.get("grid_rows") and job_data.get("grid_cols"):
-        grid_spec = (job_data["grid_rows"], job_data["grid_cols"])
+        grid_spec = (int(job_data["grid_rows"]), int(job_data["grid_cols"]))
 
     if job_data.get("custom_grid_lines"):
         custom_lines = job_data["custom_grid_lines"]
 
-    # Create enhanced extractor with advanced edge refinement
+    # Create enhanced extractor with balanced quality (less aggressive processing)
     extractor = PureAIIconExtractor(
-        grid_size=grid_spec, custom_grid_lines=custom_lines, ai_quality="ultra"
+        grid_size=grid_spec, custom_grid_lines=custom_lines, ai_quality="balanced"
     )
 
     # Extract icons (this is synchronous)
     results = extractor.extract_icons(image_path, output_dir)
 
-    # Load metadata - AI extractor uses different filename
-    metadata_path = os.path.join(output_dir, "ai_extraction_metadata.json")
-    with open(metadata_path, "r") as f:
-        metadata = json.load(f)
+    # Handle both file-based and direct return metadata
+    if isinstance(results, dict):
+        # Direct return from production_optimized_extractor_v2
+        metadata = results
+    else:
+        # Load metadata - AI extractor uses different filename
+        metadata_path = os.path.join(output_dir, "ai_extraction_metadata.json")
+        with open(metadata_path, "r") as f:
+            metadata = json.load(f)
 
-    return {
-        "source_size": metadata.get("source"),
-        "grid_info": metadata.get("extraction_info", {}).get("grid"),
-        "background_info": metadata.get("ai_background_analysis"),
-        "icons_extracted": metadata.get("extraction_info", {}).get("total_icons", 0),
-        "icons": [
+    # Handle different metadata structures
+    if "extraction_info" in metadata and isinstance(metadata["extraction_info"], dict):
+        # Production extractor format
+        extraction_info = metadata["extraction_info"]
+        total_icons = extraction_info.get("total_icons", extraction_info.get("successful_icons", 0))
+        
+        icons = []
+        for icon in metadata.get("icons", []):
+            if isinstance(icon.get("grid_position"), list) and len(icon["grid_position"]) >= 2:
+                # Production extractor format
+                grid_pos = icon["grid_position"]
+            elif "position" in icon and isinstance(icon["position"], dict):
+                # AI extractor format
+                grid_pos = [icon["position"]["row"], icon["position"]["col"]]
+            else:
+                grid_pos = [0, 0]  # Default fallback
+                
+            icons.append({
+                "name": icon.get("filename", icon.get("name", "unknown")),
+                "success": icon.get("success", True),
+                "size": icon.get("size"),
+                "grid_pos": grid_pos,
+                "ai_quality_score": icon.get("quality_score", icon.get("ai_quality_score", 0)),
+                "ai_method": icon.get("ai_method", icon.get("ai_method_used", "unknown")),
+            })
+    else:
+        # Legacy format
+        total_icons = metadata.get("extraction_info", {}).get("total_icons", 0)
+        icons = [
             {
                 "name": icon["name"],
-                "success": True,  # AI extractor only includes successful extractions
+                "success": True,
                 "size": icon.get("size"),
                 "grid_pos": [icon["position"]["row"], icon["position"]["col"]],
                 "ai_quality_score": icon.get("ai_quality_score", 0),
                 "ai_method": icon.get("ai_method_used", "unknown"),
             }
             for icon in metadata.get("icons", [])
-        ],
+        ]
+    
+    return {
+        "source_size": metadata.get("source"),
+        "grid_info": metadata.get("extraction_info", {}).get("grid", metadata.get("extraction_info", {}).get("grid_size")),
+        "background_info": metadata.get("ai_background_analysis"),
+        "icons_extracted": total_icons,
+        "icons": icons,
     }
 
 

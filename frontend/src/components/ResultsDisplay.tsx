@@ -204,13 +204,13 @@ export function ResultsDisplay({ result, onStartNew }: ResultsDisplayProps) {
         {/* Quick Actions */}
         <div className="flex flex-wrap gap-3">
           {result.downloadUrls?.zipAll && (
-            <Button onClick={() => handleDownload(result.downloadUrls.zipAll, `${result.jobId}_icons.zip`)}>
+            <Button onClick={() => handleDownload(result.downloadUrls.zipAll!, `${result.jobId}_icons.zip`)}>
               <Package className="h-4 w-4 mr-2" />
               Download All (ZIP)
             </Button>
           )}
           {result.downloadUrls?.spriteSheet && (
-            <Button variant="outline" onClick={() => handleDownload(result.downloadUrls.spriteSheet, `${result.jobId}_sprite.png`)}>
+            <Button variant="outline" onClick={() => handleDownload(result.downloadUrls.spriteSheet!, `${result.jobId}_sprite.png`)}>
               <Grid className="h-4 w-4 mr-2" />
               Download Sprite Sheet
             </Button>

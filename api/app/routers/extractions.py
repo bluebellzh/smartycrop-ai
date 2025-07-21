@@ -24,6 +24,7 @@ from app.models.schemas import (
 )
 from app.models.database import ProcessingStep as ProcessingStepEnum, JobStatus as JobStatusDB
 from app.core.auth import get_current_api_key
+from app.core.auth_optional import get_optional_api_key, get_api_key_id_or_anonymous
 from app.core.dependencies import get_db, get_redis
 from app.services.extraction import ExtractionService
 from app.services.storage import StorageService, get_storage_service
@@ -48,7 +49,8 @@ async def create_extraction(
     export_formats: str = Form("png"),
     webhook_url: Optional[str] = Form(None),
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
     storage_service: StorageService = Depends(get_storage_service),
@@ -74,8 +76,10 @@ async def create_extraction(
             raise HTTPException(status_code=400, detail="File size exceeds 50MB limit")
 
         # Upload to storage
+        # Use anonymous prefix if no API key
+        upload_prefix = f"uploads/{api_key_id}" if api_key_id else "uploads/anonymous"
         file_key = await storage_service.upload_file(
-            file=file, prefix=f"uploads/{api_key.id}", content_type=file.content_type
+            file=file, prefix=upload_prefix, content_type=file.content_type
         )
 
         # Parse grid configuration - prioritize custom grid lines when available
@@ -95,7 +99,7 @@ async def create_extraction(
         # Create extraction job
         job = await extraction_service.create_job(
             db=db,
-            api_key_id=api_key.id,
+            api_key_id=api_key_id,
             image_url=None,
             image_key=file_key,
             grid_spec=grid_spec,
@@ -110,7 +114,7 @@ async def create_extraction(
         background_tasks.add_task(extraction_service.queue_job, job_id=str(job.id))
 
         logger.info(
-            "Extraction job created", job_id=str(job.id), api_key_id=str(api_key.id)
+            "Extraction job created", job_id=str(job.id), api_key_id=api_key_id
         )
 
         return JobResponse(
@@ -137,7 +141,8 @@ async def create_extraction_upload_legacy(
     export_formats: str = "png",
     webhook_url: Optional[str] = None,
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
     storage_service: StorageService = Depends(get_storage_service),
@@ -158,7 +163,7 @@ async def create_extraction_upload_legacy(
 
         # Upload to storage
         file_key = await storage_service.upload_file(
-            file=file, prefix=f"uploads/{api_key.id}"
+            file=file, prefix=f"uploads/{api_key_id if api_key_id else 'anonymous'}"
         )
 
         # Parse export formats
@@ -185,7 +190,7 @@ async def create_extraction_upload_legacy(
         # Create job
         job = await extraction_service.create_job(
             db=db,
-            api_key_id=api_key.id,
+            api_key_id=api_key_id,
             image_key=file_key,
             grid_spec=grid_spec,
             export_formats=formats,
@@ -213,7 +218,8 @@ async def create_extraction_upload_legacy(
 @router.get("/{job_id}", response_model=JobStatusResponse)
 async def get_job_status(
     job_id: str,
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
 ):
@@ -224,7 +230,7 @@ async def get_job_status(
     Once completed, the result_url will contain a link to the full results.
     """
     try:
-        job = await extraction_service.get_job(db, job_id, api_key.id)
+        job = await extraction_service.get_job(db, job_id, api_key_id)
 
         result_url = None
         intermediate_result_url = None
@@ -258,7 +264,8 @@ async def get_job_status(
 @router.get("/{job_id}/results", response_model=ExtractionResult)
 async def get_job_results(
     job_id: str,
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
     storage_service: StorageService = Depends(get_storage_service),
@@ -270,7 +277,7 @@ async def get_job_results(
     and download URLs for different export formats.
     """
     try:
-        job = await extraction_service.get_job(db, job_id, api_key.id)
+        job = await extraction_service.get_job(db, job_id, api_key_id)
 
         if job.status != JobStatusDB.COMPLETED:
             raise HTTPException(
@@ -290,7 +297,8 @@ async def get_job_results(
 @router.delete("/{job_id}")
 async def cancel_job(
     job_id: str,
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
 ):
@@ -300,7 +308,7 @@ async def cancel_job(
     Cancel a pending or processing job. Completed jobs cannot be cancelled.
     """
     try:
-        await extraction_service.cancel_job(db, job_id, api_key.id)
+        await extraction_service.cancel_job(db, job_id, api_key_id)
         return {"message": "Job cancelled successfully"}
 
     except JobNotFoundError:
@@ -313,7 +321,8 @@ async def cancel_job(
 async def download_results(
     job_id: str,
     format: str,
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
     storage_service: StorageService = Depends(get_storage_service),
@@ -325,7 +334,7 @@ async def download_results(
     Supported formats: png (zip), svg (zip), sprite_sheet, zip (all formats).
     """
     try:
-        job = await extraction_service.get_job(db, job_id, api_key.id)
+        job = await extraction_service.get_job(db, job_id, api_key_id)
 
         if job.status != JobStatusDB.COMPLETED:
             raise HTTPException(
@@ -357,7 +366,8 @@ async def remove_background(
     quality: int = 95,
     webhook_url: Optional[str] = None,
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
     storage_service: StorageService = Depends(get_storage_service),
@@ -391,13 +401,13 @@ async def remove_background(
 
         # Upload to storage
         file_key = await storage_service.upload_file(
-            file=file, prefix=f"uploads/{api_key.id}"
+            file=file, prefix=f"uploads/{api_key_id if api_key_id else 'anonymous'}"
         )
 
         # Create extraction job for background removal
         job = await extraction_service.create_background_removal_job(
             db=db,
-            api_key_id=api_key.id,
+            api_key_id=api_key_id,
             image_url=None,
             image_key=file_key,
             output_format=output_format,
@@ -414,7 +424,7 @@ async def remove_background(
         logger.info(
             "Background removal job created from file upload",
             job_id=str(job.id),
-            api_key_id=str(api_key.id),
+            api_key_id=api_key_id,
             file_key=file_key,
         )
 
@@ -440,7 +450,8 @@ async def remove_background(
 async def apply_background(
     request: BackgroundApplyRequest,
     background_tasks: BackgroundTasks,
-    api_key=Depends(get_current_api_key),
+    api_key=Depends(get_optional_api_key),
+    api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
 ):
@@ -465,7 +476,7 @@ async def apply_background(
         # Create new job for background application
         job = await extraction_service.create_background_apply_job(
             db=db,
-            api_key_id=api_key.id,
+            api_key_id=api_key_id,
             parent_job_id=parent_job.id,
             background_config=request.background.dict(),
             output_format=request.output_format,
@@ -483,7 +494,7 @@ async def apply_background(
             "Background apply job created",
             job_id=str(job.id),
             parent_job_id=str(parent_job.id),
-            api_key_id=str(api_key.id),
+            api_key_id=api_key_id,
         )
 
         return BackgroundApplyResponse(

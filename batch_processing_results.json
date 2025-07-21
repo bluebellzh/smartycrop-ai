@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "average_improvement": 232.5604170867192,
+    "total_time_saved": 22.423835277557373,
+    "total_icons_processed": 0
+  },
+  "detailed_results": [
+    {
+      "test_name": "3x3 Grid",
+      "sequential_time": 11.651875257492065,
+      "batch_time": 0.04110097885131836,
+      "improvement_factor": 283.49386275305994,
+      "time_saved": 11.610774278640747,
+      "icons_processed": 0
+    },
+    {
+      "test_name": "4x4 Grid",
+      "sequential_time": 10.872925043106079,
+      "batch_time": 0.059864044189453125,
+      "improvement_factor": 181.6269714203785,
+      "time_saved": 10.813060998916626,
+      "icons_processed": 0
+    }
+  ]
+}

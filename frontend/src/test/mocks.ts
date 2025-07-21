@@ -1,4 +1,4 @@
-import { ExtractionJob, ExtractionResult, ProcessingMode } from '@/types'
+import { ExtractionJob, ExtractionResult } from '@/types'
 
 export const mockJob: ExtractionJob = {
   jobId: 'test-job-123',
@@ -17,6 +17,8 @@ export const mockCompletedJob: ExtractionJob = {
 
 export const mockResult: ExtractionResult = {
   jobId: 'test-job-123',
+  status: 'completed',
+  mode: 'icon',
   gridInfo: {
     rows: 3,
     cols: 3,

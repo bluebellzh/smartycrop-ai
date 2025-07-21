@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { vi as viGlobal } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useTranslation } from 'react-i18next'
 import App from '../App'
-import { ProcessingMode } from '@/types'
 import axios from 'axios'
 
 // Mock axios
@@ -192,7 +190,7 @@ describe('App Integration Tests', () => {
       
       // Mock axios to fail
       const axiosMock = vi.mocked(axios)
-      axiosMock.post.mockRejectedValueOnce(new Error('Upload failed'))
+      axiosMock.post = vi.fn().mockRejectedValueOnce(new Error('Upload failed'))
 
       render(<App />)
 

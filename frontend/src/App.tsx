@@ -167,10 +167,10 @@ export default function App() {
           finalImageUrl: result.finalImageUrl,
           processedImage: {
             url: result.finalImageUrl,
-            metadata: {
-              ...extractionResult.processedImage?.metadata,
-              backgroundType: config.type,
-              backgroundApplied: true
+            metadata: extractionResult.processedImage?.metadata || {
+              width: 0,
+              height: 0,
+              format: 'png'
             }
           },
           downloadUrls: {

@@ -1,0 +1,82 @@
+groups:
+  - name: api_alerts
+    interval: 30s
+    rules:
+      # High error rate alert
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[5m])) by (job)
+            /
+            sum(rate(http_requests_total[5m])) by (job)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is above 5% for {{ $labels.job }} (current: {{ $value | humanizePercentage }})"
+
+      # High response time alert
+      - alert: HighResponseTime
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, job)
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API response time"
+          description: "95th percentile response time is above 2s for {{ $labels.job }} (current: {{ $value | humanizeDuration }})"
+
+      # API down alert
+      - alert: APIDown
+        expr: up{job="icon-extractor-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Icon Extractor API is down"
+          description: "The API service has been down for more than 1 minute"
+
+      # High queue depth alert
+      - alert: HighQueueDepth
+        expr: queue_depth > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High queue depth detected"
+          description: "Queue {{ $labels.queue_name }} has more than 1000 pending jobs (current: {{ $value }})"
+
+      # AI model not loaded
+      - alert: AIModelNotLoaded
+        expr: ai_model_loaded == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI model not loaded"
+          description: "AI model {{ $labels.model_name }} is not loaded"
+
+      # High disk usage for temp files
+      - alert: HighTempStorageUsage
+        expr: temp_storage_usage_bytes > 10737418240  # 10GB
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High temporary storage usage"
+          description: "Temporary storage usage is above 10GB (current: {{ $value | humanize1024 }}B)"
+
+      # Rate limit exceeded frequently
+      - alert: FrequentRateLimiting
+        expr: |
+          sum(rate(api_key_rate_limit_exceeded_total[5m])) by (key_name) > 0.1
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "Frequent rate limiting for API key"
+          description: "API key {{ $labels.key_name }} is being rate limited frequently"
