@@ -130,6 +130,7 @@ def _process_extraction_sync(
                 "custom_grid_lines": job.custom_grid_lines,
                 "export_formats": job.export_formats or ["png"],
                 "webhook_url": job.webhook_url,
+                "metadata": job.user_metadata,  # Include user_metadata to get mode
             }
 
         # Create temporary directory for processing
@@ -153,7 +154,21 @@ def _process_extraction_sync(
                 (datetime.utcnow() - start_time).total_seconds() * 1000
             )
 
-            session.query(ExtractionJob).filter(ExtractionJob.id == job_id).update({
+            # For portrait/object modes, also store as intermediate result for background application
+            intermediate_result = None
+            mode = job_data.get("metadata", {}).get("mode", "icon") if job_data.get("metadata") else "icon"
+            
+            if mode in ["portrait", "object"] and storage_results.get("icons"):
+                # Get the first (and only) icon as the processed image
+                icon_key = list(storage_results["icons"].values())[0] if isinstance(storage_results["icons"], dict) else None
+                if icon_key:
+                    intermediate_result = {
+                        "processed_image_key": icon_key,
+                        "mode": mode,
+                        "timestamp": datetime.utcnow().isoformat()
+                    }
+
+            update_data = {
                 "status": JobStatus.COMPLETED.value,
                 "completed_at": datetime.utcnow(),
                 "processing_time_ms": processing_time,
@@ -170,7 +185,13 @@ def _process_extraction_sync(
                     "icons": extraction_results.get("icons", []),
                     "storage": storage_results,
                 },
-            })
+            }
+            
+            # Add intermediate result for portrait/object modes
+            if intermediate_result:
+                update_data["intermediate_result"] = intermediate_result
+
+            session.query(ExtractionJob).filter(ExtractionJob.id == job_id).update(update_data)
             session.commit()
 
         # Send webhook notification if configured
@@ -263,19 +284,31 @@ def extract_icons_sync(
     """Extract icons using PerfectIconExtractor"""
     logger.info("Starting icon extraction", image_path=image_path)
 
-    # Prepare grid specification
+    # Extract processing mode from metadata
+    mode = job_data.get("metadata", {}).get("mode", "icon") if job_data.get("metadata") else "icon"
+    logger.info(f"Processing mode: {mode}")
+
+    # Prepare grid specification (only for icon mode)
     grid_spec = None
     custom_lines = None
 
-    if job_data.get("grid_rows") and job_data.get("grid_cols"):
-        grid_spec = (int(job_data["grid_rows"]), int(job_data["grid_cols"]))
+    if mode == "icon":
+        if job_data.get("grid_rows") and job_data.get("grid_cols"):
+            grid_spec = (int(job_data["grid_rows"]), int(job_data["grid_cols"]))
 
-    if job_data.get("custom_grid_lines"):
-        custom_lines = job_data["custom_grid_lines"]
+        if job_data.get("custom_grid_lines"):
+            custom_lines = job_data["custom_grid_lines"]
+    else:
+        # For portrait and object modes, always use 1x1 grid
+        grid_spec = (1, 1)
+        logger.info(f"Using 1x1 grid for {mode} mode")
 
-    # Create enhanced extractor with balanced quality (less aggressive processing)
+    # Create enhanced extractor with balanced quality and mode
     extractor = PureAIIconExtractor(
-        grid_size=grid_spec, custom_grid_lines=custom_lines, ai_quality="balanced"
+        grid_size=grid_spec, 
+        custom_grid_lines=custom_lines, 
+        ai_quality="balanced",
+        mode=mode  # Pass the mode to the extractor
     )
 
     # Extract icons (this is synchronous)

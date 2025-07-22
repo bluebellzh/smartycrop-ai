@@ -14,12 +14,18 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
   const applyBackground = async (
     jobId: string,
     backgroundConfig: BackgroundConfig,
-    processedImageUrl?: string
+    processedImageUrl?: string,
+    mode?: string
   ): Promise<BackgroundApplicationResult | null> => {
     setIsLoading(true)
     setError(null)
 
     try {
+      // For portrait/object modes, use instant endpoint
+      if (mode === 'portrait' || mode === 'object') {
+        return await applyBackgroundInstant(processedImageUrl || '', backgroundConfig)
+      }
+      
       // Use provided processed image URL or construct a fallback
       const imageUrl = processedImageUrl || `/api/v1/storage/local/results/${jobId}/background_replaced.png`
       
@@ -44,13 +50,49 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
         if (backgroundConfig.imageBlur) formData.append('image_blur', backgroundConfig.imageBlur.toString())
       }
 
+      // First, we need to prepare the request properly
+      // Convert frontend BackgroundConfig to API format
+      const apiBackground: any = {
+        background_type: backgroundConfig.type
+      }
+      
+      // Map fields based on type
+      if (backgroundConfig.type === 'color') {
+        apiBackground.color = backgroundConfig.value
+      } else if (backgroundConfig.type === 'gradient') {
+        apiBackground.gradient = {
+          start_color: backgroundConfig.gradientStart,
+          end_color: backgroundConfig.gradientEnd,
+          direction: backgroundConfig.gradientDirection
+        }
+      } else if (backgroundConfig.type === 'pattern') {
+        apiBackground.pattern = {
+          pattern_type: backgroundConfig.patternType,
+          color: backgroundConfig.patternColor,
+          size: backgroundConfig.patternSize
+        }
+      } else if (backgroundConfig.type === 'image' && backgroundConfig.imageFile) {
+        // For image backgrounds, we need to upload the image first
+        // For now, we'll skip this case
+        throw new Error('Image backgrounds not yet supported via this endpoint')
+      }
+      
+      const requestBody = {
+        job_id: jobId,
+        background: apiBackground,
+        output_format: 'png',
+        quality: 95
+      }
+
+      console.log('Sending background application request:', requestBody)
+
       const response = await fetch(`${config.apiBaseUrl}/extractions/apply-background`, {
         method: 'POST',
         headers: {
-          ...(config.apiKey && { 'X-API-Key': config.apiKey })
-          // Note: Don't set Content-Type for FormData, let browser set it with boundary
+          'Content-Type': 'application/json',
+          ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
         },
-        body: formData
+        body: JSON.stringify(requestBody)
       })
 
       if (!response.ok) {
@@ -154,6 +196,51 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
 
     console.error('Background application timed out after', maxAttempts, 'attempts')
     throw new Error('Background application timed out')
+  }
+
+  const applyBackgroundInstant = async (
+    imageUrl: string,
+    backgroundConfig: BackgroundConfig
+  ): Promise<BackgroundApplicationResult> => {
+    const params = new URLSearchParams({
+      image_url: imageUrl,
+    })
+
+    const response = await fetch(`${config.apiBaseUrl}/background/apply-instant?${params}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
+      },
+      body: JSON.stringify({
+        background_type: backgroundConfig.type,
+        ...(backgroundConfig.type === 'color' && { color: backgroundConfig.value }),
+        ...(backgroundConfig.type === 'gradient' && {
+          gradient: {
+            start_color: backgroundConfig.gradientStart,
+            end_color: backgroundConfig.gradientEnd,
+            direction: backgroundConfig.gradientDirection
+          }
+        })
+      })
+    })
+
+    if (!response.ok) {
+      throw new Error(`Background application failed: ${response.statusText}`)
+    }
+
+    // The instant endpoint returns the image directly
+    const blob = await response.blob()
+    const finalImageUrl = URL.createObjectURL(blob)
+
+    return {
+      jobId: 'instant',
+      finalImageUrl,
+      metadata: {
+        backgroundType: backgroundConfig.type,
+        processingTime: 0
+      }
+    }
   }
 
   return {

@@ -500,7 +500,7 @@ class ExtractionService:
         """Queue background apply job for processing"""
         try:
             # Submit to Celery
-            task = celery_app.send_task("tasks.background.apply", args=[job_id])
+            task = celery_app.send_task("worker.tasks.background.apply", args=[job_id])
 
             logger.info(
                 "Queued background apply job", job_id=job_id, celery_task_id=task.id

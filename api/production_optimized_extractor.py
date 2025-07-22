@@ -28,12 +28,13 @@ class ProductionOptimizedExtractor:
     No PyTorch dependency required.
     """
     
-    def __init__(self, grid_size=None, custom_grid_lines=None, ai_quality="balanced"):
+    def __init__(self, grid_size=None, custom_grid_lines=None, ai_quality="balanced", mode="icon"):
         """Initialize extractor with production optimizations"""
         self.grid_rows = grid_size[0] if grid_size else 3
         self.grid_cols = grid_size[1] if grid_size else 3
         self.custom_grid_lines = custom_grid_lines
         self.ai_quality = ai_quality
+        self.mode = mode  # Store processing mode: icon, portrait, or object
         
         # Initialize ONNX session for batch processing
         self.session = None

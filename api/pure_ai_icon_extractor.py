@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 class PureAIIconExtractor:
     """Pure AI-powered icon extractor with enhanced black background removal"""
     
-    def __init__(self, grid_size=None, custom_grid_lines=None, ai_quality="high_quality"):
+    def __init__(self, grid_size=None, custom_grid_lines=None, ai_quality="high_quality", mode="icon"):
         """Initialize AI-only icon extractor"""
         
         # DEPRECATED WARNING for traditional methods
@@ -57,6 +57,7 @@ class PureAIIconExtractor:
         
         self.grid_size = grid_size
         self.custom_grid_lines = custom_grid_lines
+        self.mode = mode  # Store processing mode: icon, portrait, or object
         
         # Force AI initialization
         logger.info("🚀 Initializing PURE AI Icon Extractor (Fixed Version)")

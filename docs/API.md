@@ -67,6 +67,27 @@ X-RateLimit-Burst-Remaining: 15
 }
 ```
 
+## Processing Modes
+
+The API supports three distinct processing modes:
+
+### Icon Mode (default)
+Extracts individual icons from a grid layout. Requires grid specification.
+- Model: Standard U2Net for background removal
+- Output: Multiple icon files based on grid
+
+### Portrait Mode
+Optimized for human portraits with specialized background removal.
+- Model: U2Net Human Segmentation (`u2net_human_seg`)
+- Output: Single image with transparent background
+- Grid parameters ignored
+
+### Object Mode
+General object segmentation for non-human subjects.
+- Model: Standard U2Net
+- Output: Single image with transparent background
+- Grid parameters ignored
+
 ## RESTful Endpoints
 
 ### Health Check
@@ -104,6 +125,7 @@ POST /api/v1/extractions
 ```json
 {
   "image_url": "https://example.com/icon-grid.png",
+  "mode": "icon",
   "grid": {
     "rows": 4,
     "cols": 4
@@ -122,9 +144,10 @@ POST /api/v1/extractions
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `image_url` | string | Yes* | URL of the image to process |
-| `grid` | object | No | Manual grid specification |
-| `grid.rows` | integer | No | Number of rows (1-20) |
-| `grid.cols` | integer | No | Number of columns (1-20) |
+| `mode` | string | No | Processing mode: `icon` (default), `portrait`, or `object` |
+| `grid` | object | No | Manual grid specification (only for `icon` mode) |
+| `grid.rows` | integer | No | Number of rows (1-20, only for `icon` mode) |
+| `grid.cols` | integer | No | Number of columns (1-20, only for `icon` mode) |
 | `export_formats` | array | No | Desired formats: `png`, `svg`, `sprite_sheet`, `zip` |
 | `webhook_url` | string | No | URL for completion notification |
 | `metadata` | object | No | Custom metadata (max 1KB) |
@@ -152,8 +175,9 @@ Content-Type: multipart/form-data
 
 **Form Data**
 - `file`: Image file (required)
-- `grid_rows`: Number of rows (optional)
-- `grid_cols`: Number of columns (optional)
+- `mode`: Processing mode - `icon`, `portrait`, or `object` (optional, default: `icon`)
+- `grid_rows`: Number of rows (optional, used only for `icon` mode)
+- `grid_cols`: Number of columns (optional, used only for `icon` mode)
 - `export_formats`: Comma-separated formats (optional)
 - `webhook_url`: Webhook URL (optional)
 

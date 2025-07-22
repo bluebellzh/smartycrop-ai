@@ -24,10 +24,10 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
   useEffect(() => {
     console.log('ProcessingStatus job status:', job.status, job)
     const status = job.status?.toLowerCase()
-    if (status === 'completed') {
+    if (status === 'completed' || job.status === 'COMPLETED') {
       console.log('Job completed, calling onComplete')
       onComplete()
-    } else if (status === 'failed') {
+    } else if (status === 'failed' || job.status === 'FAILED') {
       console.log('Job failed, calling onError')
       onError()
     }
@@ -50,6 +50,8 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
         return <CheckCircle2 className="h-12 w-12 text-green-500" />
       case 'failed':
         return <XCircle className="h-12 w-12 text-destructive" />
+      default:
+        return <Loader2 className="h-12 w-12 text-primary animate-spin" />
     }
   }
 
@@ -98,7 +100,7 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
         <CardContent>
           <div className="space-y-6">
             {/* Progress bar */}
-            {job.status === 'processing' && job.progress !== undefined && (
+            {(job.status === 'processing' || job.status === 'PROCESSING') && job.progress !== undefined && (
               <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-500">
                 <div className="flex justify-between text-sm text-muted-foreground">
                   <span>Progress</span>
@@ -116,7 +118,7 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
             )}
 
             {/* Processing steps */}
-            {job.status === 'processing' && (
+            {(job.status === 'processing' || job.status === 'PROCESSING') && (
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div className={cn(
@@ -176,7 +178,7 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
             </div>
 
             {/* Error retry button */}
-            {job.status === 'failed' && (
+            {(job.status === 'failed' || job.status === 'FAILED') && (
               <Button 
                 onClick={() => window.location.reload()} 
                 className="w-full"
@@ -190,7 +192,7 @@ export function ProcessingStatus({ job, onComplete, onError }: ProcessingStatusP
       </Card>
 
       {/* Estimated completion time */}
-      {job.status === 'processing' && job.estimatedCompletion && (
+      {(job.status === 'processing' || job.status === 'PROCESSING') && job.estimatedCompletion && (
         <div className="mt-4 text-center text-sm text-muted-foreground">
           Estimated completion: {new Date(job.estimatedCompletion).toLocaleTimeString()}
         </div>

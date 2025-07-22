@@ -27,12 +27,13 @@ class ProductionOptimizedExtractorV2:
     Checks for existing models before attempting downloads.
     """
     
-    def __init__(self, grid_size=None, custom_grid_lines=None, ai_quality="balanced"):
+    def __init__(self, grid_size=None, custom_grid_lines=None, ai_quality="balanced", mode="icon"):
         """Initialize extractor with smart model loading"""
         self.grid_rows = grid_size[0] if grid_size else 3
         self.grid_cols = grid_size[1] if grid_size else 3
         self.custom_grid_lines = custom_grid_lines
         self.ai_quality = ai_quality
+        self.mode = mode  # Store processing mode: icon, portrait, or object
         
         # Initialize ONNX session
         self.session = None
@@ -42,7 +43,7 @@ class ProductionOptimizedExtractorV2:
         self.batch_size = 8 if ai_quality == "balanced" else 4
         self.max_workers = 4
         
-        logger.info(f"✅ Production Extractor V2 initialized: {self.grid_rows}x{self.grid_cols}, quality={ai_quality}")
+        logger.info(f"✅ Production Extractor V2 initialized: {self.grid_rows}x{self.grid_cols}, quality={ai_quality}, mode={mode}")
     
     def _check_model_exists(self, model_name: str) -> bool:
         """Check if model already exists in cache"""
@@ -56,8 +57,22 @@ class ProductionOptimizedExtractorV2:
     def _init_ai_models_smart(self):
         """Initialize models with smart loading - check cache first"""
         try:
-            # Determine which model to use
-            model_name = "u2net" if self.ai_quality in ["balanced", "fast"] else "u2net_human_seg"
+            # Determine which model to use based on mode
+            if self.mode == "portrait":
+                model_name = "u2net_human_seg"  # Specialized model for portraits
+                fallback_model = "u2net"  # Fallback if human_seg not available
+                logger.info("Portrait mode: attempting to use u2net_human_seg")
+            elif self.mode == "object":
+                model_name = "u2net"  # General model for objects
+                fallback_model = None
+                logger.info("Object mode: using u2net")
+            else:  # icon mode
+                model_name = "u2net" if self.ai_quality in ["balanced", "fast"] else "u2net_human_seg"
+                fallback_model = "u2net" if model_name == "u2net_human_seg" else None
+                logger.info(f"Icon mode: attempting to use {model_name}")
+            
+            # Try to load the preferred model
+            model_loaded = False
             
             # Check if model already exists
             if self._check_model_exists(model_name):
@@ -67,18 +82,39 @@ class ProductionOptimizedExtractorV2:
                     # Set environment variable to prevent download
                     os.environ['REMBG_NO_DOWNLOAD'] = '1'
                     self.session = new_session(model_name)
-                    logger.info(f"✅ Session created from cached model")
+                    logger.info(f"✅ Session created from cached model: {model_name}")
+                    model_loaded = True
                 except Exception as e:
-                    logger.warning(f"Failed to create session from cache, will download: {e}")
-                    del os.environ['REMBG_NO_DOWNLOAD']
+                    logger.warning(f"Failed to create session from cache: {e}")
+                    if 'REMBG_NO_DOWNLOAD' in os.environ:
+                        del os.environ['REMBG_NO_DOWNLOAD']
+            
+            # If not loaded from cache, try downloading
+            if not model_loaded:
+                try:
+                    logger.info(f"📥 Attempting to download model: {model_name}")
                     self.session = new_session(model_name)
-            else:
-                logger.info(f"📥 Model not cached, downloading: {model_name}")
-                self.session = new_session(model_name)
-                logger.info(f"✅ Model downloaded and loaded: {model_name}")
+                    logger.info(f"✅ Model downloaded and loaded: {model_name}")
+                    model_loaded = True
+                except Exception as e:
+                    logger.warning(f"Failed to load primary model {model_name}: {e}")
+            
+            # Try fallback model if primary failed and fallback is available
+            if not model_loaded and fallback_model:
+                logger.info(f"🔄 Attempting fallback model: {fallback_model}")
+                try:
+                    self.session = new_session(fallback_model)
+                    logger.info(f"✅ Fallback model loaded: {fallback_model}")
+                    model_loaded = True
+                except Exception as e:
+                    logger.warning(f"Failed to load fallback model {fallback_model}: {e}")
+            
+            if not model_loaded:
+                logger.warning(f"⚠️ No AI models could be loaded for mode: {self.mode}")
+                self.session = None
                 
         except Exception as e:
-            logger.warning(f"⚠️ Failed to load AI model: {e}")
+            logger.error(f"❌ Critical error in model initialization: {e}")
             self.session = None
     
     def extract_icons(self, image_path: str, output_dir: str) -> Dict[str, Any]:
@@ -105,16 +141,21 @@ class ProductionOptimizedExtractorV2:
             raise ValueError(f"Failed to load image: {image_path}")
         
         height, width = image.shape[:2]
-        logger.info(f"📏 Image loaded: {width}x{height}")
+        logger.info(f"📏 Image loaded: {width}x{height}, mode: {self.mode}")
         
-        # Calculate grid
-        grid_info = self._calculate_grid(width, height)
-        
-        # Extract icons based on grid size
-        if self.grid_rows * self.grid_cols <= 25:  # Use batch processing for smaller grids
-            all_icons = self._extract_icons_batch(image, grid_info, icons_dir)
-        else:  # Use parallel processing for larger grids
-            all_icons = self._extract_icons_parallel(image, grid_info, icons_dir)
+        # For portrait and object modes, process as single image
+        if self.mode in ["portrait", "object"]:
+            logger.info(f"🖼️ Processing as single image for {self.mode} mode")
+            all_icons = self._process_single_image(image, icons_dir)
+        else:
+            # Icon mode: Calculate grid and extract multiple icons
+            grid_info = self._calculate_grid(width, height)
+            
+            # Extract icons based on grid size
+            if self.grid_rows * self.grid_cols <= 25:  # Use batch processing for smaller grids
+                all_icons = self._extract_icons_batch(image, grid_info, icons_dir)
+            else:  # Use parallel processing for larger grids
+                all_icons = self._extract_icons_parallel(image, grid_info, icons_dir)
         
         # Calculate metrics
         extraction_time = time.time() - start_time
@@ -271,6 +312,59 @@ class ProductionOptimizedExtractorV2:
                 })
         
         return results
+    
+    def _process_single_image(self, image: np.ndarray, output_dir: str) -> List[Dict]:
+        """Process entire image as single icon for portrait/object modes"""
+        logger.info(f"Processing single image for {self.mode} mode")
+        
+        start_time = time.time()
+        
+        try:
+            # Convert to PIL Image
+            pil_image = Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+            
+            # Remove background using appropriate model
+            if self.session:
+                result_image = remove(pil_image, session=self.session)
+                logger.info(f"Background removed using {self.mode} model")
+            else:
+                # Fallback to basic extraction
+                logger.warning("No AI model available, using basic extraction")
+                result_image = self._extract_with_basic_method(pil_image)
+            
+            # Calculate quality score
+            quality_score = self._calculate_quality_score(result_image)
+            
+            # Save the result
+            output_filename = f"ai_icon_0_0.png"
+            output_path = os.path.join(output_dir, output_filename)
+            result_image.save(output_path, "PNG", optimize=True)
+            
+            processing_time = time.time() - start_time
+            
+            icon_info = {
+                "filename": output_filename,
+                "grid_position": [0, 0],
+                "size": [result_image.width, result_image.height],
+                "success": True,
+                "quality_score": quality_score,
+                "processing_time": processing_time,
+                "ai_method": f"{self.mode}_mode",
+                "name": "icon_0_0"
+            }
+            
+            logger.info(f"✅ {self.mode.capitalize()} processed successfully in {processing_time:.2f}s")
+            return [icon_info]
+            
+        except Exception as e:
+            logger.error(f"Failed to process {self.mode} image: {e}")
+            return [{
+                "filename": "ai_icon_0_0.png",
+                "grid_position": [0, 0],
+                "success": False,
+                "error": str(e),
+                "name": "icon_0_0"
+            }]
     
     def _extract_icons_parallel(self, image: np.ndarray, grid_info: Dict, output_dir: str) -> List[Dict]:
         """Extract icons using parallel processing for large grids"""

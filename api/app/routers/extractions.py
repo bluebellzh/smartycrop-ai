@@ -464,7 +464,7 @@ async def apply_background(
     """
     try:
         # Verify parent job exists and belongs to the API key
-        parent_job = await extraction_service.get_job(db, request.job_id, api_key.id)
+        parent_job = await extraction_service.get_job(db, request.job_id, api_key_id)
 
         # Verify parent job has intermediate result
         if not parent_job.intermediate_result:

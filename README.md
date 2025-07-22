@@ -6,7 +6,11 @@ A production-ready, AI-powered image processing application featuring advanced i
 
 ### 🤖 Enhanced AI Model Integration
 - **Multi-Model AI System**: Integrated `u2net` and `u2netp` models for superior background removal
-- **Intelligent Model Selection**: Automatic portrait vs. general image detection for optimal processing
+- **Mode-Specific Processing**: 
+  - Icon mode: Grid-based extraction with customizable layouts
+  - Portrait mode: Uses `u2net_human_seg` for human-specific background removal
+  - Object mode: General object segmentation with `u2net` model
+- **Intelligent Model Selection**: Automatic model selection based on processing mode
 - **Quality Optimization**: Fine-tuned AI thresholds for better detail preservation and edge quality
 - **Fallback Support**: Graceful degradation when AI models unavailable
 

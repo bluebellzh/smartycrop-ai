@@ -56,12 +56,15 @@ export default function App() {
   // Handle direct processing (for modes without configuration)
   const handleDirectProcessing = async (file?: File) => {
     const fileToProcess = file || uploadedFile
+    console.log('handleDirectProcessing called with mode:', processingMode, 'file:', fileToProcess?.name)
     setCurrentStep('processing')
     if (fileToProcess) {
       try {
         const job = await submitExtraction(fileToProcess, { rows: 1, cols: 1 }, processingMode)
+        console.log('Direct processing job submitted:', job)
         setExtractionJob(job)
         pollJobStatus(job.jobId, (updatedJob) => {
+          console.log('Direct processing job update:', updatedJob)
           setExtractionJob(updatedJob)
         })
       } catch (error) {
@@ -145,8 +148,18 @@ export default function App() {
 
       console.log('Applying background to job:', jobId, 'with config:', config)
       
-      // Get the processed image URL from the extraction result  
-      let processedImageUrl = extractionResult.processedImageUrl || extractionResult.processedImage?.url
+      // Get the processed image URL from the extraction result
+      // For portrait/object modes, the result is in the first icon
+      let processedImageUrl = null
+      
+      if (extractionResult.icons && extractionResult.icons.length > 0) {
+        // Portrait/Object modes return a single icon
+        processedImageUrl = extractionResult.icons[0].downloadUrls?.png
+      } else if (extractionResult.processedImageUrl) {
+        processedImageUrl = extractionResult.processedImageUrl
+      } else if (extractionResult.processedImage?.url) {
+        processedImageUrl = extractionResult.processedImage.url
+      }
       
       // Convert full URL to relative path if needed
       if (processedImageUrl && processedImageUrl.startsWith('http')) {
@@ -156,8 +169,13 @@ export default function App() {
       
       console.log('Using processed image URL:', processedImageUrl)
       
+      if (!processedImageUrl) {
+        toast.error('No processed image available')
+        return
+      }
+      
       // Apply the background
-      const result = await applyBackground(jobId, config, processedImageUrl)
+      const result = await applyBackground(jobId, config, processedImageUrl, processingMode)
       
       if (result) {
         // Update the extraction result with the new combined image
@@ -384,12 +402,19 @@ export default function App() {
           </div>
         )}
         
-        {currentStep === 'processing' && extractionJob && (
-          <ProcessingStatus
-            job={extractionJob}
-            onComplete={handleProcessingComplete}
-            onError={handleProcessingError}
-          />
+        {currentStep === 'processing' && (
+          extractionJob ? (
+            <ProcessingStatus
+              job={extractionJob}
+              onComplete={handleProcessingComplete}
+              onError={handleProcessingError}
+            />
+          ) : (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Initializing extraction...</p>
+            </div>
+          )
         )}
         
         {currentStep === 'results' && extractionResult && (
