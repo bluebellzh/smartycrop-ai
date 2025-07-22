@@ -413,22 +413,29 @@ python lite_api_fixed.py
 # 1. Clone and navigate to project
 cd /Users/haiyanzhang/dev/iconExtractor
 
-# 2. Build the images (required for migration updates)
-docker-compose build api worker
+# 2. One-time setup: Download AI models (5 minutes, saves hours later!)
+./download-models-to-volume.sh
 
-# 3. Start production deployment
-./start-production.sh
+# 3. Fast build (30 seconds instead of 5+ minutes)
+./build-fast.sh --production
+# Or for development:
+./build-fast.sh
 
-# Or manually:
+# 4. Start services
+docker-compose up -d
+# Or for production:
 docker-compose -f docker-compose.production.yml up -d
 
-# 4. Access the system
-- API Documentation: http://localhost/api/docs
-- API Base URL: http://localhost/api/v1/
-- Monitoring (Flower): http://localhost:5555 (admin/admin)
+# 5. Access the system
+- API Documentation: http://localhost:8000/docs
+- API Base URL: http://localhost:8000/api/v1/
+- Frontend: http://localhost:3000
 ```
 
-**Note**: Database migrations run automatically on startup. The system handles both fresh installations and existing databases gracefully.
+**Note**: 
+- Database migrations run automatically on startup
+- AI models are stored in Docker volume for instant builds
+- WebSocket is disabled (use polling for real-time updates)
 
 #### **Production Features:**
 - ✅ **PostgreSQL Database**: Persistent metadata storage
@@ -442,15 +449,19 @@ docker-compose -f docker-compose.production.yml up -d
 - ✅ **Sync Database Fix**: Resolved SQLAlchemy greenlet/async issues in Celery workers
 
 #### **🔧 Latest Production Updates (v2.1.0)**
+- **NEW**: Fast Docker builds with external AI model volume (10x faster builds!)
 - **NEW**: Consolidated database migrations for cleaner deployment
 - **NEW**: Automatic migration handling on container startup
 - **Fixed**: SQLAlchemy greenlet/async context issue in Celery background tasks
 - **Fixed**: Database health check SQL syntax for proper monitoring
+- **Fixed**: Frontend polling intervals for faster status updates (1s instead of 10s)
 - **Added**: Synchronous database operations for Celery workers
 - **Added**: `entrypoint.sh` for automatic database initialization
+- **Added**: `download-models-to-volume.sh` for one-time AI model setup
 - **Improved**: Background removal task reliability and stability
 - **Enhanced**: Error handling and task monitoring
 - **Updated**: All Celery tasks (background, extraction, webhook, cleanup) to use sync operations
+- **Note**: WebSocket support disabled by default (not implemented in backend)
 
 #### **API Authentication:**
 ```bash
@@ -1026,8 +1037,107 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ### Production Monitoring
 - **API Documentation**: `http://localhost/api/docs` - Interactive API docs
 - **System Health**: `http://localhost/api/v1/health` - Health check endpoint
-- **Flower (Celery)**: `http://localhost:5555` - Task queue monitoring (admin/admin)
+- **Flower (Celery)**: `http://localhost:5555` - Task queue monitoring
 - **Logs**: `docker-compose -f docker-compose.production.yml logs -f [service]`
+
+### 📊 Docker Logs and Task Monitoring
+
+#### **Viewing Container Logs**
+```bash
+# View all container logs with timestamps
+docker compose logs -f
+
+# View specific service logs
+docker compose logs api --tail 100        # Last 100 lines of API logs
+docker compose logs worker --tail 50      # Last 50 lines of worker logs
+docker compose logs beat --tail 20        # Last 20 lines of scheduler logs
+docker compose logs flower --tail 30      # Last 30 lines of Flower logs
+
+# Follow logs in real-time
+docker compose logs -f worker             # Stream worker logs
+docker compose logs -f api worker         # Stream multiple services
+
+# View logs with timestamps
+docker compose logs -t worker
+
+# Filter logs by time
+docker compose logs --since 10m           # Last 10 minutes
+docker compose logs --since 2025-07-22    # Since specific date
+```
+
+#### **Monitoring Celery Tasks**
+
+**1. Using Flower Web Interface (Recommended)**
+```bash
+# Access Flower at http://localhost:5555
+# Features:
+# - Real-time task monitoring
+# - Worker status and performance
+# - Task success/failure rates
+# - Queue lengths and backlogs
+# - Task execution times
+```
+
+**2. Using Celery CLI Commands**
+```bash
+# Inspect active tasks
+docker compose exec worker celery -A worker.celery_app inspect active
+
+# Check scheduled tasks
+docker compose exec worker celery -A worker.celery_app inspect scheduled
+
+# View task stats
+docker compose exec worker celery -A worker.celery_app inspect stats
+
+# List registered tasks
+docker compose exec worker celery -A worker.celery_app inspect registered
+
+# Check worker availability
+docker compose exec worker celery -A worker.celery_app inspect ping
+```
+
+**3. Monitoring Task Queues**
+```bash
+# Check Redis queue lengths
+docker compose exec redis redis-cli -n 1 LLEN celery
+
+# Monitor Redis commands in real-time
+docker compose exec redis redis-cli monitor | grep celery
+
+# View task results
+docker compose exec redis redis-cli -n 2 KEYS "celery-task-meta-*"
+```
+
+#### **Debugging Failed Tasks**
+```bash
+# View failed task details in worker logs
+docker compose logs worker | grep ERROR
+
+# Check specific task by ID
+docker compose exec redis redis-cli -n 2 GET "celery-task-meta-YOUR-TASK-ID"
+
+# Purge all pending tasks (use with caution!)
+docker compose exec worker celery -A worker.celery_app purge
+```
+
+#### **Monitoring Background Jobs**
+```bash
+# Check extraction job status
+docker compose exec api python -c "
+from app.models.database import SessionLocal
+from app.models.schemas import ExtractionJob
+db = SessionLocal()
+jobs = db.query(ExtractionJob).order_by(ExtractionJob.created_at.desc()).limit(5).all()
+for job in jobs:
+    print(f'{job.id}: {job.status} - {job.created_at}')
+"
+
+# Monitor cleanup tasks
+docker compose logs beat | grep cleanup
+
+# Check webhook notifications
+docker compose logs worker | grep webhook
+```
 
 ### Debugging Commands
 ```bash
@@ -1062,6 +1172,12 @@ docker-compose -f docker-compose.production.yml exec redis redis-cli monitor
 **4. Storage Issues**
 - Ensure `/tmp/iconextractor` directory has write permissions
 - Check disk space: `df -h`
+
+**5. Slow Status Updates in UI**
+- Jobs complete in 5-7 seconds but UI shows delay
+- This is due to polling intervals (WebSocket not implemented)
+- Fixed in v2.1.0 with 1-second polling
+- If still slow, restart frontend: `docker-compose restart frontend`
 
 ## 📈 Performance Tuning
 
