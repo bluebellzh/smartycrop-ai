@@ -15,9 +15,6 @@ import {
   User,
   Package,
   LogOut,
-  Plus,
-  Trash2,
-  Copy,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
@@ -83,87 +80,77 @@ interface Payment {
   completed_at?: string;
 }
 
-interface ApiKey {
-  id: string;
-  name: string;
-  created_at: string;
-  last_used_at?: string;
-  rate_limit: number;
-  is_active: boolean;
-  permissions: string[];
-}
 
 export function UserDashboard({ onBack }: UserDashboardProps) {
   const { logout } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [pointsTransactions, setPointsTransactions] = useState<PointsTransaction[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newApiKeyName, setNewApiKeyName] = useState('');
-  const [showNewApiKey, setShowNewApiKey] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     fetchUserData();
   }, []);
 
-  const fetchUserData = async () => {
+  // Force re-render when profile changes
+  useEffect(() => {
+    if (profile) {
+      console.log('Profile updated, new balance:', profile.points_balance);
+    }
+  }, [profile?.points_balance]);
+
+  const fetchUserData = async (isRefresh = false) => {
     try {
-      setLoading(true);
-      const [profileRes, pointsRes, paymentsRes, apiKeysRes] = await Promise.all([
-        api.get('/api/v1/users/me'),
-        api.get('/api/v1/users/me/points'),
-        api.get('/api/v1/users/me/payments'),
-        api.get('/api/v1/users/me/api-keys'),
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      // Add cache-busting headers to ensure fresh data
+      const timestamp = new Date().getTime();
+      const [profileRes, pointsRes, paymentsRes] = await Promise.all([
+        api.get('/api/v1/users/me', { 
+          headers: { 'Cache-Control': 'no-cache' },
+          params: { _t: timestamp }
+        }),
+        api.get('/api/v1/users/me/points', {
+          headers: { 'Cache-Control': 'no-cache' },
+          params: { _t: timestamp }
+        }),
+        api.get('/api/v1/users/me/payments', {
+          headers: { 'Cache-Control': 'no-cache' },
+          params: { _t: timestamp }
+        }),
       ]);
 
-      setProfile(profileRes.data);
+      console.log('Fetched user profile:', profileRes.data);
+      console.log('Previous balance:', profile?.points_balance);
+      console.log('New balance:', profileRes.data.points_balance);
+      
+      // Update all state at once
+      const newProfile = profileRes.data;
+      setProfile(newProfile);
       setPointsTransactions(pointsRes.data.transactions);
       setPayments(paymentsRes.data.payments);
-      setApiKeys(apiKeysRes.data);
+      
+      // Force a re-render by incrementing refresh key
+      if (isRefresh) {
+        setRefreshKey(prev => prev + 1);
+      }
+      
+      // Force a re-render by updating the state
+      return profileRes.data;
     } catch (error) {
       toast.error('Failed to load user data');
+      throw error;
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
-  const createApiKey = async () => {
-    if (!newApiKeyName.trim()) {
-      toast.error('Please enter a name for the API key');
-      return;
-    }
-
-    try {
-      const response = await api.post('/api/v1/users/me/api-keys', {
-        name: newApiKeyName,
-        permissions: ['extract'],
-      });
-
-      setShowNewApiKey(response.data.api_key);
-      setApiKeys([...apiKeys, response.data.key_info]);
-      setNewApiKeyName('');
-
-      toast.success('API key created successfully. Make sure to copy it now!');
-    } catch (error) {
-      toast.error('Failed to create API key');
-    }
-  };
-
-  const deleteApiKey = async (keyId: string) => {
-    try {
-      await api.delete(`/api/v1/users/me/api-keys/${keyId}`);
-      setApiKeys(apiKeys.filter((key) => key.id !== keyId));
-      toast.success('API key deleted successfully');
-    } catch (error) {
-      toast.error('Failed to delete API key');
-    }
-  };
-
-  const copyApiKey = (key: string) => {
-    navigator.clipboard.writeText(key);
-    toast.success('API key copied to clipboard');
-  };
 
   const handleLogout = async () => {
     await logout();
@@ -184,11 +171,32 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
         const completeResponse = await api.post(`/api/v1/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
         
         if (completeResponse.status === 200) {
-          toast.success(`Successfully purchased ${pointsAmount} points!`);
-          console.log('Payment completed, refreshing user data...');
-          // Refresh user data to show updated balance
-          await fetchUserData();
-          console.log('User data refreshed');
+          // The payment is complete, fetch the updated data immediately
+          console.log('Payment completed, fetching updated user data...');
+          
+          try {
+            // Fetch fresh data from the server
+            const profileRes = await api.get('/api/v1/users/me', { 
+              headers: { 'Cache-Control': 'no-cache' },
+              params: { _t: new Date().getTime() }
+            });
+            
+            const newBalance = profileRes.data.points_balance;
+            console.log('Fetched new balance directly:', newBalance);
+            
+            // Update the profile state with the new data
+            setProfile(profileRes.data);
+            
+            // Show success messages
+            toast.success(`Successfully purchased ${pointsAmount} points!`);
+            toast.success(`Your new balance is ${newBalance} points`);
+            
+            // Also refresh other data
+            fetchUserData(true);
+          } catch (error) {
+            console.error('Failed to fetch updated balance:', error);
+            toast.error('Payment successful but failed to update display. Please refresh the page.');
+          }
         }
       }
     } catch (error: any) {
@@ -213,9 +221,28 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
         const completeResponse = await api.post(`/api/v1/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
         
         if (completeResponse.status === 200) {
-          toast.success(`Successfully subscribed to ${planDetails.name}!`);
-          // Refresh user data to show subscription
-          fetchUserData();
+          // The subscription is complete, fetch the updated data immediately
+          console.log('Subscription completed, fetching updated user data...');
+          
+          try {
+            // Fetch fresh data from the server
+            const profileRes = await api.get('/api/v1/users/me', { 
+              headers: { 'Cache-Control': 'no-cache' },
+              params: { _t: new Date().getTime() }
+            });
+            
+            // Update the profile state with the new data
+            setProfile(profileRes.data);
+            
+            // Show success message
+            toast.success(`Successfully subscribed to ${planDetails.name}!`);
+            
+            // Also refresh other data
+            fetchUserData(true);
+          } catch (error) {
+            console.error('Failed to fetch updated data:', error);
+            toast.error('Subscription successful but failed to update display. Please refresh the page.');
+          }
         }
       }
     } catch (error: any) {
@@ -285,13 +312,20 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
 
       {/* Points and Subscription Card */}
       <div className="grid gap-6 md:grid-cols-2 mb-6">
-        <Card>
+        <Card key={`points-card-${refreshKey}`}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Points Balance</CardTitle>
             <CreditCard className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{profile.points_balance}</div>
+            <div className="flex items-center gap-2">
+              <div className="text-2xl font-bold">
+                {profile.points_balance}
+              </div>
+              {refreshing && (
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">
               {profile.usage_stats?.points_used_this_month || 0} used this month
             </p>
@@ -300,6 +334,7 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
                 className="w-full" 
                 size="sm"
                 onClick={() => handleBuyPoints(10)}
+                disabled={refreshing}
               >
                 Buy 10 Points ($1.00)
               </Button>
@@ -308,6 +343,7 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
                 size="sm"
                 variant="outline"
                 onClick={() => handleBuyPoints(50)}
+                disabled={refreshing}
               >
                 Buy 50 Points ($5.00)
               </Button>
@@ -359,10 +395,9 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
 
       {/* Tabs for different sections */}
       <Tabs defaultValue="usage" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="usage">Usage</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
-          <TabsTrigger value="api-keys">API Keys</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
 
@@ -477,85 +512,6 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
           </Card>
         </TabsContent>
 
-        {/* API Keys Tab */}
-        <TabsContent value="api-keys" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>API Keys</CardTitle>
-              <CardDescription>Manage your API access</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {showNewApiKey && (
-                <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-md">
-                  <p className="text-sm font-medium mb-2">
-                    Your new API key (copy it now, it won't be shown again):
-                  </p>
-                  <div className="flex items-center space-x-2">
-                    <code className="flex-1 p-2 bg-white border rounded text-sm">
-                      {showNewApiKey}
-                    </code>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        copyApiKey(showNewApiKey);
-                        setShowNewApiKey(null);
-                      }}
-                    >
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center space-x-2 mb-4">
-                <input
-                  type="text"
-                  placeholder="API key name"
-                  value={newApiKeyName}
-                  onChange={(e) => setNewApiKeyName(e.target.value)}
-                  className="flex-1 px-3 py-2 border rounded-md"
-                />
-                <Button onClick={createApiKey}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create Key
-                </Button>
-              </div>
-
-              <div className="space-y-4">
-                {apiKeys.map((apiKey) => (
-                  <div
-                    key={apiKey.id}
-                    className="flex items-center justify-between p-4 border rounded-md"
-                  >
-                    <div>
-                      <p className="font-medium">{apiKey.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Created {formatDate(apiKey.created_at)}
-                        {apiKey.last_used_at && ` • Last used ${formatDate(apiKey.last_used_at)}`}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        Rate limit: {apiKey.rate_limit} req/min
-                      </p>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <Badge variant={apiKey.is_active ? 'success' : 'secondary'}>
-                        {apiKey.is_active ? 'Active' : 'Inactive'}
-                      </Badge>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => deleteApiKey(apiKey.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         {/* Settings Tab */}
         <TabsContent value="settings" className="space-y-4">
