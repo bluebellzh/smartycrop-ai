@@ -180,8 +180,8 @@ export function useExtractionJob() {
       console.log('WebSocket not available, using polling')
     }
 
-    // Always start polling as backup, but with longer interval if WebSocket is available
-    const pollInterval = wsConnected ? 10000 : 2000 // 10s with WS, 2s without
+    // Always start polling as backup, but with reasonable interval
+    const pollInterval = wsConnected ? 3000 : 1000 // 3s with WS, 1s without
 
     // Clear any existing polling
     if (pollIntervalRef.current) {

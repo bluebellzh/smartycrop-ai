@@ -185,9 +185,8 @@ services:
       - "3000:3000"
     environment:
       - VITE_API_BASE_URL=http://localhost:8000/api/v1
-      - VITE_WS_BASE_URL=ws://localhost:8000/ws
+      - VITE_DISABLE_WEBSOCKET=true
       - VITE_API_PROXY_TARGET=http://api:8000
-      - VITE_WS_PROXY_TARGET=ws://api:8000
     volumes:
       - ./frontend:/app
       - /app/node_modules
