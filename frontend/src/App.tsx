@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Toaster } from 'react-hot-toast'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
@@ -10,17 +10,21 @@ import { ResultsDisplay } from './components/ResultsDisplay'
 import { ModeSelector } from './components/ModeSelector'
 import { BackgroundSelector } from './components/BackgroundSelector'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
+import { LoginPage } from './components/LoginPage'
+import { UserDashboard } from './components/UserDashboard'
 import { useExtractionJob } from './hooks/useExtractionJob'
 import { useBackgroundApplication } from './hooks/useBackgroundApplication'
+import { useAuth } from './hooks/useAuth'
 import type { GridConfig, ExtractionJob, ExtractionResult, BackgroundConfig } from './types'
 import { ProcessingMode } from './types'
-import { Sparkles } from 'lucide-react'
+import { Sparkles, User, LogOut } from 'lucide-react'
 import { cn } from './lib/utils'
 
-type AppStep = 'mode' | 'upload' | 'configure' | 'processing' | 'background' | 'results'
+type AppStep = 'mode' | 'upload' | 'configure' | 'processing' | 'background' | 'results' | 'login' | 'dashboard'
 
 export default function App() {
   const { t } = useTranslation()
+  const { user, logout } = useAuth()
   const [currentStep, setCurrentStep] = useState<AppStep>('mode')
   const [processingMode, setProcessingMode] = useState<ProcessingMode>(ProcessingMode.ICON_EXTRACTION)
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
@@ -29,8 +33,34 @@ export default function App() {
   const [backgroundConfig, setBackgroundConfig] = useState<BackgroundConfig>({ type: 'color', value: '#FFFFFF' })
   const [extractionJob, setExtractionJob] = useState<ExtractionJob | null>(null)
   const [extractionResult, setExtractionResult] = useState<ExtractionResult | null>(null)
+  const [showUserMenu, setShowUserMenu] = useState(false)
   const { submitExtraction, pollJobStatus, getJobResults, isSubmitting } = useExtractionJob()
   const { applyBackground, isLoading: isApplyingBackground } = useBackgroundApplication()
+
+  // Close user menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement
+      if (!target.closest('.user-menu-container')) {
+        setShowUserMenu(false)
+      }
+    }
+
+    if (showUserMenu) {
+      document.addEventListener('click', handleClickOutside)
+      return () => document.removeEventListener('click', handleClickOutside)
+    }
+  }, [showUserMenu])
+
+  // Handle OAuth redirect
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search)
+    const authSuccess = urlParams.get('auth')
+    if (authSuccess === 'success') {
+      toast.success('Login successful!')
+      window.history.replaceState({}, document.title, window.location.pathname)
+    }
+  }, [])
 
   // Handle mode selection
   const handleModeSelect = (mode: ProcessingMode) => {
@@ -254,19 +284,65 @@ export default function App() {
       <header className={cn("border-b", currentStep === 'mode' && "border-transparent")}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+            <div 
+              className="flex items-center gap-3 cursor-pointer"
+              onClick={() => setCurrentStep('mode')}
+            >
               <Sparkles className="h-6 w-6 text-primary" />
               <h1 className="text-xl font-bold">{t('app.title')}</h1>
             </div>
             <nav className="flex items-center gap-2 sm:gap-4">
               <LanguageSwitcher />
+              {user ? (
+                <div className="relative user-menu-container">
+                  <button
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors"
+                  >
+                    <User className="h-5 w-5" />
+                    <span className="hidden sm:inline text-sm font-medium">
+                      {user.points_balance} points
+                    </span>
+                  </button>
+                  {showUserMenu && (
+                    <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+                      <button
+                        onClick={() => {
+                          setCurrentStep('dashboard')
+                          setShowUserMenu(false)
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
+                      >
+                        Dashboard
+                      </button>
+                      <button
+                        onClick={() => {
+                          logout()
+                          setShowUserMenu(false)
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm hover:bg-gray-100 flex items-center gap-2"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        Sign out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button
+                  onClick={() => setCurrentStep('login')}
+                  className="px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-purple-500 to-primary rounded-lg hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200"
+                >
+                  Sign in
+                </button>
+              )}
             </nav>
           </div>
         </div>
       </header>
 
-      {/* Progress Steps - Only show when not on mode selection */}
-      {currentStep !== 'mode' && (
+      {/* Progress Steps - Only show when not on mode selection, login, or dashboard */}
+      {currentStep !== 'mode' && currentStep !== 'login' && currentStep !== 'dashboard' && (
         <div className="border-b bg-muted/30">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
             <div className="flex items-center justify-center gap-4 sm:gap-8 overflow-x-auto">
@@ -338,6 +414,14 @@ export default function App() {
 
       {/* Main Content */}
       <main className="py-4 sm:py-8 px-4 sm:px-0">
+        {currentStep === 'login' && (
+          <LoginPage onClose={() => setCurrentStep('mode')} />
+        )}
+        
+        {currentStep === 'dashboard' && (
+          <UserDashboard onBack={() => setCurrentStep('mode')} />
+        )}
+        
         {currentStep === 'mode' && (
           <ModeSelector mode={processingMode} onChange={handleModeSelect} />
         )}
@@ -407,7 +491,7 @@ export default function App() {
           <ProcessingStatus
             job={extractionJob || { 
               jobId: 'initializing', 
-              status: 'PENDING',
+              status: 'pending',
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString()
             }}

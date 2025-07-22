@@ -60,6 +60,21 @@ services:
       LOG_LEVEL: INFO
       LOG_FORMAT: text
       
+      # JWT Settings
+      ACCESS_TOKEN_EXPIRE_MINUTES: "15"
+      REFRESH_TOKEN_EXPIRE_DAYS: "30"
+      ALGORITHM: HS256
+      
+      # OAuth Settings (placeholder - add your own)
+      GOOGLE_CLIENT_ID: your-google-client-id
+      GOOGLE_CLIENT_SECRET: your-google-client-secret
+      GOOGLE_REDIRECT_URI: http://localhost:3000/auth/google/callback
+      FACEBOOK_APP_ID: your-facebook-app-id
+      FACEBOOK_APP_SECRET: your-facebook-app-secret
+      FACEBOOK_REDIRECT_URI: http://localhost:3000/auth/facebook/callback
+      OAUTH_REDIRECT_URI: http://localhost:3000/auth/callback
+      FRONTEND_URL: http://localhost:3000
+      
       # Features
       RATE_LIMIT_ENABLED: "true"
       PROMETHEUS_ENABLED: "true"
@@ -74,6 +89,7 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
+    command: ["/bin/bash", "/app/entrypoint_with_email_validator.sh"]
 
   # Celery Worker
   worker:

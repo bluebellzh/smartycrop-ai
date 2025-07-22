@@ -2,7 +2,25 @@
 
 A production-ready, AI-powered image processing application featuring advanced icon extraction with custom grid support, portrait background removal, and intelligent object segmentation. Built with modern web technologies and scalable architecture for both lite and production deployments.
 
-## ✨ Latest Updates (v2.1.0)
+## ✨ Latest Updates (v2.2.0)
+
+### 👤 User Management System (NEW)
+- **User Authentication**: Email/password and OAuth (Google, Facebook, Apple*)
+- **Points System**: 
+  - Free tier with watermarked extractions
+  - 3 bonus points for new users
+  - Points packages: $1.99/10, $8.99/50, $14.99/100
+  - Subscriptions: $6.99/month for 40 points
+- **User Dashboard**: 
+  - Profile management
+  - Points balance tracking
+  - Usage statistics
+  - API key management
+  - Payment history
+- **Rate Limiting**: 10 requests/hour for anonymous users
+- **Watermark System**: Simple center-positioned diagonal text watermark
+
+## ✨ Previous Updates (v2.1.0)
 
 ### 🤖 Enhanced AI Model Integration
 - **Multi-Model AI System**: Integrated `u2net` and `u2netp` models for superior background removal
@@ -60,6 +78,58 @@ To push this repository to GitHub as a **PRIVATE** repository:
    - Ensure only you have access
 
 **Note:** This repository contains proprietary code and should remain private.
+
+## 🔐 User Management & Authentication
+
+### User Registration & Login
+```bash
+# Register a new user
+curl -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "SecurePassword123!",
+    "full_name": "John Doe"
+  }'
+
+# Login
+curl -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "SecurePassword123!"
+  }'
+```
+
+### OAuth Authentication
+- **Google**: Redirect users to `/api/v1/auth/oauth/google`
+- **Facebook**: Redirect users to `/api/v1/auth/oauth/facebook`
+- **Apple**: Coming soon
+
+### Points System
+- **Free Tier**: Anonymous users get watermarked extractions
+- **Registered Users**: 3 bonus points on signup
+- **1 Point = 1 Extraction** without watermark
+- **Buy Points**: $1.99/10, $8.99/50, $14.99/100
+- **Subscribe**: $6.99/month for 40 points
+
+### User Dashboard Features
+- View points balance and transaction history
+- Manage subscription
+- Create and manage API keys
+- View usage statistics
+- Update profile information
+
+### API Authentication
+```bash
+# Use JWT token from login
+curl -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  http://localhost:8000/api/v1/users/me
+
+# Or use API key (for programmatic access)
+curl -H "Authorization: Bearer ik_your_api_key" \
+  http://localhost:8000/api/v1/extractions/
+```
 
 ## 🚀 Deployment Options
 

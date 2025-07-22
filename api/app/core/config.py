@@ -63,7 +63,18 @@ class Settings(BaseSettings):
     # Security
     secret_key: str = "your-secret-key-change-this"
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 30
+    
+    # OAuth Settings
+    google_client_id: Optional[str] = None
+    google_client_secret: Optional[str] = None
+    google_redirect_uri: Optional[str] = None
+    facebook_app_id: Optional[str] = None
+    facebook_app_secret: Optional[str] = None
+    facebook_redirect_uri: Optional[str] = None
+    oauth_redirect_uri: Optional[str] = None
+    frontend_url: str = "http://localhost:3000"
 
     # Rate Limiting
     rate_limit_enabled: bool = True

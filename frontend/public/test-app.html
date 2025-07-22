@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test App Loading</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .log {
+            background: #f5f5f5;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        .error {
+            background: #fee;
+            color: #c00;
+        }
+        .success {
+            background: #efe;
+            color: #080;
+        }
+    </style>
+</head>
+<body>
+    <h1>Icon Extractor - Frontend Diagnostics</h1>
+    <div id="logs"></div>
+
+    <script>
+        const logs = document.getElementById('logs');
+        
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = `log ${type}`;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logs.appendChild(div);
+        }
+
+        // Check if React app is loading
+        log('Starting diagnostics...');
+        
+        // Check if root element exists
+        setTimeout(() => {
+            const root = document.getElementById('root');
+            if (!root) {
+                log('❌ Root element not found', 'error');
+            } else {
+                log('✅ Root element exists', 'success');
+                
+                // Check if React rendered anything
+                if (root.children.length > 0) {
+                    log(`✅ React app rendered (${root.children.length} child elements)`, 'success');
+                } else {
+                    log('❌ React app did not render anything', 'error');
+                }
+            }
+        }, 100);
+
+        // Listen for errors
+        window.addEventListener('error', (e) => {
+            log(`JavaScript Error: ${e.message} at ${e.filename}:${e.lineno}`, 'error');
+        });
+
+        // Test API connection
+        fetch('http://localhost:8000/docs')
+            .then(res => {
+                if (res.ok || res.status === 404) {
+                    log('✅ API is accessible', 'success');
+                } else {
+                    log(`❌ API returned status ${res.status}`, 'error');
+                }
+            })
+            .catch(err => {
+                log(`❌ API connection failed: ${err.message}`, 'error');
+            });
+
+        // Create iframe to test app loading
+        setTimeout(() => {
+            log('Creating iframe to test app...');
+            const iframe = document.createElement('iframe');
+            iframe.src = 'http://localhost:3000';
+            iframe.style.width = '100%';
+            iframe.style.height = '400px';
+            iframe.style.border = '1px solid #ccc';
+            iframe.style.marginTop = '20px';
+            
+            iframe.onload = () => {
+                log('✅ App iframe loaded', 'success');
+                try {
+                    const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                    const rootInIframe = iframeDoc.getElementById('root');
+                    if (rootInIframe && rootInIframe.children.length > 0) {
+                        log('✅ App rendered in iframe', 'success');
+                    } else {
+                        log('❌ App did not render in iframe', 'error');
+                    }
+                } catch (e) {
+                    log(`Cannot access iframe content (CORS): ${e.message}`, 'error');
+                }
+            };
+            
+            iframe.onerror = () => {
+                log('❌ Failed to load app in iframe', 'error');
+            };
+            
+            document.body.appendChild(iframe);
+        }, 500);
+    </script>
+</body>
+</html>

@@ -3,8 +3,9 @@ API Request/Response Schemas
 """
 from datetime import datetime
 from enum import Enum
-from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
+from typing import Optional, List, Dict, Any, Union
+from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator, EmailStr
+from decimal import Decimal
 import uuid
 
 
@@ -367,5 +368,384 @@ class BackgroundApplyResponse(BaseModel):
     )
 
 
+# User Management Schemas
+
+class AuthProvider(str, Enum):
+    """Supported authentication providers"""
+    EMAIL = "email"
+    GOOGLE = "google"
+    APPLE = "apple"
+    FACEBOOK = "facebook"
+
+
+class UserStatus(str, Enum):
+    """User account status"""
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+    DELETED = "deleted"
+
+
+class UserRole(str, Enum):
+    """User roles"""
+    USER = "user"
+    ADMIN = "admin"
+
+
+class SubscriptionStatus(str, Enum):
+    """Subscription status"""
+    ACTIVE = "active"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+    PAST_DUE = "past_due"
+
+
+class PaymentStatus(str, Enum):
+    """Payment status"""
+    PENDING = "pending"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    REFUNDED = "refunded"
+
+
+class TransactionType(str, Enum):
+    """Points transaction types"""
+    PURCHASE = "purchase"
+    SUBSCRIPTION = "subscription"
+    USAGE = "usage"
+    REFUND = "refund"
+    BONUS = "bonus"
+
+
+# Authentication Schemas
+
+class UserRegisterRequest(BaseModel):
+    """User registration request"""
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=128)
+    full_name: Optional[str] = Field(None, max_length=255)
+    
+    @field_validator('password')
+    @classmethod
+    def validate_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('Password must be at least 8 characters long')
+        if not any(c.isupper() for c in v):
+            raise ValueError('Password must contain at least one uppercase letter')
+        if not any(c.islower() for c in v):
+            raise ValueError('Password must contain at least one lowercase letter')
+        if not any(c.isdigit() for c in v):
+            raise ValueError('Password must contain at least one digit')
+        if not any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in v):
+            raise ValueError('Password must contain at least one special character')
+        return v
+
+
+class UserLoginRequest(BaseModel):
+    """User login request"""
+    email: EmailStr
+    password: str
+
+
+class OAuthCallbackRequest(BaseModel):
+    """OAuth callback request"""
+    code: str
+    state: str
+
+
+class AppleIDAuthRequest(BaseModel):
+    """Apple ID authentication request"""
+    id_token: str
+    authorization_code: Optional[str] = None
+
+
+class RefreshTokenRequest(BaseModel):
+    """Token refresh request"""
+    refresh_token: str
+
+
+class EmailVerificationRequest(BaseModel):
+    """Email verification request"""
+    token: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Forgot password request"""
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    """Password reset request"""
+    token: str
+    new_password: str = Field(..., min_length=8, max_length=128)
+    
+    @field_validator('new_password')
+    @classmethod
+    def validate_password(cls, v):
+        # Same validation as registration
+        if len(v) < 8:
+            raise ValueError('Password must be at least 8 characters long')
+        if not any(c.isupper() for c in v):
+            raise ValueError('Password must contain at least one uppercase letter')
+        if not any(c.islower() for c in v):
+            raise ValueError('Password must contain at least one lowercase letter')
+        if not any(c.isdigit() for c in v):
+            raise ValueError('Password must contain at least one digit')
+        if not any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in v):
+            raise ValueError('Password must contain at least one special character')
+        return v
+
+
+class AuthTokenResponse(BaseModel):
+    """Authentication token response"""
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    expires_in: int = 900  # 15 minutes
+    user: "UserResponse"
+
+
+class OAuthInitiateResponse(BaseModel):
+    """OAuth initiation response"""
+    redirect_url: HttpUrl
+    state: str
+
+
+# User Management Schemas
+
+class UserBase(BaseModel):
+    """Base user fields"""
+    email: EmailStr
+    full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+
+
+class UserResponse(UserBase):
+    """User response model"""
+    id: str
+    email_verified: bool
+    auth_provider: AuthProvider
+    status: UserStatus
+    role: UserRole
+    points_balance: int
+    created_at: datetime
+    last_login_at: Optional[datetime] = None
+    
+    class Config:
+        from_attributes = True
+
+
+class UserProfileResponse(UserResponse):
+    """Extended user profile response"""
+    subscription: Optional["SubscriptionResponse"] = None
+    usage_stats: Optional["UserUsageStats"] = None
+
+
+class UserUpdateRequest(BaseModel):
+    """User profile update request"""
+    full_name: Optional[str] = Field(None, max_length=255)
+    avatar_url: Optional[str] = None
+    preferences: Optional[Dict[str, Any]] = None
+
+
+class UserDeleteRequest(BaseModel):
+    """User account deletion request"""
+    confirmation: str = Field(..., pattern="^DELETE$")
+
+
+# Points and Subscription Schemas
+
+class PointsTransaction(BaseModel):
+    """Points transaction model"""
+    id: str
+    type: TransactionType
+    amount: int
+    balance_after: int
+    description: Optional[str] = None
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class PointsBalanceResponse(BaseModel):
+    """Points balance response"""
+    balance: int
+    transactions: List[PointsTransaction]
+
+
+class SubscriptionPlan(BaseModel):
+    """Subscription plan information"""
+    id: str
+    name: str
+    price: Decimal
+    currency: str
+    interval: str  # 'month' or 'year'
+    points_per_period: int
+    features: List[str]
+
+
+class SubscriptionResponse(BaseModel):
+    """Subscription response"""
+    id: str
+    plan_id: str
+    status: SubscriptionStatus
+    points_per_period: int
+    points_remaining: int
+    current_period_start: datetime
+    current_period_end: datetime
+    cancelled_at: Optional[datetime] = None
+    
+    class Config:
+        from_attributes = True
+
+
+class UserUsageStats(BaseModel):
+    """User usage statistics"""
+    total_extractions: int
+    points_used: int
+    extractions_this_month: int
+    points_used_this_month: int
+    watermarked_extractions: int
+
+
+# Payment Schemas
+
+class PointsPackage(BaseModel):
+    """Points package information"""
+    id: str
+    name: str
+    points: int
+    price: Decimal
+    currency: str
+    discount_percentage: Optional[int] = None
+
+
+class PaymentProductsResponse(BaseModel):
+    """Available payment products"""
+    points_packages: List[PointsPackage]
+    subscription_plans: List[SubscriptionPlan]
+
+
+class CheckoutRequest(BaseModel):
+    """Checkout request"""
+    package_id: Optional[str] = None
+    plan_id: Optional[str] = None
+    
+    @model_validator(mode='after')
+    def validate_checkout(self):
+        if not self.package_id and not self.plan_id:
+            raise ValueError("Either package_id or plan_id must be provided")
+        if self.package_id and self.plan_id:
+            raise ValueError("Cannot specify both package_id and plan_id")
+        return self
+
+
+class CheckoutResponse(BaseModel):
+    """Checkout response"""
+    checkout_url: HttpUrl
+    session_id: str
+
+
+class PaymentResponse(BaseModel):
+    """Payment record response"""
+    id: str
+    type: str
+    amount: Decimal
+    currency: str
+    status: PaymentStatus
+    product_type: str
+    created_at: datetime
+    completed_at: Optional[datetime] = None
+    
+    class Config:
+        from_attributes = True
+
+
+class PaymentHistoryResponse(BaseModel):
+    """Payment history response"""
+    payments: List[PaymentResponse]
+    total_spent: Decimal
+    currency: str
+
+
+# API Key Management Schemas
+
+class ApiKeyCreateRequest(BaseModel):
+    """API key creation request"""
+    name: str = Field(..., min_length=1, max_length=100)
+    permissions: List[str] = Field(default=["extract"])
+
+
+class ApiKeyResponse(BaseModel):
+    """API key response (without the actual key)"""
+    id: str
+    name: str
+    created_at: datetime
+    last_used_at: Optional[datetime] = None
+    rate_limit: int
+    is_active: bool
+    permissions: List[str]
+    
+    class Config:
+        from_attributes = True
+
+
+class ApiKeyCreateResponse(BaseModel):
+    """API key creation response (includes the secret key)"""
+    api_key: str  # Only returned once
+    key_info: ApiKeyResponse
+
+
+# Watermark Schemas
+
+class WatermarkConfigResponse(BaseModel):
+    """Watermark configuration response"""
+    id: str
+    name: str
+    is_default: bool
+    text: str
+    font_family: str
+    font_size_percentage: int
+    font_color: str
+    opacity: Decimal
+    rotation: Decimal
+    
+    class Config:
+        from_attributes = True
+
+
+# Enhanced Extraction Schemas with User Context
+
+class AuthenticatedExtractionRequest(ExtractionRequest):
+    """Extraction request with user authentication context"""
+    accept_watermark: bool = Field(default=False, description="Accept watermarked result to save points")
+
+
+class ExtractionResponseWithAuth(JobResponse):
+    """Extraction response with authentication info"""
+    is_watermarked: bool
+    points_used: int
+    points_remaining: Optional[int] = None
+
+
+# Rate Limiting Schema
+
+class RateLimitInfo(BaseModel):
+    """Rate limit information"""
+    limit: int
+    remaining: int
+    reset_at: datetime
+    retry_after: Optional[int] = None
+
+
+class RateLimitError(BaseModel):
+    """Rate limit exceeded error"""
+    error: str = "Rate limit exceeded"
+    error_code: str = "RATE_LIMIT_EXCEEDED"
+    limit_info: RateLimitInfo
+
+
 # Rebuild models to resolve forward references
 ExtractionRequest.model_rebuild()
+AuthTokenResponse.model_rebuild()
+UserProfileResponse.model_rebuild()

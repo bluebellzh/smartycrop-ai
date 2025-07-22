@@ -10,7 +10,7 @@ import structlog
 
 from app.core.config import get_settings
 from app.core.logging import setup_logging
-from app.routers import extractions, health, batch, storage, monitoring, stateless_background
+from app.routers import extractions, health, batch, storage, monitoring, stateless_background, auth, users
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
 
@@ -72,6 +72,10 @@ app.include_router(storage.router, prefix=settings.api_v1_prefix, tags=["storage
 app.include_router(monitoring.router, prefix=settings.api_v1_prefix, tags=["monitoring"])
 
 app.include_router(stateless_background.router, prefix=settings.api_v1_prefix, tags=["background"])
+
+# User management routers
+app.include_router(auth.router, prefix=settings.api_v1_prefix, tags=["authentication"])
+app.include_router(users.router, prefix=settings.api_v1_prefix, tags=["users"])
 
 # Mount Prometheus metrics
 if settings.prometheus_enabled:

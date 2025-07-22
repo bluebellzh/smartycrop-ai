@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Password Validation Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-case { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 3px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        button { padding: 8px 16px; margin: 5px 0; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Password Validation Test</h1>
+    <p>Test different password scenarios to see validation messages:</p>
+    
+    <div class="test-case">
+        <h3>1. Short Password</h3>
+        <button onclick="testPassword('test@example.com', 'short', 1)">Test "short"</button>
+        <div id="result1"></div>
+    </div>
+    
+    <div class="test-case">
+        <h3>2. No Uppercase</h3>
+        <button onclick="testPassword('test2@example.com', 'password123!', 2)">Test "password123!"</button>
+        <div id="result2"></div>
+    </div>
+    
+    <div class="test-case">
+        <h3>3. No Special Characters</h3>
+        <button onclick="testPassword('test3@example.com', 'Password123', 3)">Test "Password123"</button>
+        <div id="result3"></div>
+    </div>
+    
+    <div class="test-case">
+        <h3>4. Valid Password</h3>
+        <button onclick="testPassword('test4@example.com', 'Password123!', 4)">Test "Password123!"</button>
+        <div id="result4"></div>
+    </div>
+    
+    <script>
+        async function testPassword(email, password, testNum) {
+            const resultDiv = document.getElementById(`result${testNum}`);
+            resultDiv.innerHTML = '<p>Testing...</p>';
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `<div class="result success">✅ Registration successful!<br>User ID: ${data.user.id}</div>`;
+                } else if (response.status === 422) {
+                    // Show validation errors
+                    let errorMessage = 'Validation errors:';
+                    if (Array.isArray(data.detail)) {
+                        const messages = data.detail.map(err => `• ${err.msg}`);
+                        errorMessage += '<br>' + messages.join('<br>');
+                    } else {
+                        errorMessage += '<br>• ' + data.detail;
+                    }
+                    resultDiv.innerHTML = `<div class="result error">❌ ${errorMessage}</div>`;
+                } else {
+                    resultDiv.innerHTML = `<div class="result error">❌ Error ${response.status}: ${JSON.stringify(data)}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error">❌ Network error: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

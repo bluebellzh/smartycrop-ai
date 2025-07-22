@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Auth Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 1200px; margin: 0 auto; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        .test-section { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        iframe { width: 100%; height: 700px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h1>Icon Extractor - Final Authentication Test</h1>
+    
+    <div class="test-section">
+        <h2>1. Frontend Status</h2>
+        <div id="frontend-status"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. Backend API Status</h2>
+        <div id="backend-status"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. Authentication Endpoints</h2>
+        <div id="auth-status"></div>
+        <button onclick="testRegistration()">Test Registration</button>
+        <button onclick="testLogin()">Test Login</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>4. Live App</h2>
+        <p>Click "Sign in" in the app below to test the authentication flow:</p>
+        <iframe src="http://localhost:3000"></iframe>
+    </div>
+    
+    <script>
+        function log(containerId, message, type = 'info') {
+            const container = document.getElementById(containerId);
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong>: ${message}`;
+            container.appendChild(div);
+        }
+        
+        // Test frontend
+        async function testFrontend() {
+            try {
+                const response = await fetch('http://localhost:3000/');
+                if (response.ok) {
+                    log('frontend-status', '✅ Frontend is running on port 3000', 'success');
+                } else {
+                    log('frontend-status', `❌ Frontend returned status ${response.status}`, 'error');
+                }
+            } catch (error) {
+                log('frontend-status', `❌ Cannot connect to frontend: ${error.message}`, 'error');
+            }
+        }
+        
+        // Test backend
+        async function testBackend() {
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/health');
+                if (response.ok) {
+                    log('backend-status', '✅ Backend API is running on port 8000', 'success');
+                    const data = await response.json();
+                    log('backend-status', `API Status: ${data.status || 'ok'}`, 'info');
+                } else {
+                    log('backend-status', `⚠️ Backend returned status ${response.status}`, 'error');
+                }
+            } catch (error) {
+                log('backend-status', `❌ Cannot connect to backend: ${error.message}`, 'error');
+            }
+        }
+        
+        // Test auth endpoints
+        async function testAuthEndpoints() {
+            const endpoints = [
+                '/api/v1/auth/register',
+                '/api/v1/auth/login',
+                '/api/v1/auth/refresh',
+                '/api/v1/users/me'
+            ];
+            
+            for (const endpoint of endpoints) {
+                try {
+                    const response = await fetch(`http://localhost:8000${endpoint}`, {
+                        method: endpoint.includes('users') ? 'GET' : 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    
+                    // We expect 401/422 for unauthenticated requests, not 404
+                    if (response.status === 404) {
+                        log('auth-status', `❌ ${endpoint} - Not Found (404)`, 'error');
+                    } else if (response.status === 401 || response.status === 422) {
+                        log('auth-status', `✅ ${endpoint} - Endpoint exists (${response.status})`, 'success');
+                    } else {
+                        log('auth-status', `⚠️ ${endpoint} - Status ${response.status}`, 'info');
+                    }
+                } catch (error) {
+                    log('auth-status', `❌ ${endpoint} - ${error.message}`, 'error');
+                }
+            }
+        }
+        
+        // Test registration
+        async function testRegistration() {
+            const testEmail = `test${Date.now()}@example.com`;
+            const testPassword = 'TestPassword123@';
+            
+            log('auth-status', `Testing registration with email: ${testEmail}`, 'info');
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: testEmail, password: testPassword })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log('auth-status', '✅ Registration successful!', 'success');
+                    log('auth-status', `User ID: ${data.user.id}`, 'info');
+                    log('auth-status', `Points balance: ${data.user.points_balance}`, 'info');
+                    log('auth-status', `Access token: ${data.access_token.substring(0, 50)}...`, 'info');
+                } else {
+                    log('auth-status', `❌ Registration failed: ${JSON.stringify(data.detail)}`, 'error');
+                }
+            } catch (error) {
+                log('auth-status', `❌ Registration error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Test login
+        async function testLogin() {
+            const testEmail = 'test@example.com';
+            const testPassword = 'TestPassword123@';
+            
+            log('auth-status', `Testing login with email: ${testEmail}`, 'info');
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: testEmail, password: testPassword })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log('auth-status', '✅ Login successful!', 'success');
+                    log('auth-status', `User: ${data.user.email}`, 'info');
+                    log('auth-status', `Points: ${data.user.points_balance}`, 'info');
+                } else {
+                    log('auth-status', `⚠️ Login failed: ${data.detail || JSON.stringify(data)}`, 'error');
+                }
+            } catch (error) {
+                log('auth-status', `❌ Login error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Run tests on load
+        window.onload = async () => {
+            await testFrontend();
+            await testBackend();
+            await testAuthEndpoints();
+        };
+    </script>
+</body>
+</html>

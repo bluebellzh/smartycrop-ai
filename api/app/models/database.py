@@ -13,6 +13,10 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Enum,
+    Numeric,
+    Text,
+    CheckConstraint,
+    UniqueConstraint,
 )
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
@@ -86,16 +90,22 @@ class ExtractionJob(Base):
     user_metadata = Column(JSON)
     api_key_id = Column(UUID(as_uuid=True), ForeignKey("api_keys.id"))
     celery_task_id = Column(String(200))  # Added missing field
+    
+    # User management fields
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    is_watermarked = Column(Boolean, default=False)
 
     # Relationships
     api_key = relationship("ApiKey", back_populates="jobs")
     parent_job = relationship("ExtractionJob", remote_side=[id], backref="child_jobs")
+    user = relationship("User", back_populates="extraction_jobs")
 
     # Indexes
     __table_args__ = (
         Index("idx_job_status_created", "status", "created_at"),
         Index("idx_job_api_key", "api_key_id", "created_at"),
         Index("idx_job_parent", "parent_job_id"),
+        Index("idx_extraction_jobs_user_id", "user_id"),
     )
 
 
@@ -158,6 +168,7 @@ class ApiKey(Base):
 
     # Relationships
     jobs = relationship("ExtractionJob", back_populates="api_key")
+    users = relationship("User", secondary="user_api_keys", back_populates="api_keys")
 
 
 class WebhookDelivery(Base):
@@ -181,3 +192,218 @@ class WebhookDelivery(Base):
     success = Column(Boolean, default=False)
 
     __table_args__ = (Index("idx_webhook_job", "job_id", "created_at"),)
+
+
+# User Management Models
+
+class User(Base):
+    """User model with OAuth support"""
+    
+    __tablename__ = "users"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    email_verified = Column(Boolean, default=False, nullable=False)
+    password_hash = Column(String(255), nullable=True)  # NULL for OAuth users
+    full_name = Column(String(255), nullable=True)
+    avatar_url = Column(Text, nullable=True)
+    auth_provider = Column(String(50), nullable=False)  # 'email', 'google', 'apple', 'facebook'
+    auth_provider_id = Column(String(255), nullable=True)  # OAuth provider user ID
+    
+    # User status
+    status = Column(String(20), default='active', nullable=False)  # active, suspended, deleted
+    role = Column(String(20), default='user', nullable=False)  # user, admin
+    
+    # Points and subscription
+    points_balance = Column(Integer, default=3, nullable=False)
+    subscription_id = Column(UUID(as_uuid=True), ForeignKey('subscriptions.id'), nullable=True)
+    
+    # Settings
+    settings = Column(JSON, default=dict)
+    preferences = Column(JSON, default=dict)
+    
+    # Timestamps
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    last_login_at = Column(DateTime, nullable=True)
+    deleted_at = Column(DateTime, nullable=True)
+    
+    # Relationships
+    points_transactions = relationship("PointsTransaction", back_populates="user")
+    payments = relationship("Payment", back_populates="user")
+    api_keys = relationship("ApiKey", secondary="user_api_keys", back_populates="users")
+    extraction_jobs = relationship("ExtractionJob", back_populates="user")
+    
+    __table_args__ = (
+        Index('idx_users_email', 'email'),
+        Index('idx_users_auth_provider', 'auth_provider', 'auth_provider_id'),
+        Index('idx_users_status', 'status'),
+        CheckConstraint(
+            "(auth_provider = 'email' AND password_hash IS NOT NULL) OR "
+            "(auth_provider IN ('google', 'apple', 'facebook') AND auth_provider_id IS NOT NULL)",
+            name='check_auth_provider'
+        ),
+    )
+
+
+class Subscription(Base):
+    """User subscription model"""
+    
+    __tablename__ = "subscriptions"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    
+    # Subscription details
+    plan_id = Column(String(50), nullable=False)  # 'monthly_40', 'annual_400'
+    status = Column(String(20), nullable=False)  # 'active', 'cancelled', 'expired', 'past_due'
+    
+    # Billing
+    stripe_subscription_id = Column(String(255), unique=True, nullable=True)
+    stripe_customer_id = Column(String(255), nullable=True)
+    
+    # Points
+    points_per_period = Column(Integer, nullable=False)
+    points_remaining = Column(Integer, nullable=False)
+    
+    # Dates
+    current_period_start = Column(DateTime, nullable=False)
+    current_period_end = Column(DateTime, nullable=False)
+    cancelled_at = Column(DateTime, nullable=True)
+    
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    
+    # Relationships
+    user = relationship("User", backref="subscription", foreign_keys=[user_id])
+    
+    __table_args__ = (
+        Index('idx_subscriptions_user_id', 'user_id'),
+        Index('idx_subscriptions_status', 'status'),
+    )
+
+
+class PointsTransaction(Base):
+    """Points transaction history"""
+    
+    __tablename__ = "points_transactions"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    
+    # Transaction details
+    type = Column(String(20), nullable=False)  # 'purchase', 'subscription', 'usage', 'refund', 'bonus'
+    amount = Column(Integer, nullable=False)  # positive for credit, negative for debit
+    balance_after = Column(Integer, nullable=False)
+    
+    # Reference
+    reference_type = Column(String(50), nullable=True)  # 'payment', 'extraction', 'subscription_renewal'
+    reference_id = Column(UUID(as_uuid=True), nullable=True)
+    
+    # Payment details (for purchases)
+    payment_amount = Column(Numeric(10, 2), nullable=True)
+    currency = Column(String(3), default='USD', nullable=True)
+    stripe_payment_intent_id = Column(String(255), nullable=True)
+    
+    description = Column(Text, nullable=True)
+    transaction_metadata = Column(JSON, default=dict)
+    
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    
+    # Relationships
+    user = relationship("User", back_populates="points_transactions")
+    
+    __table_args__ = (
+        Index('idx_points_transactions_user_id', 'user_id'),
+    )
+
+
+class Payment(Base):
+    """Payment records"""
+    
+    __tablename__ = "payments"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    
+    # Payment details
+    type = Column(String(20), nullable=False)  # 'points', 'subscription'
+    amount = Column(Numeric(10, 2), nullable=False)
+    currency = Column(String(3), default='USD', nullable=True)
+    status = Column(String(20), nullable=False)  # 'pending', 'completed', 'failed', 'refunded'
+    
+    # Stripe
+    stripe_payment_intent_id = Column(String(255), unique=True, nullable=True)
+    stripe_payment_method_id = Column(String(255), nullable=True)
+    
+    # What was purchased
+    product_type = Column(String(50), nullable=False)  # 'points_10', 'subscription_monthly'
+    product_quantity = Column(Integer, default=1, nullable=True)
+    
+    # Metadata
+    payment_metadata = Column(JSON, default=dict)
+    error_message = Column(Text, nullable=True)
+    
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    completed_at = Column(DateTime, nullable=True)
+    
+    # Relationships
+    user = relationship("User", back_populates="payments")
+    
+    __table_args__ = (
+        Index('idx_payments_user_id', 'user_id'),
+        Index('idx_payments_status', 'status'),
+    )
+
+
+class UserApiKey(Base):
+    """Many-to-many relationship between users and API keys"""
+    
+    __tablename__ = "user_api_keys"
+    
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    api_key_id = Column(UUID(as_uuid=True), ForeignKey('api_keys.id', ondelete='CASCADE'), primary_key=True)
+    
+    # Permissions
+    is_primary = Column(Boolean, default=False)
+    permissions = Column(JSON, default=["extract"])
+    
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class OAuthState(Base):
+    """OAuth state for CSRF protection"""
+    
+    __tablename__ = "oauth_states"
+    
+    state = Column(String(255), primary_key=True)
+    provider = Column(String(50), nullable=False)
+    redirect_uri = Column(Text, nullable=True)
+    oauth_metadata = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    
+    __table_args__ = (
+        Index('idx_oauth_states_expires_at', 'expires_at'),
+    )
+
+
+class WatermarkConfig(Base):
+    """Simplified watermark configuration"""
+    
+    __tablename__ = "watermark_configs"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name = Column(String(100), nullable=False)
+    is_default = Column(Boolean, default=False)
+    
+    # Simple text watermark settings
+    text = Column(String(255), default='IconExtractor', nullable=False)
+    font_family = Column(String(100), default='Arial')
+    font_size_percentage = Column(Integer, default=10)  # % of image dimension
+    font_color = Column(String(7), default='#CCCCCC')
+    opacity = Column(Numeric(3, 2), default=0.3)
+    rotation = Column(Numeric(5, 2), default=-45)  # degrees
+    
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)

@@ -16,7 +16,7 @@ import secrets
 from app.core.config import get_settings
 from app.core.dependencies import get_db
 from app.core.exceptions import AuthenticationError
-from app.models.database import ApiKey
+from app.models.database import ApiKey, User, UserApiKey
 
 logger = structlog.get_logger()
 settings = get_settings()
@@ -27,7 +27,8 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # JWT settings
 SECRET_KEY = settings.secret_key
 ALGORITHM = settings.algorithm
-ACCESS_TOKEN_EXPIRE_MINUTES = settings.access_token_expire_minutes
+ACCESS_TOKEN_EXPIRE_MINUTES = getattr(settings, 'access_token_expire_minutes', 15)
+REFRESH_TOKEN_EXPIRE_DAYS = getattr(settings, 'refresh_token_expire_days', 30)
 
 # FastAPI security
 security = HTTPBearer()
@@ -43,9 +44,41 @@ def create_access_token(
     else:
         expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
 
-    to_encode.update({"exp": expire})
+    to_encode.update({"exp": expire, "iat": datetime.utcnow()})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
+
+
+def create_refresh_token(
+    data: Dict[str, Any], expires_delta: Optional[timedelta] = None
+) -> str:
+    """Create JWT refresh token"""
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+
+    to_encode.update({"exp": expire, "iat": datetime.utcnow(), "type": "refresh"})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+
+def create_user_tokens(user: User) -> Dict[str, str]:
+    """Create access and refresh tokens for user"""
+    token_data = {
+        "user_id": str(user.id),
+        "email": user.email,
+        "role": user.role
+    }
+    
+    access_token = create_access_token(token_data)
+    refresh_token = create_refresh_token({"user_id": str(user.id)})
+    
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token
+    }
 
 
 def decode_access_token(token: str) -> Dict[str, Any]:
@@ -106,6 +139,82 @@ async def validate_api_key(api_key: str, db: AsyncSession) -> Optional[ApiKey]:
     return api_key_obj
 
 
+# Authentication Context
+class AuthContext:
+    """Authentication context for requests"""
+    def __init__(self, user_id: Optional[str] = None, auth_method: str = "anonymous", 
+                 api_key_id: Optional[str] = None, rate_limit: int = 10,
+                 ip_address: Optional[str] = None):
+        self.user_id = user_id
+        self.auth_method = auth_method  # 'jwt', 'api_key', 'anonymous'
+        self.api_key_id = api_key_id
+        self.rate_limit = rate_limit
+        self.ip_address = ip_address
+
+
+async def get_user_from_token(token: str, db: AsyncSession) -> Optional[User]:
+    """Get user from JWT token"""
+    try:
+        payload = decode_access_token(token)
+        user_id = payload.get("user_id")
+        if not user_id:
+            return None
+            
+        stmt = select(User).where(User.id == user_id, User.status == "active")
+        result = await db.execute(stmt)
+        return result.scalar_one_or_none()
+    except AuthenticationError:
+        return None
+
+
+async def get_user_from_api_key(api_key_obj: ApiKey, db: AsyncSession) -> Optional[User]:
+    """Get user from API key"""
+    stmt = (
+        select(User)
+        .join(UserApiKey)
+        .where(UserApiKey.api_key_id == api_key_obj.id, User.status == "active")
+    )
+    result = await db.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def authenticate_request(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    db: AsyncSession = Depends(get_db)
+) -> AuthContext:
+    """Unified authentication handler for dual auth system"""
+    if not credentials:
+        return AuthContext()
+    
+    token = credentials.credentials
+    
+    # Check for API Key first (starts with 'ik_')
+    if token.startswith('ik_'):
+        api_key_obj = await validate_api_key(token, db)
+        if api_key_obj:
+            # Get the user who owns this API key
+            user = await get_user_from_api_key(api_key_obj, db)
+            return AuthContext(
+                user_id=str(user.id) if user else None,
+                auth_method='api_key',
+                api_key_id=str(api_key_obj.id),
+                rate_limit=api_key_obj.rate_limit
+            )
+    
+    # Check for JWT token
+    else:
+        user = await get_user_from_token(token, db)
+        if user:
+            return AuthContext(
+                user_id=str(user.id),
+                auth_method='jwt',
+                rate_limit=60  # Default rate limit for authenticated users
+            )
+    
+    # No valid authentication
+    return AuthContext()
+
+
 async def get_current_api_key(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: AsyncSession = Depends(get_db),
@@ -131,6 +240,44 @@ async def get_current_api_key(
         )
 
     return api_key_obj
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """Dependency to get current user from JWT token"""
+    token = credentials.credentials
+    
+    if token.startswith('ik_'):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="API key authentication not supported for this endpoint",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    user = await get_user_from_token(token, db)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    return user
+
+
+async def get_current_user_optional(
+    auth_context: AuthContext = Depends(authenticate_request),
+    db: AsyncSession = Depends(get_db)
+) -> Optional[User]:
+    """Optional user dependency - returns None if not authenticated"""
+    if not auth_context.user_id:
+        return None
+    
+    stmt = select(User).where(User.id == auth_context.user_id)
+    result = await db.execute(stmt)
+    return result.scalar_one_or_none()
 
 
 async def check_rate_limit(api_key: ApiKey, redis_client) -> bool:
@@ -167,6 +314,72 @@ class RateLimitDependency:
             )
 
         return api_key
+
+
+# User authentication utilities
+
+async def authenticate_user(email: str, password: str, db: AsyncSession) -> Optional[User]:
+    """Authenticate user with email/password"""
+    stmt = select(User).where(User.email == email, User.status == "active")
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+    
+    if not user or not user.password_hash:
+        return None
+        
+    if not verify_password(password, user.password_hash):
+        return None
+        
+    # Update last login
+    update_stmt = (
+        update(User)
+        .where(User.id == user.id)
+        .values(last_login_at=datetime.utcnow())
+    )
+    await db.execute(update_stmt)
+    await db.commit()
+    
+    return user
+
+
+async def create_user(
+    email: str, 
+    password: str, 
+    full_name: Optional[str] = None,
+    auth_provider: str = "email",
+    auth_provider_id: Optional[str] = None,
+    db: AsyncSession = None
+) -> User:
+    """Create a new user"""
+    from app.models.database import User
+    
+    # Check if user already exists
+    stmt = select(User).where(User.email == email)
+    result = await db.execute(stmt)
+    existing_user = result.scalar_one_or_none()
+    
+    if existing_user:
+        raise ValueError("User with this email already exists")
+    
+    # Create new user
+    user_data = {
+        "email": email,
+        "full_name": full_name,
+        "auth_provider": auth_provider,
+        "auth_provider_id": auth_provider_id,
+        "email_verified": auth_provider != "email",  # OAuth users are pre-verified
+        "points_balance": 3,  # Initial bonus points
+    }
+    
+    if auth_provider == "email":
+        user_data["password_hash"] = get_password_hash(password)
+    
+    user = User(**user_data)
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    
+    return user
 
 
 # Create rate limit dependency instance
