@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { CloudArrowUpIcon } from '@heroicons/react/24/outline'
 import { Image, X, ChevronLeft } from 'lucide-react'
@@ -18,6 +18,13 @@ export function ImageUploader({ onImageSelect, onBack }: ImageUploaderProps) {
   const [preview, setPreview] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
+  
+  // Reset state when component mounts (when navigating back to upload)
+  useEffect(() => {
+    setPreview(null)
+    setFileName(null)
+    setIsProcessing(false)
+  }, [])
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0]

@@ -35,7 +35,10 @@ RUN pip install --no-cache-dir \
 # Copy application code
 COPY . .
 
-# Copy production environment file (this will be mounted via volume)
+# Copy entrypoint scripts
+COPY entrypoint.sh /app/entrypoint.sh
+COPY init_alembic.py /app/init_alembic.py
+RUN chmod +x /app/entrypoint.sh
 
 # Create necessary directories
 RUN mkdir -p /tmp/iconextractor
@@ -47,5 +50,5 @@ EXPOSE 8000
 ENV PYTHONPATH=/app
 ENV PYTHONUNBUFFERED=1
 
-# Default command
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Default command - use entrypoint script to handle migrations
+CMD ["/app/entrypoint.sh"]

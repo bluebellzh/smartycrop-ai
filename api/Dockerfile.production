@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements first for better caching
-COPY requirements-consolidated.txt .
+COPY requirements.txt .
 
 # Build args for pip configuration
 ARG PIP_TIMEOUT=300
@@ -30,22 +30,33 @@ RUN pip install --upgrade pip
 RUN pip install --no-cache-dir \
     --timeout=${PIP_TIMEOUT} \
     --retries=${PIP_RETRIES} \
-    -r requirements-consolidated.txt
+    -r requirements.txt
 
-# Copy model download script first
+# Build argument to control model download (default: false for faster builds)
+ARG DOWNLOAD_MODELS=false
+
+# Copy model download script
 COPY download_models.py /tmp/download_models.py
 
-# Pre-download rembg models during build to avoid runtime downloads
-# This ensures models are cached in the image
-RUN python /tmp/download_models.py && rm /tmp/download_models.py
+# Conditionally download models based on build argument
+RUN if [ "$DOWNLOAD_MODELS" = "true" ]; then \
+        echo "📥 Downloading AI models during build..."; \
+        python /tmp/download_models.py; \
+    else \
+        echo "⚡ Skipping model download for faster build"; \
+        echo "📦 Models will be loaded from volume at runtime"; \
+    fi && \
+    rm -f /tmp/download_models.py
 
 # Copy application code
 COPY . .
 
-# Copy startup script and entrypoint
+# Copy startup script and entrypoints
 COPY worker/startup.py /app/worker/startup.py
 COPY worker_entrypoint.sh /app/worker_entrypoint.sh
-RUN chmod +x /app/worker_entrypoint.sh
+COPY entrypoint.sh /app/entrypoint.sh
+COPY init_alembic.py /app/init_alembic.py
+RUN chmod +x /app/worker_entrypoint.sh /app/entrypoint.sh
 
 # Create necessary directories
 RUN mkdir -p /tmp/iconextractor
@@ -59,8 +70,8 @@ ENV PYTHONUNBUFFERED=1
 # Prevent rembg from re-downloading if models exist
 ENV REMBG_CACHE_DIR=/root/.u2net
 
-# Default command for API
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Default command for API - use entrypoint script to handle migrations
+CMD ["/app/entrypoint.sh"]
 
 # For worker containers, use the entrypoint script
 # Override CMD in docker-compose with: command: /app/worker_entrypoint.sh

@@ -49,7 +49,7 @@ export default function App() {
       setCurrentStep('configure')
     } else {
       // For portrait and object modes, go directly to processing
-      handleDirectProcessing(file)
+      await handleDirectProcessing(file)
     }
   }
 
@@ -62,6 +62,7 @@ export default function App() {
       try {
         const job = await submitExtraction(fileToProcess, { rows: 1, cols: 1 }, processingMode)
         console.log('Direct processing job submitted:', job)
+        console.log('Job type:', typeof job, 'Has jobId:', !!job?.jobId)
         setExtractionJob(job)
         pollJobStatus(job.jobId, (updatedJob) => {
           console.log('Direct processing job update:', updatedJob)
@@ -403,18 +404,16 @@ export default function App() {
         )}
         
         {currentStep === 'processing' && (
-          extractionJob ? (
-            <ProcessingStatus
-              job={extractionJob}
-              onComplete={handleProcessingComplete}
-              onError={handleProcessingError}
-            />
-          ) : (
-            <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Initializing extraction...</p>
-            </div>
-          )
+          <ProcessingStatus
+            job={extractionJob || { 
+              jobId: 'initializing', 
+              status: 'PENDING',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }}
+            onComplete={handleProcessingComplete}
+            onError={handleProcessingError}
+          />
         )}
         
         {currentStep === 'results' && extractionResult && (

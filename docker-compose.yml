@@ -67,21 +67,13 @@ services:
       - ./api:/app
       - ./perfect-icon-extractor.py:/app/perfect-icon-extractor.py
       - storage_data:/app/storage
+      - ai_models:/root/.u2net
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     restart: unless-stopped
-    command: >
-      sh -c "
-      echo 'Waiting for database...';
-      sleep 10;
-      echo 'Running database migrations...';
-      alembic upgrade head;
-      echo 'Starting FastAPI server...';
-      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-      "
 
   # Celery Worker
   worker:
@@ -112,7 +104,7 @@ services:
       - ./perfect-icon-extractor.py:/app/perfect-icon-extractor.py
       - storage_data:/app/storage
       - /tmp:/tmp
-      - storage_data:/app/storage
+      - ai_models:/root/.u2net
     depends_on:
       postgres:
         condition: service_healthy
@@ -208,6 +200,9 @@ volumes:
   redis_data:
   storage_data:
   celery_beat_data:
+  ai_models:
+    external: true
+    name: iconextractor_ai_models
 
 networks:
   default:

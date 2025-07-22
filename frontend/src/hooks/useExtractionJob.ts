@@ -75,6 +75,7 @@ export function useExtractionJob() {
     gridConfig: GridConfig,
     mode: ProcessingMode = ProcessingMode.ICON_EXTRACTION
   ): Promise<ExtractionJob> => {
+    console.log('submitExtraction called with:', { file: file.name, gridConfig, mode })
     setIsSubmitting(true)
     
     try {
@@ -99,7 +100,14 @@ export function useExtractionJob() {
       // (removeBackground + applyBackground) instead of the extraction job
       
       formData.append('export_formats', 'png,svg')
+      
+      console.log('Submitting to:', `${config.apiBaseUrl}/extractions/`)
+      console.log('FormData entries:')
+      for (let [key, value] of formData.entries()) {
+        console.log(`  ${key}:`, value instanceof File ? value.name : value)
+      }
 
+      console.log('About to make POST request...')
       const response = await axios.post<ExtractionJob>(
         `${config.apiBaseUrl}/extractions/`,
         formData,
@@ -110,19 +118,28 @@ export function useExtractionJob() {
           }
         }
       )
+      console.log('POST request completed, response:', response)
 
       toast.success('Extraction job submitted successfully')
       
       // Handle API response that might use snake_case (job_id) instead of camelCase (jobId)
       const jobData = response.data as any
+      console.log('Raw job response:', jobData)
+      
       if (jobData && typeof jobData === 'object' && 'job_id' in jobData && !('jobId' in jobData)) {
-        return {
+        const normalizedJob = {
           ...jobData,
           jobId: jobData.job_id,
+          status: jobData.status || 'PENDING',
+          createdAt: jobData.created_at || new Date().toISOString(),
+          updatedAt: jobData.updated_at || new Date().toISOString()
         } as ExtractionJob
+        console.log('Normalized job:', normalizedJob)
+        return normalizedJob
       }
       return jobData as ExtractionJob
     } catch (error) {
+      console.error('Extraction submission error:', error)
       const apiError = parseErrorResponse(error)
       const userMessage = getErrorMessage(apiError)
       
@@ -140,7 +157,7 @@ export function useExtractionJob() {
     } finally {
       setIsSubmitting(false)
     }
-  }, [])
+  }, [config.apiBaseUrl, config.apiKey])
 
   const pollJobStatus = useCallback((
     jobId: string,

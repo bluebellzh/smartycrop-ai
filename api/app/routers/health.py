@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from datetime import datetime
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
 from redis.asyncio import Redis
 
 from app.models.schemas import HealthResponse
@@ -30,7 +31,7 @@ async def health_check(
 
     # Check database
     try:
-        await db.execute("SELECT 1")
+        await db.execute(text("SELECT 1"))
         services["database"] = "healthy"
     except Exception as e:
         logger.error("Database health check failed", error=str(e))

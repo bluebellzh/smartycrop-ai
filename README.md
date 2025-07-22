@@ -413,17 +413,22 @@ python lite_api_fixed.py
 # 1. Clone and navigate to project
 cd /Users/haiyanzhang/dev/iconExtractor
 
-# 2. Start production deployment
+# 2. Build the images (required for migration updates)
+docker-compose build api worker
+
+# 3. Start production deployment
 ./start-production.sh
 
 # Or manually:
 docker-compose -f docker-compose.production.yml up -d
 
-# 3. Access the system
+# 4. Access the system
 - API Documentation: http://localhost/api/docs
 - API Base URL: http://localhost/api/v1/
 - Monitoring (Flower): http://localhost:5555 (admin/admin)
 ```
+
+**Note**: Database migrations run automatically on startup. The system handles both fresh installations and existing databases gracefully.
 
 #### **Production Features:**
 - ✅ **PostgreSQL Database**: Persistent metadata storage
@@ -436,9 +441,13 @@ docker-compose -f docker-compose.production.yml up -d
 - ✅ **Docker Containerization**: All services containerized
 - ✅ **Sync Database Fix**: Resolved SQLAlchemy greenlet/async issues in Celery workers
 
-#### **🔧 Latest Production Updates (v2.0.0)**
+#### **🔧 Latest Production Updates (v2.1.0)**
+- **NEW**: Consolidated database migrations for cleaner deployment
+- **NEW**: Automatic migration handling on container startup
 - **Fixed**: SQLAlchemy greenlet/async context issue in Celery background tasks
+- **Fixed**: Database health check SQL syntax for proper monitoring
 - **Added**: Synchronous database operations for Celery workers
+- **Added**: `entrypoint.sh` for automatic database initialization
 - **Improved**: Background removal task reliability and stability
 - **Enhanced**: Error handling and task monitoring
 - **Updated**: All Celery tasks (background, extraction, webhook, cleanup) to use sync operations
