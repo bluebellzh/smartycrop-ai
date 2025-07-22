@@ -521,7 +521,7 @@ class UserBase(BaseModel):
 
 class UserResponse(UserBase):
     """User response model"""
-    id: str
+    id: uuid.UUID
     email_verified: bool
     auth_provider: AuthProvider
     status: UserStatus
@@ -586,7 +586,7 @@ class SubscriptionPlan(BaseModel):
 
 class SubscriptionResponse(BaseModel):
     """Subscription response"""
-    id: str
+    id: uuid.UUID
     plan_id: str
     status: SubscriptionStatus
     points_per_period: int
@@ -666,6 +666,27 @@ class PaymentHistoryResponse(BaseModel):
     payments: List[PaymentResponse]
     total_spent: Decimal
     currency: str
+
+
+# Payment Creation Schemas
+
+class PointsPurchaseRequest(BaseModel):
+    """Points purchase request"""
+    points_amount: int = Field(..., gt=0, description="Number of points to purchase")
+    payment_method: str = Field(default="stripe", description="Payment method")
+
+class SubscriptionCreateRequest(BaseModel):
+    """Subscription creation request"""
+    plan_id: str = Field(..., description="Subscription plan ID (monthly_40, annual_400)")
+    payment_method: str = Field(default="stripe", description="Payment method")
+
+class PaymentIntentResponse(BaseModel):
+    """Payment intent response for Stripe integration"""
+    payment_intent_id: str
+    client_secret: str
+    amount: Decimal
+    currency: str
+    status: str
 
 
 # API Key Management Schemas

@@ -6,6 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, func, and_
+import sqlalchemy as sa
 from sqlalchemy.orm import selectinload
 import structlog
 
@@ -29,6 +30,9 @@ from app.models.schemas import (
     SubscriptionResponse,
     PaymentHistoryResponse,
     PaymentResponse,
+    PointsPurchaseRequest,
+    SubscriptionCreateRequest,
+    PaymentIntentResponse,
     ApiKeyCreateRequest,
     ApiKeyResponse,
     ApiKeyCreateResponse,
@@ -523,3 +527,242 @@ async def delete_user_account(
     logger.info("User account deleted", user_id=str(current_user.id))
     
     return {"message": "Account deleted successfully"}
+
+
+# Payment and Subscription Endpoints
+
+@router.post("/me/purchase-points", response_model=PaymentIntentResponse)
+async def purchase_points(
+    request: PointsPurchaseRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Create a payment intent for points purchase"""
+    # Point pricing: 1 point = $0.10 USD
+    point_price = 0.10
+    amount = request.points_amount * point_price
+    
+    # For now, return a mock payment intent
+    # In production, this would integrate with Stripe
+    payment_intent_id = f"pi_mock_{current_user.id}_{datetime.utcnow().timestamp()}"
+    client_secret = f"{payment_intent_id}_secret"
+    
+    # Create a pending payment record
+    payment = Payment(
+        user_id=current_user.id,
+        type="points",
+        amount=amount,
+        currency="USD",
+        status="pending",
+        product_type=f"points_{request.points_amount}",
+        product_quantity=request.points_amount,
+        payment_metadata={
+            "payment_intent_id": payment_intent_id,
+            "point_price": point_price,
+            "requested_points": request.points_amount
+        }
+    )
+    
+    db.add(payment)
+    await db.commit()
+    
+    logger.info(
+        "Points purchase initiated",
+        user_id=str(current_user.id),
+        points=request.points_amount,
+        amount=amount
+    )
+    
+    return PaymentIntentResponse(
+        payment_intent_id=payment_intent_id,
+        client_secret=client_secret,
+        amount=amount,
+        currency="USD",
+        status="requires_payment_method"
+    )
+
+
+@router.post("/me/subscribe", response_model=PaymentIntentResponse)
+async def create_subscription(
+    request: SubscriptionCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Create a subscription payment intent"""
+    # Subscription pricing
+    plan_pricing = {
+        "monthly_40": {"amount": 9.99, "points": 40, "period_days": 30},
+        "annual_400": {"amount": 99.99, "points": 400, "period_days": 365}
+    }
+    
+    if request.plan_id not in plan_pricing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid plan ID. Available plans: {list(plan_pricing.keys())}"
+        )
+    
+    plan = plan_pricing[request.plan_id]
+    
+    # Check if user already has an active subscription
+    existing_sub_stmt = (
+        select(Subscription)
+        .where(
+            and_(
+                Subscription.user_id == current_user.id,
+                Subscription.status == "active"
+            )
+        )
+    )
+    existing_sub = await db.execute(existing_sub_stmt)
+    if existing_sub.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You already have an active subscription"
+        )
+    
+    # Create mock payment intent
+    payment_intent_id = f"pi_sub_{current_user.id}_{datetime.utcnow().timestamp()}"
+    client_secret = f"{payment_intent_id}_secret"
+    
+    # Create pending payment record
+    payment = Payment(
+        user_id=current_user.id,
+        type="subscription",
+        amount=plan["amount"],
+        currency="USD",
+        status="pending",
+        product_type=request.plan_id,
+        product_quantity=1,
+        payment_metadata={
+            "payment_intent_id": payment_intent_id,
+            "plan_id": request.plan_id,
+            "points_included": plan["points"],
+            "period_days": plan["period_days"]
+        }
+    )
+    
+    db.add(payment)
+    await db.commit()
+    
+    logger.info(
+        "Subscription purchase initiated",
+        user_id=str(current_user.id),
+        plan_id=request.plan_id,
+        amount=plan["amount"]
+    )
+    
+    return PaymentIntentResponse(
+        payment_intent_id=payment_intent_id,
+        client_secret=client_secret,
+        amount=plan["amount"],
+        currency="USD",
+        status="requires_payment_method"
+    )
+
+
+@router.post("/me/complete-payment/{payment_intent_id}")
+async def complete_payment(
+    payment_intent_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Complete a payment (mock endpoint for testing)"""
+    # Find the pending payment
+    # Find the payment by checking the JSON metadata
+    payment_stmt = (
+        select(Payment)
+        .where(
+            and_(
+                Payment.user_id == current_user.id,
+                Payment.status == "pending"
+            )
+        )
+    )
+    payments_result = await db.execute(payment_stmt)
+    payments = payments_result.scalars().all()
+    
+    # Find the payment with matching payment_intent_id
+    payment = None
+    for p in payments:
+        if p.payment_metadata and p.payment_metadata.get('payment_intent_id') == payment_intent_id:
+            payment = p
+            break
+    
+    if not payment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Payment not found"
+        )
+    
+    # Update payment as completed
+    payment.status = "completed"
+    payment.completed_at = datetime.utcnow()
+    
+    if payment.type == "points":
+        # Add points to user balance
+        points_to_add = payment.product_quantity
+        current_user.points_balance += points_to_add
+        
+        # Create points transaction record
+        points_transaction = PointsTransaction(
+            user_id=current_user.id,
+            type="purchase",
+            amount=points_to_add,
+            balance_after=current_user.points_balance,
+            reference_type="payment",
+            reference_id=payment.id,
+            description=f"Purchased {points_to_add} points"
+        )
+        db.add(points_transaction)
+        
+    elif payment.type == "subscription":
+        # Create subscription
+        plan_metadata = payment.payment_metadata
+        period_days = plan_metadata.get("period_days", 30)
+        points_included = plan_metadata.get("points_included", 40)
+        
+        start_date = datetime.utcnow()
+        end_date = start_date + timedelta(days=period_days)
+        
+        subscription = Subscription(
+            user_id=current_user.id,
+            plan_id=payment.product_type,
+            status="active",
+            points_per_period=points_included,
+            points_remaining=points_included,
+            current_period_start=start_date,
+            current_period_end=end_date
+        )
+        
+        db.add(subscription)
+        await db.flush()  # Get subscription ID
+        
+        # Update user subscription reference
+        current_user.subscription_id = subscription.id
+        
+        # Add subscription points to user balance
+        current_user.points_balance += points_included
+        
+        # Create points transaction record
+        points_transaction = PointsTransaction(
+            user_id=current_user.id,
+            type="subscription",
+            amount=points_included,
+            balance_after=current_user.points_balance,
+            reference_type="subscription",
+            reference_id=subscription.id,
+            description=f"Subscription points ({payment.product_type})"
+        )
+        db.add(points_transaction)
+    
+    await db.commit()
+    
+    logger.info(
+        "Payment completed",
+        user_id=str(current_user.id),
+        payment_id=str(payment.id),
+        payment_type=payment.type,
+        amount=str(payment.amount)
+    )
+    
+    return {"message": "Payment completed successfully", "payment_id": str(payment.id)}

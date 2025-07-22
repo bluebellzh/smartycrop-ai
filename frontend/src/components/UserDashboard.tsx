@@ -170,6 +170,59 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
     window.location.href = '/';
   };
 
+  const handleBuyPoints = async (pointsAmount: number) => {
+    try {
+      const response = await api.post('/api/v1/users/me/purchase-points', {
+        points_amount: pointsAmount
+      });
+      
+      const paymentIntent = response.data;
+      
+      // For demo purposes, immediately complete the payment
+      // In production, this would redirect to Stripe or show a payment form
+      if (confirm(`Purchase ${pointsAmount} points for $${(pointsAmount * 0.10).toFixed(2)}?`)) {
+        const completeResponse = await api.post(`/api/v1/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
+        
+        if (completeResponse.status === 200) {
+          toast.success(`Successfully purchased ${pointsAmount} points!`);
+          console.log('Payment completed, refreshing user data...');
+          // Refresh user data to show updated balance
+          await fetchUserData();
+          console.log('User data refreshed');
+        }
+      }
+    } catch (error: any) {
+      toast.error(`Failed to purchase points: ${error.response?.data?.detail || error.message}`);
+    }
+  };
+
+  const handleSubscribe = async (planId: string) => {
+    try {
+      const response = await api.post('/api/v1/users/me/subscribe', {
+        plan_id: planId
+      });
+      
+      const paymentIntent = response.data;
+      const planDetails = planId === 'monthly_40' 
+        ? { name: 'Monthly Plan', price: 9.99, points: 40 }
+        : { name: 'Annual Plan', price: 99.99, points: 400 };
+      
+      // For demo purposes, immediately complete the payment
+      // In production, this would redirect to Stripe or show a payment form
+      if (confirm(`Subscribe to ${planDetails.name} for $${planDetails.price}? You'll get ${planDetails.points} points.`)) {
+        const completeResponse = await api.post(`/api/v1/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
+        
+        if (completeResponse.status === 200) {
+          toast.success(`Successfully subscribed to ${planDetails.name}!`);
+          // Refresh user data to show subscription
+          fetchUserData();
+        }
+      }
+    } catch (error: any) {
+      toast.error(`Failed to subscribe: ${error.response?.data?.detail || error.message}`);
+    }
+  };
+
   if (loading || !profile) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -242,9 +295,23 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
             <p className="text-xs text-muted-foreground">
               {profile.usage_stats?.points_used_this_month || 0} used this month
             </p>
-            <Button className="mt-4 w-full" size="sm">
-              Buy More Points
-            </Button>
+            <div className="mt-4 space-y-2">
+              <Button 
+                className="w-full" 
+                size="sm"
+                onClick={() => handleBuyPoints(10)}
+              >
+                Buy 10 Points ($1.00)
+              </Button>
+              <Button 
+                className="w-full" 
+                size="sm"
+                variant="outline"
+                onClick={() => handleBuyPoints(50)}
+              >
+                Buy 50 Points ($5.00)
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
@@ -267,9 +334,23 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
             ) : (
               <>
                 <p className="text-sm text-muted-foreground">No active subscription</p>
-                <Button className="mt-4 w-full" size="sm">
-                  Subscribe Now
-                </Button>
+                <div className="mt-4 space-y-2">
+                  <Button 
+                    className="w-full" 
+                    size="sm"
+                    onClick={() => handleSubscribe('monthly_40')}
+                  >
+                    Monthly - 40 Points ($9.99)
+                  </Button>
+                  <Button 
+                    className="w-full" 
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleSubscribe('annual_400')}
+                  >
+                    Annual - 400 Points ($99.99)
+                  </Button>
+                </div>
               </>
             )}
           </CardContent>
