@@ -7,18 +7,22 @@ A production-ready, AI-powered image processing application featuring advanced i
 ### 👤 User Management System (NEW)
 - **User Authentication**: Email/password and OAuth (Google, Facebook, Apple*)
 - **Points System**: 
-  - Free tier with watermarked extractions
+  - Free tier with watermarked extractions (anonymous users)
   - 3 bonus points for new users
-  - Points packages: $1.99/10, $8.99/50, $14.99/100
-  - Subscriptions: $6.99/month for 40 points
+  - Points deducted only after successful extraction
+  - Points packages: 10 for $1, 50 for $5, 100 for $9
+  - Subscriptions: Pro monthly for 100 points/month
 - **User Dashboard**: 
   - Profile management
-  - Points balance tracking
-  - Usage statistics
-  - API key management
-  - Payment history
-- **Rate Limiting**: 10 requests/hour for anonymous users
-- **Watermark System**: Simple center-positioned diagonal text watermark
+  - Points balance tracking (auto-refreshes after extraction)
+  - Usage statistics and transaction history
+  - API key management for programmatic access
+  - Payment history and subscription management
+- **Rate Limiting**: 
+  - Anonymous users: 10 requests/minute
+  - Authenticated users: 60 requests/minute
+  - API keys: Configurable (default 100/minute)
+- **Watermark System**: Simple center-positioned diagonal text watermark for free tier
 
 ## ✨ Previous Updates (v2.1.0)
 
@@ -83,21 +87,33 @@ To push this repository to GitHub as a **PRIVATE** repository:
 
 ### User Registration & Login
 ```bash
-# Register a new user
+# Register a new user (password must contain a special character)
 curl -X POST http://localhost:8000/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "email": "user@example.com",
-    "password": "SecurePassword123!",
+    "password": "SecurePassword123@",
     "full_name": "John Doe"
   }'
+
+# Response includes JWT tokens and user data:
+# {
+#   "access_token": "eyJ...",
+#   "refresh_token": "eyJ...",
+#   "user": {
+#     "id": "uuid",
+#     "email": "user@example.com",
+#     "points_balance": 3,
+#     "status": "active"
+#   }
+# }
 
 # Login
 curl -X POST http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "user@example.com",
-    "password": "SecurePassword123!"
+    "password": "SecurePassword123@"
   }'
 ```
 
@@ -131,28 +147,64 @@ curl -H "Authorization: Bearer ik_your_api_key" \
   http://localhost:8000/api/v1/extractions/
 ```
 
+## 🆕 Docker Setup Status (v2.2.0)
+
+**Current Setup:**
+- ✅ **Database**: Uses `init-db-v2.sql` with full user management schema
+- ✅ **Authentication**: JWT tokens with email/password and OAuth support
+- ✅ **Points System**: Deduction happens only after successful extraction
+- ✅ **User Registration**: Working with 3 free points for new users
+- ✅ **API Documentation**: Available at http://localhost:8000/docs
+- ✅ **All Services**: PostgreSQL, Redis, Celery, API, Frontend, Flower
+
+**Quick Test:**
+```bash
+# Test the current setup
+python test_docker_setup.py
+```
+
 ## 🚀 Deployment Options
 
 ### 🌟 Production Deployment (Docker Compose)
 Full-featured deployment with PostgreSQL, Redis, Celery, and Nginx:
+
 ```bash
-# Start production environment
-./start-production.sh
+# Quick Start (Recommended)
+# 1. Clean previous setup (if any)
+docker-compose down -v
+
+# 2. Build and start all services
+docker-compose up -d
+
+# Or use the fast build script (recommended):
+./build-fast.sh
+docker-compose up -d
+
+# For production deployment:
+./build-fast.sh --production
+docker-compose -f docker-compose.production.yml up -d
 
 # Access the application
-# Frontend: http://localhost
+# Frontend: http://localhost:3000
 # API: http://localhost:8000
 # API Docs: http://localhost:8000/docs
+# Flower (Celery monitoring): http://localhost:5555
 ```
 
 ### ⚡ Lite Deployment (Minimal Setup)
 Lightweight deployment with SQLite and local storage:
 ```bash
-# Start lite version
-./start-lite.sh
+# Start lite version (if you don't need full features)
+make lite
+
+# Or manually:
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements-lite.txt
+python api/app/main_simple.py
 
 # Access the application
-# Frontend: http://localhost:3000
+# Frontend: http://localhost:3000 (if Node.js installed)
 # API: http://localhost:8000
 # API Docs: http://localhost:8000/docs
 ```
@@ -222,26 +274,44 @@ python lite_api_ai.py  # Visit http://localhost:8000/docs
 
 ### System Requirements
 - Docker & Docker Compose
-- 4GB+ RAM recommended
+- 4GB+ RAM recommended (8GB for optimal performance)
 - 10GB+ disk space
+- Ports available: 80, 3000, 5432, 6379, 8000, 5555
 
 ### Environment Configuration
-Create `.env.production` file:
+Copy and customize the environment file:
+```bash
+# Copy the example file
+cp .env.example .env.production
+
+# Edit with your values
+vim .env.production
+```
+
+**Key variables to update:**
 ```bash
 # Database
 DB_NAME=iconextractor
 DB_USER=postgres
-DB_PASSWORD=your_secure_password
+DB_PASSWORD=your_secure_password_here
 
-# API Keys
-SECRET_KEY=your-secret-key-change-this
-API_KEY=ik_dev_test_key_1234567890123456
+# Security
+SECRET_KEY=your-secret-key-change-this-in-production
+JWT_SECRET_KEY=your-jwt-secret-key-change-this
+
+# OAuth (optional)
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+
+# Stripe Payments (optional)
+STRIPE_SECRET_KEY=sk_live_your-stripe-secret
+STRIPE_PUBLISHABLE_KEY=pk_live_your-stripe-key
 
 # Storage (optional S3/R2)
+STORAGE_BACKEND=local  # or 's3' for cloud storage
 S3_BUCKET_NAME=your-bucket
 S3_ACCESS_KEY_ID=your-access-key
 S3_SECRET_ACCESS_KEY=your-secret-key
-S3_ENDPOINT_URL=https://your-endpoint.r2.cloudflarestorage.com
 ```
 
 ---
@@ -469,7 +539,7 @@ ls ai_showcase_demo/
 python lite_api_fixed.py
 ```
 
-### 🐳 Option 5: Full Production System
+### 🐳 Option 5: Full Production System (Recommended for v2.2.0)
 
 **Complete production deployment with Docker, PostgreSQL, and AI background removal:**
 
@@ -478,34 +548,45 @@ python lite_api_fixed.py
 - At least 8GB RAM and 10GB disk space
 - Port 80 available (or configure different port)
 
-#### **Quick Production Start:**
+#### **Quick Start Guide:**
 ```bash
-# 1. Clone and navigate to project
-cd /Users/haiyanzhang/dev/iconExtractor
+# 1. Clone the repository (if not already done)
+git clone https://github.com/YOUR_USERNAME/iconExtractor.git
+cd iconExtractor
 
-# 2. One-time setup: Download AI models (5 minutes, saves hours later!)
-./download-models-to-volume.sh
-
-# 3. Fast build (30 seconds instead of 5+ minutes)
-./build-fast.sh --production
-# Or for development:
-./build-fast.sh
-
-# 4. Start services
+# 2. Quick development setup
 docker-compose up -d
-# Or for production:
-docker-compose -f docker-compose.production.yml up -d
+
+# Or use the optimized build process:
+./build-fast.sh              # For development
+./build-fast.sh --production # For production
+
+# 3. Verify everything is running
+docker-compose ps
+
+# 4. Test the setup
+python test_docker_setup.py
 
 # 5. Access the system
-- API Documentation: http://localhost:8000/docs
-- API Base URL: http://localhost:8000/api/v1/
 - Frontend: http://localhost:3000
+- API: http://localhost:8000
+- API Documentation: http://localhost:8000/docs
+- Flower (Celery monitoring): http://localhost:5555
 ```
 
-**Note**: 
-- Database migrations run automatically on startup
-- AI models are stored in Docker volume for instant builds
-- WebSocket is disabled (use polling for real-time updates)
+**First-time setup notes:**
+- Database initialization is automatic (uses init-db-v2.sql)
+- AI models download automatically on first use
+- Default test user gets 3 free points
+- Anonymous access is available (with watermarks)
+
+**Important Notes**: 
+- ✅ Database schema v2 with user management (init-db-v2.sql)
+- ✅ Points deducted only after successful job completion
+- ✅ JWT authentication with standard "sub" claim
+- ✅ Password requires at least one special character
+- ⚠️ WebSocket disabled by default (polling used for updates)
+- 💡 AI models download automatically on first use (~350MB)
 
 #### **Production Features:**
 - ✅ **PostgreSQL Database**: Persistent metadata storage
