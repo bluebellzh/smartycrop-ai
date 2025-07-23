@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   description: "Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology. Free online tool for designers and developers.",
 };
 
+import { AuthProvider } from "@/contexts/AuthContext";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -27,7 +29,9 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased`}
       >
-        {children}
+        <AuthProvider>
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

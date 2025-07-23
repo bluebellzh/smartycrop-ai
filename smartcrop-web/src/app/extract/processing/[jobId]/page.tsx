@@ -10,7 +10,7 @@ import { apiClient } from '@/lib/api'
 
 interface JobStatus {
   job_id: string
-  status: 'pending' | 'processing' | 'completed' | 'failed'
+  status: string
   progress?: number
   message?: string
   result?: {
@@ -20,16 +20,24 @@ interface JobStatus {
   }
 }
 
-export default function ProcessingPage({ params }: { params: { jobId: string } }) {
+export default function ProcessingPage({ params }: { params: Promise<{ jobId: string }> }) {
   const router = useRouter()
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null)
   const [error, setError] = useState<string>('')
   const [isPolling, setIsPolling] = useState(true)
+  const [jobId, setJobId] = useState<string>('')
+
+  // Get jobId from params
+  useEffect(() => {
+    params.then(p => setJobId(p.jobId))
+  }, [params])
 
   useEffect(() => {
+    if (!jobId) return
+
     const pollStatus = async () => {
       try {
-        const status = await apiClient.getExtractionStatus(params.jobId)
+        const status = await apiClient.getExtractionStatus(jobId)
         setJobStatus(status)
 
         if (status.status === 'completed' || status.status === 'failed') {
@@ -37,7 +45,7 @@ export default function ProcessingPage({ params }: { params: { jobId: string } }
           
           if (status.status === 'completed') {
             // Fetch results
-            const results = await apiClient.getExtractionResults(params.jobId)
+            const results = await apiClient.getExtractionResults(jobId)
             setJobStatus(prev => ({ ...prev!, result: results }))
           }
         }
@@ -52,7 +60,7 @@ export default function ProcessingPage({ params }: { params: { jobId: string } }
       const interval = setInterval(pollStatus, 2000) // Poll every 2 seconds
       return () => clearInterval(interval)
     }
-  }, [params.jobId, isPolling])
+  }, [jobId, isPolling])
 
   const handleDownload = () => {
     if (jobStatus?.result) {
@@ -196,7 +204,7 @@ export default function ProcessingPage({ params }: { params: { jobId: string } }
 
               {/* Job Info */}
               <div className="text-xs text-gray-500">
-                Job ID: {params.jobId}
+                Job ID: {jobId}
               </div>
             </div>
           </Card>

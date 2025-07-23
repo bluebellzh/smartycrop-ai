@@ -1,5 +1,32 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1'
 
+export interface User {
+  id: string
+  email: string
+  full_name?: string
+  avatar_url?: string
+  email_verified: boolean
+  auth_provider: string
+  status: string
+  role: string
+  points_balance: number
+  created_at: string
+  last_login_at?: string
+}
+
+interface AuthResponse {
+  access_token: string
+  refresh_token: string
+  user: User
+}
+
+interface ExtractionJob {
+  job_id: string
+  status: string
+  progress?: number
+  message?: string
+}
+
 export class APIClient {
   private baseURL: string
   private token: string | null = null
@@ -8,7 +35,7 @@ export class APIClient {
     this.baseURL = API_BASE_URL
     // Load token from localStorage if available
     if (typeof window !== 'undefined') {
-      this.token = localStorage.getItem('auth_token')
+      this.token = localStorage.getItem('access_token')
     }
   }
 
@@ -16,9 +43,9 @@ export class APIClient {
     this.token = token
     if (typeof window !== 'undefined') {
       if (token) {
-        localStorage.setItem('auth_token', token)
+        localStorage.setItem('access_token', token)
       } else {
-        localStorage.removeItem('auth_token')
+        localStorage.removeItem('access_token')
       }
     }
   }
@@ -29,9 +56,9 @@ export class APIClient {
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`
     
-    const headers: HeadersInit = {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      ...options.headers,
+      ...(options.headers as Record<string, string> || {}),
     }
 
     if (this.token) {
@@ -53,11 +80,7 @@ export class APIClient {
 
   // Auth endpoints
   async login(email: string, password: string) {
-    const response = await this.request<{
-      access_token: string
-      refresh_token: string
-      user: any
-    }>('/auth/login', {
+    const response = await this.request<AuthResponse>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     })
@@ -67,11 +90,7 @@ export class APIClient {
   }
 
   async register(email: string, password: string, fullName: string) {
-    const response = await this.request<{
-      access_token: string
-      refresh_token: string
-      user: any
-    }>('/auth/register', {
+    const response = await this.request<AuthResponse>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ 
         email, 
@@ -90,21 +109,32 @@ export class APIClient {
 
   // User endpoints
   async getCurrentUser() {
-    return this.request<any>('/users/me')
+    return this.request<User>('/users/me')
   }
 
   // Extraction endpoints
   async createExtraction(formData: FormData) {
+    // Don't set Content-Type for FormData - browser will set it with boundary
+    const headers: Record<string, string> = {}
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`
+    }
+
     const response = await fetch(`${this.baseURL}/extractions/`, {
       method: 'POST',
-      headers: {
-        ...(this.token && { 'Authorization': `Bearer ${this.token}` }),
-      },
+      headers,
       body: formData,
     })
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: 'An error occurred' }))
+      
+      // Handle validation errors
+      if (response.status === 422 && Array.isArray(error.detail)) {
+        const messages = error.detail.map((err: { msg: string }) => err.msg).join(', ')
+        throw new Error(messages)
+      }
+      
       throw new Error(error.detail || `HTTP error! status: ${response.status}`)
     }
 
@@ -112,16 +142,23 @@ export class APIClient {
   }
 
   async getExtractionStatus(jobId: string) {
-    return this.request<any>(`/extractions/${jobId}`)
+    return this.request<ExtractionJob>(`/extractions/${jobId}`)
   }
 
   async getExtractionResults(jobId: string) {
-    return this.request<any>(`/extractions/${jobId}/results`)
+    return this.request<{
+      extracted_icons?: string[]
+      removed_background?: string
+      result_url?: string
+    }>(`/extractions/${jobId}/results`)
   }
 
   // Background removal endpoints
-  async applyBackground(jobId: string, backgroundConfig: any) {
-    return this.request<any>(`/extractions/${jobId}/background`, {
+  async applyBackground(jobId: string, backgroundConfig: {
+    type: string
+    value: string
+  }) {
+    return this.request<ExtractionJob>(`/extractions/${jobId}/background`, {
       method: 'POST',
       body: JSON.stringify(backgroundConfig),
     })

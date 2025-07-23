@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { Sparkles, Menu, X } from "lucide-react"
 import { useState } from "react"
+import { UserMenu } from "@/components/shared/UserMenu"
 
 const navigationItems = [
   { name: 'Home', href: '/' },
@@ -59,17 +60,9 @@ export function Navigation() {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="hidden md:flex items-center space-x-4"
+            className="hidden md:block"
           >
-            <Button variant="ghost" className="text-gray-700 hover:text-indigo-600">
-              Sign In
-            </Button>
-            <Button 
-              asChild
-              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
-            >
-              <a href="/extract">Start Free</a>
-            </Button>
+            <UserMenu />
           </motion.div>
 
           {/* Mobile menu button */}

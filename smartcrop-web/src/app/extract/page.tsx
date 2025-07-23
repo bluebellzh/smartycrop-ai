@@ -3,11 +3,13 @@
 import { useState, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
+import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Upload, Grid3X3, User, Package, Sparkles, ArrowLeft, FileImage } from 'lucide-react'
+import { Upload, Grid3X3, User, Package, Sparkles, ArrowLeft, FileImage, Info } from 'lucide-react'
 import { useDropzone } from 'react-dropzone'
 import { apiClient } from '@/lib/api'
+import { useAuth } from '@/contexts/AuthContext'
 
 type ProcessingMode = 'icon' | 'portrait' | 'object'
 
@@ -46,6 +48,7 @@ const modeOptions: ModeOption[] = [
 export default function ExtractPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { user, refreshUser } = useAuth()
   const initialMode = (searchParams.get('mode') as ProcessingMode) || 'object'
   
   const [selectedMode, setSelectedMode] = useState<ProcessingMode>(initialMode)
@@ -87,9 +90,27 @@ export default function ExtractPage() {
     try {
       const formData = new FormData()
       formData.append('file', uploadedFile)
-      formData.append('mode', selectedMode)
+      
+      // Map mode to correct API format
+      const modeMapping: Record<ProcessingMode, string> = {
+        'icon': 'icon_extraction',
+        'portrait': 'portrait_removal', 
+        'object': 'object_segmentation'
+      }
+      formData.append('mode', modeMapping[selectedMode])
+      
+      // Add default grid config for icon mode
+      if (selectedMode === 'icon') {
+        formData.append('grid_rows', '4')
+        formData.append('grid_cols', '4')
+      }
 
       const response = await apiClient.createExtraction(formData)
+      
+      // Refresh user data to update points balance
+      if (user) {
+        refreshUser()
+      }
       
       // Navigate to processing page with job ID
       router.push(`/extract/processing/${response.job_id}`)
@@ -117,11 +138,27 @@ export default function ExtractPage() {
             Back to Home
           </Button>
           
-          <div className="flex items-center gap-3 mb-2">
-            <Sparkles className="h-8 w-8 text-indigo-600" />
-            <h1 className="text-3xl font-bold text-gray-900">SmartCrop AI</h1>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <Sparkles className="h-8 w-8 text-indigo-600" />
+                <h1 className="text-3xl font-bold text-gray-900">SmartCrop AI</h1>
+              </div>
+              <p className="text-gray-600">Select processing mode and upload your image</p>
+            </div>
+            
+            {/* User Points Display */}
+            {user && (
+              <Card className="px-4 py-2 bg-gradient-to-r from-indigo-50 to-purple-50 border-indigo-200">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-indigo-600" />
+                  <span className="text-sm font-medium text-gray-700">
+                    {user.points_balance} points available
+                  </span>
+                </div>
+              </Card>
+            )}
           </div>
-          <p className="text-gray-600">Select processing mode and upload your image</p>
         </motion.div>
 
         <div className="grid lg:grid-cols-2 gap-8">
@@ -220,10 +257,11 @@ export default function ExtractPage() {
                 {previewUrl ? (
                   <div className="space-y-4">
                     <div className="relative w-full h-64 bg-gray-100 rounded-lg overflow-hidden">
-                      <img
+                      <Image
                         src={previewUrl}
                         alt="Preview"
-                        className="w-full h-full object-contain"
+                        fill
+                        className="object-contain"
                       />
                     </div>
                     <p className="text-sm text-gray-600">
@@ -302,6 +340,33 @@ export default function ExtractPage() {
                   {selectedMode === 'object' && 'Best for extracting products and objects from any background'}
                 </p>
               </div>
+
+              {/* Authentication Notice */}
+              {!user && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="mt-4 p-4 bg-amber-50 rounded-lg border border-amber-200"
+                >
+                  <div className="flex items-start gap-2">
+                    <Info className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm text-amber-800 font-medium">
+                        Free processing with watermark
+                      </p>
+                      <p className="text-xs text-amber-700 mt-1">
+                        <button
+                          onClick={() => router.push('/login')}
+                          className="underline hover:no-underline font-medium"
+                        >
+                          Sign in
+                        </button>
+                        {' '}for watermark-free results (3 free credits for new users)
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
             </Card>
           </motion.div>
         </div>

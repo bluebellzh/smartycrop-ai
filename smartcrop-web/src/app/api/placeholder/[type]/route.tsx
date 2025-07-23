@@ -2,8 +2,9 @@ import { NextRequest } from 'next/server'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { type: string } }
+  props: { params: Promise<{ type: string }> }
 ) {
+  const params = await props.params
   const { type } = params
   const searchParams = request.nextUrl.searchParams
   const width = searchParams.get('w') || '600'
