@@ -67,13 +67,14 @@ def create_refresh_token(
 def create_user_tokens(user: User) -> Dict[str, str]:
     """Create access and refresh tokens for user"""
     token_data = {
-        "user_id": str(user.id),
+        "sub": str(user.id),  # Standard JWT claim for subject
+        "user_id": str(user.id),  # Keep for backward compatibility
         "email": user.email,
         "role": user.role
     }
     
     access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token({"user_id": str(user.id)})
+    refresh_token = create_refresh_token({"sub": str(user.id), "user_id": str(user.id)})
     
     return {
         "access_token": access_token,
@@ -156,7 +157,8 @@ async def get_user_from_token(token: str, db: AsyncSession) -> Optional[User]:
     """Get user from JWT token"""
     try:
         payload = decode_access_token(token)
-        user_id = payload.get("user_id")
+        # Try "sub" first (standard), then fall back to "user_id" (backward compatibility)
+        user_id = payload.get("sub") or payload.get("user_id")
         if not user_id:
             return None
             

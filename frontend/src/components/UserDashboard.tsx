@@ -111,15 +111,15 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
       // Add cache-busting headers to ensure fresh data
       const timestamp = new Date().getTime();
       const [profileRes, pointsRes, paymentsRes] = await Promise.all([
-        api.get('/api/v1/users/me', { 
+        api.get('/users/me', { 
           headers: { 'Cache-Control': 'no-cache' },
           params: { _t: timestamp }
         }),
-        api.get('/api/v1/users/me/points', {
+        api.get('/users/me/points', {
           headers: { 'Cache-Control': 'no-cache' },
           params: { _t: timestamp }
         }),
-        api.get('/api/v1/users/me/payments', {
+        api.get('/users/me/payments', {
           headers: { 'Cache-Control': 'no-cache' },
           params: { _t: timestamp }
         }),
@@ -159,7 +159,7 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
 
   const handleBuyPoints = async (pointsAmount: number) => {
     try {
-      const response = await api.post('/api/v1/users/me/purchase-points', {
+      const response = await api.post('/users/me/purchase-points', {
         points_amount: pointsAmount
       });
       
@@ -168,7 +168,7 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
       // For demo purposes, immediately complete the payment
       // In production, this would redirect to Stripe or show a payment form
       if (confirm(`Purchase ${pointsAmount} points for $${(pointsAmount * 0.10).toFixed(2)}?`)) {
-        const completeResponse = await api.post(`/api/v1/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
+        const completeResponse = await api.post(`/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
         
         if (completeResponse.status === 200) {
           // The payment is complete, fetch the updated data immediately
@@ -206,7 +206,7 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
 
   const handleSubscribe = async (planId: string) => {
     try {
-      const response = await api.post('/api/v1/users/me/subscribe', {
+      const response = await api.post('/users/me/subscribe', {
         plan_id: planId
       });
       
@@ -218,7 +218,7 @@ export function UserDashboard({ onBack }: UserDashboardProps) {
       // For demo purposes, immediately complete the payment
       // In production, this would redirect to Stripe or show a payment form
       if (confirm(`Subscribe to ${planDetails.name} for $${planDetails.price}? You'll get ${planDetails.points} points.`)) {
-        const completeResponse = await api.post(`/api/v1/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
+        const completeResponse = await api.post(`/users/me/complete-payment/${paymentIntent.payment_intent_id}`);
         
         if (completeResponse.status === 200) {
           // The subscription is complete, fetch the updated data immediately

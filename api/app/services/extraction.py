@@ -36,6 +36,7 @@ class ExtractionService:
         self,
         db: AsyncSession,
         api_key_id: Optional[UUID],
+        user_id: Optional[str] = None,
         image_url: Optional[str] = None,
         image_key: Optional[str] = None,
         grid_spec: Optional[Dict[str, int]] = None,
@@ -65,8 +66,16 @@ class ExtractionService:
         metadata = metadata or {}
 
         # Create job record
+        # Handle user_id conversion - it's already a string UUID
+        try:
+            job_user_id = UUID(user_id) if user_id else None
+        except (ValueError, TypeError):
+            logger.error(f"Invalid user_id format: {user_id}")
+            job_user_id = None
+            
         job = ExtractionJob(
             api_key_id=api_key_id,
+            user_id=job_user_id,
             status=JobStatusEnum.PENDING,
             processing_step=processing_step or ProcessingStepEnum.SINGLE,
             image_url=image_url,
@@ -83,19 +92,20 @@ class ExtractionService:
         )
 
         db.add(job)
-        await db.flush()  # Get the ID
-        await db.commit()
-
+        await db.flush()  # Get the ID before commit
+        await db.commit()  # Commit the transaction
+        
         logger.info(
             "Created extraction job",
             job_id=str(job.id),
-            api_key_id=str(api_key_id),
+            api_key_id=str(api_key_id) if api_key_id else None,
+            user_id=user_id,
             has_image_url=bool(image_url),
             has_image_key=bool(image_key),
             grid_spec=grid_spec,
             processing_step=str(processing_step or ProcessingStepEnum.SINGLE),
         )
-
+        
         return job
 
     async def get_job(

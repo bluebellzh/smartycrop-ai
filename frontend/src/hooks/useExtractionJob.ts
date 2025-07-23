@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { config } from '@/lib/config'
+import { api } from '@/lib/api'
 import { useWebSocket } from './useWebSocket'
 import { parseErrorResponse, getErrorMessage, reportError } from '@/lib/errors'
 import type { GridConfig, ExtractionJob, ExtractionResult } from '@/types'
@@ -108,13 +109,14 @@ export function useExtractionJob() {
       }
 
       console.log('About to make POST request...')
-      const response = await axios.post<ExtractionJob>(
-        `${config.apiBaseUrl}/extractions/`,
+      // Use the api client which includes the user's access token
+      const response = await api.post<ExtractionJob>(
+        '/extractions/',
         formData,
         {
           headers: {
             // Let axios set the Content-Type for multipart/form-data
-            ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
+            // The api client will automatically add the Authorization header with the user's token
           }
         }
       )
@@ -200,13 +202,8 @@ export function useExtractionJob() {
       }
 
       try {
-        const response = await axios.get<ExtractionJob>(
-          `${config.apiBaseUrl}/extractions/${jobId}`,
-          {
-            headers: {
-              ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
-            }
-          }
+        const response = await api.get<ExtractionJob>(
+          `/extractions/${jobId}`
         )
 
         console.log('Poll response:', response.data)
@@ -245,13 +242,8 @@ export function useExtractionJob() {
 
   const getJobResults = useCallback(async (jobId: string): Promise<ExtractionResult> => {
     try {
-      const response = await axios.get<ExtractionResult>(
-        `${config.apiBaseUrl}/extractions/${jobId}/results`,
-        {
-          headers: {
-            ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
-          }
-        }
+      const response = await api.get<ExtractionResult>(
+        `/extractions/${jobId}/results`
       )
 
       // Handle API response that might use snake_case and different structure
@@ -311,11 +303,7 @@ export function useExtractionJob() {
 
   const cancelJob = useCallback(async (jobId: string) => {
     try {
-      await axios.delete(`${config.apiBaseUrl}/extractions/${jobId}`, {
-        headers: {
-          ...(config.apiKey && { 'X-API-Key': config.apiKey })
-        }
-      })
+      await api.delete(`/extractions/${jobId}`)
 
       // Clear polling if active
       if (pollIntervalRef.current) {

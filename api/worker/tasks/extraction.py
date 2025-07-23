@@ -131,6 +131,7 @@ def _process_extraction_sync(
                 "export_formats": job.export_formats or ["png"],
                 "webhook_url": job.webhook_url,
                 "metadata": job.user_metadata,  # Include user_metadata to get mode
+                "user_id": str(job.user_id) if job.user_id else None,  # Include user_id for points deduction
             }
 
         # Create temporary directory for processing
@@ -193,6 +194,53 @@ def _process_extraction_sync(
 
             session.query(ExtractionJob).filter(ExtractionJob.id == job_id).update(update_data)
             session.commit()
+            
+            # Deduct points after successful completion
+            if job_data.get("user_id"):
+                try:
+                    from app.models.database import User, Transaction, TransactionType
+                    from uuid import UUID
+                    
+                    user_id = UUID(job_data["user_id"])
+                    user = session.query(User).filter(User.id == user_id).first()
+                    
+                    if user and user.points_balance >= 1:
+                        # Deduct 1 point
+                        user.points_balance -= 1
+                        
+                        # Create transaction record
+                        transaction = Transaction(
+                            user_id=user_id,
+                            type=TransactionType.USAGE,
+                            amount=-1,
+                            description=f"Icon extraction - {mode} mode",
+                            metadata={"job_id": str(job_id)},
+                            balance_after=user.points_balance
+                        )
+                        session.add(transaction)
+                        session.commit()
+                        
+                        logger.info(
+                            "Points deducted after successful extraction",
+                            user_id=str(user_id),
+                            points_deducted=1,
+                            new_balance=user.points_balance,
+                            job_id=job_id
+                        )
+                    else:
+                        logger.warning(
+                            "User has insufficient points after job completion",
+                            user_id=str(user_id),
+                            points_balance=user.points_balance if user else None
+                        )
+                except Exception as e:
+                    logger.error(
+                        "Failed to deduct points after extraction",
+                        error=str(e),
+                        user_id=job_data.get("user_id"),
+                        job_id=job_id
+                    )
+                    # Don't fail the job if points deduction fails
 
         # Send webhook notification if configured
         if job_data.get("webhook_url"):

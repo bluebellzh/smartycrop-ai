@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BackgroundRemovalResult } from '../types'
+import { api } from '@/lib/api'
 
 interface UseBackgroundRemovalOptions {
   onSuccess?: (result: BackgroundRemovalResult) => void
@@ -18,16 +19,13 @@ export const useBackgroundRemoval = (options?: UseBackgroundRemovalOptions) => {
       const formData = new FormData()
       formData.append('file', file)
 
-      const response = await fetch('/api/v1/extractions/remove-background', {
-        method: 'POST',
-        body: formData,
+      const response = await api.post('/extractions/remove-background', formData, {
+        headers: {
+          // Let axios handle the content-type for FormData
+        }
       })
 
-      if (!response.ok) {
-        throw new Error(`Background removal failed: ${response.statusText}`)
-      }
-
-      const data = await response.json()
+      const data = response.data
       
       // Poll for completion if job-based
       if (data.job_id) {
@@ -60,22 +58,13 @@ export const useBackgroundRemoval = (options?: UseBackgroundRemovalOptions) => {
     const pollInterval = 1000
 
     for (let i = 0; i < maxAttempts; i++) {
-      const response = await fetch(`/api/v1/extractions/${jobId}`)
-      
-      if (!response.ok) {
-        throw new Error(`Failed to check job status: ${response.statusText}`)
-      }
-
-      const data = await response.json()
+      const response = await api.get(`/extractions/${jobId}`)
+      const data = response.data
 
       if (data.status === 'completed') {
         // Get the actual results from the results endpoint
-        const resultsResponse = await fetch(`/api/v1/extractions/${jobId}/results`)
-        if (!resultsResponse.ok) {
-          throw new Error(`Failed to fetch results: ${resultsResponse.statusText}`)
-        }
-        
-        const results = await resultsResponse.json()
+        const resultsResponse = await api.get(`/extractions/${jobId}/results`)
+        const results = resultsResponse.data
         
         // First check if we have the URL from the intermediate result in status
         let imageUrl = data.intermediate_result_url || 

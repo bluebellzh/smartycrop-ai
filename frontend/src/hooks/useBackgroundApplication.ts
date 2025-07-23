@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { config } from '@/lib/config'
+import { api } from '@/lib/api'
 import { BackgroundConfig, BackgroundApplicationResult } from '../types'
 
 interface UseBackgroundApplicationOptions {
@@ -86,28 +87,8 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
 
       console.log('Sending background application request:', requestBody)
 
-      const response = await fetch(`${config.apiBaseUrl}/extractions/apply-background`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
-        },
-        body: JSON.stringify(requestBody)
-      })
-
-      if (!response.ok) {
-        let errorMessage = `Background application failed: ${response.status} ${response.statusText}`
-        try {
-          const errorData = await response.json()
-          console.error('API Error Response:', errorData)
-          errorMessage = errorData.detail || errorData.message || errorMessage
-        } catch (e) {
-          console.error('Failed to parse error response')
-        }
-        throw new Error(errorMessage)
-      }
-
-      const data = await response.json()
+      const response = await api.post('/extractions/apply-background', requestBody)
+      const data = response.data
       console.log('Background application response:', data)
       
       // The lite API returns job_id (not jobId) and starts processing immediately
@@ -151,17 +132,8 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
     const pollInterval = 1000
 
     for (let i = 0; i < maxAttempts; i++) {
-      const response = await fetch(`${config.apiBaseUrl}/extractions/${jobId}`, {
-        headers: {
-          ...(config.apiKey && { 'X-API-Key': config.apiKey })
-        }
-      })
-      
-      if (!response.ok) {
-        throw new Error(`Failed to check job status: ${response.statusText}`)
-      }
-
-      const data = await response.json()
+      const response = await api.get(`/extractions/${jobId}`)
+      const data = response.data
       console.log('Job status:', data)
 
       if (data.status === 'completed') {
@@ -206,31 +178,22 @@ export const useBackgroundApplication = (options?: UseBackgroundApplicationOptio
       image_url: imageUrl,
     })
 
-    const response = await fetch(`${config.apiBaseUrl}/background/apply-instant?${params}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(config.apiKey && { 'Authorization': `Bearer ${config.apiKey}` })
-      },
-      body: JSON.stringify({
-        background_type: backgroundConfig.type,
-        ...(backgroundConfig.type === 'color' && { color: backgroundConfig.value }),
-        ...(backgroundConfig.type === 'gradient' && {
-          gradient: {
-            start_color: backgroundConfig.gradientStart,
-            end_color: backgroundConfig.gradientEnd,
-            direction: backgroundConfig.gradientDirection
-          }
-        })
+    const response = await api.post(`/background/apply-instant?${params}`, {
+      background_type: backgroundConfig.type,
+      ...(backgroundConfig.type === 'color' && { color: backgroundConfig.value }),
+      ...(backgroundConfig.type === 'gradient' && {
+        gradient: {
+          start_color: backgroundConfig.gradientStart,
+          end_color: backgroundConfig.gradientEnd,
+          direction: backgroundConfig.gradientDirection
+        }
       })
+    }, {
+      responseType: 'blob'
     })
 
-    if (!response.ok) {
-      throw new Error(`Background application failed: ${response.statusText}`)
-    }
-
     // The instant endpoint returns the image directly
-    const blob = await response.blob()
+    const blob = response.data
     const finalImageUrl = URL.createObjectURL(blob)
 
     return {

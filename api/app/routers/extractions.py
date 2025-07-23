@@ -23,8 +23,8 @@ from app.models.schemas import (
     CustomGridLines,
 )
 from app.models.database import ProcessingStep as ProcessingStepEnum, JobStatus as JobStatusDB
-from app.core.auth import get_current_api_key
-from app.core.auth_optional import get_optional_api_key, get_api_key_id_or_anonymous
+from app.core.auth import get_current_api_key, get_current_user
+from app.core.auth_optional import get_optional_api_key, get_api_key_id_or_anonymous, get_optional_current_user
 from app.core.dependencies import get_db, get_redis
 from app.services.extraction import ExtractionService
 from app.services.storage import StorageService, get_storage_service
@@ -51,6 +51,7 @@ async def create_extraction(
     background_tasks: BackgroundTasks = BackgroundTasks(),
     api_key=Depends(get_optional_api_key),
     api_key_id: Optional[str] = Depends(get_api_key_id_or_anonymous),
+    current_user=Depends(get_optional_current_user),
     db=Depends(get_db),
     extraction_service: ExtractionService = Depends(),
     storage_service: StorageService = Depends(get_storage_service),
@@ -68,6 +69,25 @@ async def create_extraction(
     - object: Segment objects from images
     """
     try:
+        # Log incoming request details
+        logger.info(
+            "Extraction request received",
+            has_user=bool(current_user),
+            user_id=str(current_user.id) if current_user else None,
+            points_balance=current_user.points_balance if current_user else None,
+            file_type=file.content_type if file else None,
+            file_size=file.size if file else None,
+            mode=mode,
+            api_key_id=api_key_id
+        )
+        
+        # Check if user is authenticated and has points
+        if current_user:
+            if current_user.points_balance < 1:
+                raise HTTPException(
+                    status_code=402,
+                    detail="Insufficient points. Please purchase more points to continue."
+                )
         # Validate file
         if not file.content_type.startswith("image/"):
             raise HTTPException(status_code=400, detail="File must be an image")
@@ -100,6 +120,7 @@ async def create_extraction(
         job = await extraction_service.create_job(
             db=db,
             api_key_id=api_key_id,
+            user_id=str(current_user.id) if current_user else None,
             image_url=None,
             image_key=file_key,
             grid_spec=grid_spec,
@@ -114,7 +135,11 @@ async def create_extraction(
         background_tasks.add_task(extraction_service.queue_job, job_id=str(job.id))
 
         logger.info(
-            "Extraction job created", job_id=str(job.id), api_key_id=api_key_id
+            "Extraction job created", 
+            job_id=str(job.id), 
+            api_key_id=api_key_id,
+            user_id=str(current_user.id) if current_user else None,
+            will_deduct_points=bool(current_user)
         )
 
         return JobResponse(
@@ -126,10 +151,20 @@ async def create_extraction(
         )
 
     except InvalidImageError as e:
+        logger.error("InvalidImageError in extraction", error=str(e))
         raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException as e:
+        # Re-raise HTTP exceptions as-is
+        logger.error("HTTPException in extraction", status_code=e.status_code, detail=e.detail)
+        raise
     except Exception as e:
-        logger.error("Failed to create extraction job", error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to create extraction job")
+        logger.error("Failed to create extraction job", error=str(e), exc_info=True, error_type=type(e).__name__)
+        # Return more detailed error in development
+        import os
+        if os.getenv("DEBUG", "false").lower() == "true":
+            raise HTTPException(status_code=500, detail=f"Failed to create extraction job: {str(e)}")
+        else:
+            raise HTTPException(status_code=500, detail="Failed to create extraction job")
 
 
 @router.post("/upload-legacy", response_model=JobResponse, deprecated=True)

@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
 
       // Get user profile
-      const response = await api.get('/api/v1/users/me');
+      const response = await api.get('/users/me');
       setUser(response.data);
     } catch (error) {
       // Token might be expired, try to refresh
@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) => {
     try {
-      const response = await api.post('/api/v1/auth/login', { email, password });
+      const response = await api.post('/auth/login', { email, password });
       const { access_token, refresh_token, user } = response.data;
 
       // Store tokens
@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = async (email: string, password: string, fullName?: string) => {
     try {
-      const response = await api.post('/api/v1/auth/register', {
+      const response = await api.post('/auth/register', {
         email,
         password,
         full_name: fullName,
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const response = await api.post('/api/v1/auth/refresh', {
+      const response = await api.post('/auth/refresh', {
         refresh_token: currentRefreshToken,
       });
       const { access_token, refresh_token: newRefreshToken, user } = response.data;
