@@ -16,20 +16,20 @@ const demoModes = [
   {
     id: 'icon',
     title: 'Icon Extraction',
-    before: '/images/demo-icon-before.jpg',
-    after: '/images/demo-icon-after.jpg'
+    before: '/api/placeholder/icon-before?w=400&h=400',
+    after: '/api/placeholder/icon-after?w=400&h=400'
   },
   {
     id: 'portrait',
     title: 'Portrait Background Removal',
-    before: '/images/demo-portrait-before.jpg',
-    after: '/images/demo-portrait-after.jpg'
+    before: '/api/placeholder/portrait-before?w=400&h=400',
+    after: '/api/placeholder/portrait-after?w=400&h=400'
   },
   {
     id: 'object',
     title: 'Object Segmentation',
-    before: '/images/demo-object-before.jpg',
-    after: '/images/demo-object-after.jpg'
+    before: '/api/placeholder/object-before?w=400&h=400',
+    after: '/api/placeholder/object-after?w=400&h=400'
   }
 ]
 

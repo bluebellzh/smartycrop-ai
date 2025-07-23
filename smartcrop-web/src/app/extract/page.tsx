@@ -1,0 +1,311 @@
+'use client'
+
+import { useState, useCallback } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { motion } from 'framer-motion'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Upload, Grid3X3, User, Package, Sparkles, ArrowLeft, FileImage } from 'lucide-react'
+import { useDropzone } from 'react-dropzone'
+import { apiClient } from '@/lib/api'
+
+type ProcessingMode = 'icon' | 'portrait' | 'object'
+
+interface ModeOption {
+  id: ProcessingMode
+  title: string
+  description: string
+  icon: React.ComponentType<{ className?: string }>
+  features: string[]
+}
+
+const modeOptions: ModeOption[] = [
+  {
+    id: 'icon',
+    title: 'Icon Extraction',
+    description: 'Extract individual icons from grids',
+    icon: Grid3X3,
+    features: ['Grid detection', 'Bulk export', 'PNG with transparency']
+  },
+  {
+    id: 'portrait',
+    title: 'Portrait Mode',
+    description: 'Remove backgrounds from portraits',
+    icon: User,
+    features: ['Hair detail preservation', 'Edge refinement', 'Background replacement']
+  },
+  {
+    id: 'object',
+    title: 'Object Extraction',
+    description: 'Extract any object from images',
+    icon: Package,
+    features: ['Smart detection', 'Clean edges', 'E-commerce ready']
+  }
+]
+
+export default function ExtractPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const initialMode = (searchParams.get('mode') as ProcessingMode) || 'object'
+  
+  const [selectedMode, setSelectedMode] = useState<ProcessingMode>(initialMode)
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string>('')
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [error, setError] = useState<string>('')
+
+  const onDrop = useCallback((acceptedFiles: File[]) => {
+    const file = acceptedFiles[0]
+    if (file) {
+      setUploadedFile(file)
+      setError('')
+      
+      // Create preview URL
+      const url = URL.createObjectURL(file)
+      setPreviewUrl(url)
+    }
+  }, [])
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    accept: {
+      'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp']
+    },
+    maxFiles: 1,
+    maxSize: 10 * 1024 * 1024, // 10MB
+  })
+
+  const handleStartProcessing = async () => {
+    if (!uploadedFile) {
+      setError('Please upload an image first')
+      return
+    }
+
+    setIsProcessing(true)
+    setError('')
+
+    try {
+      const formData = new FormData()
+      formData.append('file', uploadedFile)
+      formData.append('mode', selectedMode)
+
+      const response = await apiClient.createExtraction(formData)
+      
+      // Navigate to processing page with job ID
+      router.push(`/extract/processing/${response.job_id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start processing')
+      setIsProcessing(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <Button
+            variant="ghost"
+            onClick={() => router.push('/')}
+            className="mb-4"
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Home
+          </Button>
+          
+          <div className="flex items-center gap-3 mb-2">
+            <Sparkles className="h-8 w-8 text-indigo-600" />
+            <h1 className="text-3xl font-bold text-gray-900">SmartCrop AI</h1>
+          </div>
+          <p className="text-gray-600">Select processing mode and upload your image</p>
+        </motion.div>
+
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* Left Column - Mode Selection */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <h2 className="text-xl font-semibold mb-4">1. Choose Processing Mode</h2>
+            <div className="space-y-4">
+              {modeOptions.map((mode) => (
+                <motion.div
+                  key={mode.id}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <Card
+                    className={`p-4 cursor-pointer transition-all duration-200 ${
+                      selectedMode === mode.id
+                        ? 'border-indigo-500 shadow-lg bg-indigo-50/50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                    onClick={() => setSelectedMode(mode.id)}
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className={`p-2 rounded-lg ${
+                        selectedMode === mode.id
+                          ? 'bg-gradient-to-r from-indigo-500 to-purple-500'
+                          : 'bg-gray-100'
+                      }`}>
+                        <mode.icon className={`h-5 w-5 ${
+                          selectedMode === mode.id ? 'text-white' : 'text-gray-600'
+                        }`} />
+                      </div>
+                      
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-gray-900 mb-1">
+                          {mode.title}
+                        </h3>
+                        <p className="text-sm text-gray-600 mb-2">
+                          {mode.description}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {mode.features.map((feature, idx) => (
+                            <span
+                              key={idx}
+                              className="text-xs px-2 py-1 bg-gray-100 rounded-full text-gray-600"
+                            >
+                              {feature}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Selection indicator */}
+                      <div className={`w-5 h-5 rounded-full border-2 transition-all ${
+                        selectedMode === mode.id
+                          ? 'border-indigo-500 bg-indigo-500'
+                          : 'border-gray-300'
+                      }`}>
+                        {selectedMode === mode.id && (
+                          <motion.div
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            className="w-full h-full rounded-full bg-white scale-50"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+
+          {/* Right Column - Image Upload */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.2 }}
+          >
+            <h2 className="text-xl font-semibold mb-4">2. Upload Your Image</h2>
+            
+            <Card className="p-6">
+              <div
+                {...getRootProps()}
+                className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
+                  isDragActive
+                    ? 'border-indigo-500 bg-indigo-50'
+                    : 'border-gray-300 hover:border-gray-400'
+                }`}
+              >
+                <input {...getInputProps()} />
+                
+                {previewUrl ? (
+                  <div className="space-y-4">
+                    <div className="relative w-full h-64 bg-gray-100 rounded-lg overflow-hidden">
+                      <img
+                        src={previewUrl}
+                        alt="Preview"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <p className="text-sm text-gray-600">
+                      {uploadedFile?.name} ({(uploadedFile?.size || 0 / 1024 / 1024).toFixed(2)} MB)
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setUploadedFile(null)
+                        setPreviewUrl('')
+                      }}
+                    >
+                      Remove & Choose Another
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <Upload className="h-12 w-12 text-gray-400 mx-auto" />
+                    <div>
+                      <p className="text-gray-700 font-medium">
+                        {isDragActive ? 'Drop your image here' : 'Drag & drop your image here'}
+                      </p>
+                      <p className="text-sm text-gray-500 mt-1">
+                        or click to browse (PNG, JPG, WEBP up to 10MB)
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {error && (
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="mt-4 text-sm text-red-600"
+                >
+                  {error}
+                </motion.p>
+              )}
+
+              {/* Processing Button */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: uploadedFile ? 1 : 0.5 }}
+                className="mt-6"
+              >
+                <Button
+                  onClick={handleStartProcessing}
+                  disabled={!uploadedFile || isProcessing}
+                  className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold py-3 rounded-xl shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isProcessing ? (
+                    <>
+                      <Sparkles className="mr-2 h-5 w-5 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <FileImage className="mr-2 h-5 w-5" />
+                      Start {modeOptions.find(m => m.id === selectedMode)?.title}
+                    </>
+                  )}
+                </Button>
+              </motion.div>
+
+              {/* Info Box */}
+              <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                <p className="text-sm text-blue-800">
+                  <strong>Selected Mode:</strong> {modeOptions.find(m => m.id === selectedMode)?.title}
+                </p>
+                <p className="text-xs text-blue-600 mt-1">
+                  {selectedMode === 'icon' && 'Perfect for extracting icons from grids and sprite sheets'}
+                  {selectedMode === 'portrait' && 'Optimized for removing backgrounds from portrait photos'}
+                  {selectedMode === 'object' && 'Best for extracting products and objects from any background'}
+                </p>
+              </div>
+            </Card>
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  )
+}

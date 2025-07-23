@@ -64,8 +64,11 @@ export function Navigation() {
             <Button variant="ghost" className="text-gray-700 hover:text-indigo-600">
               Sign In
             </Button>
-            <Button className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200">
-              Start Free
+            <Button 
+              asChild
+              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
+            >
+              <a href="/extract">Start Free</a>
             </Button>
           </motion.div>
 
@@ -117,8 +120,11 @@ export function Navigation() {
             >
               Sign In
             </Button>
-            <Button className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white">
-              Start Free
+            <Button 
+              asChild
+              className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white"
+            >
+              <a href="/extract">Start Free</a>
             </Button>
           </div>
         </div>
