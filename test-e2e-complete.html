@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>End-to-End Test Suite</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 1200px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 3px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .warning { background: #fff3cd; color: #856404; }
+        button { padding: 8px 16px; margin: 5px; cursor: pointer; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow: auto; }
+        .test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .test-card { background: #f8f9fa; padding: 15px; border-radius: 5px; }
+        h1 { color: #333; }
+        h2 { color: #555; margin-top: 0; }
+        .summary { margin-top: 20px; padding: 20px; background: #e9ecef; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <h1>Icon Extractor Pro - End-to-End Test Suite</h1>
+    
+    <div class="test-section">
+        <h2>Test Configuration</h2>
+        <p>Open this file at: <code>http://localhost:3000/test-e2e-complete.html</code></p>
+        <button onclick="runAllTests()">🚀 Run All Tests</button>
+        <button onclick="clearResults()">🗑️ Clear Results</button>
+    </div>
+    
+    <div class="test-grid">
+        <div class="test-card">
+            <h3>1. Authentication Tests</h3>
+            <button onclick="testLogin()">Test Login</button>
+            <button onclick="testTokenRefresh()">Test Token Refresh</button>
+            <button onclick="testUserProfile()">Test User Profile</button>
+        </div>
+        
+        <div class="test-card">
+            <h3>2. Extraction Tests</h3>
+            <button onclick="testIconExtraction()">Test Icon Mode</button>
+            <button onclick="testObjectExtraction()">Test Object Mode</button>
+            <button onclick="testPortraitExtraction()">Test Portrait Mode</button>
+        </div>
+        
+        <div class="test-card">
+            <h3>3. Points & Payment Tests</h3>
+            <button onclick="testPointsDeduction()">Test Points Deduction</button>
+            <button onclick="testInsufficientPoints()">Test Insufficient Points</button>
+        </div>
+        
+        <div class="test-card">
+            <h3>4. Error Handling Tests</h3>
+            <button onclick="testInvalidFile()">Test Invalid File</button>
+            <button onclick="testLargeFile()">Test Large File</button>
+            <button onclick="test422Error()">Test 422 Error</button>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="results"></div>
+    </div>
+    
+    <div class="summary" id="summary" style="display: none;">
+        <h2>Test Summary</h2>
+        <div id="summaryContent"></div>
+    </div>
+    
+    <script>
+        let testResults = {
+            passed: 0,
+            failed: 0,
+            tests: []
+        };
+        
+        function log(message, type = 'info', testName = '') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            const timestamp = new Date().toLocaleTimeString();
+            div.innerHTML = `<strong>${timestamp}</strong>${testName ? ` [${testName}]` : ''}: ${message}`;
+            results.appendChild(div);
+            
+            // Update test results
+            if (testName && (type === 'success' || type === 'error')) {
+                testResults.tests.push({
+                    name: testName,
+                    result: type === 'success' ? 'passed' : 'failed',
+                    message: message,
+                    timestamp: timestamp
+                });
+                
+                if (type === 'success') {
+                    testResults.passed++;
+                } else {
+                    testResults.failed++;
+                }
+            }
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('summary').style.display = 'none';
+            testResults = { passed: 0, failed: 0, tests: [] };
+        }
+        
+        function showSummary() {
+            const summary = document.getElementById('summary');
+            const content = document.getElementById('summaryContent');
+            
+            const total = testResults.passed + testResults.failed;
+            const passRate = total > 0 ? ((testResults.passed / total) * 100).toFixed(1) : 0;
+            
+            content.innerHTML = `
+                <p><strong>Total Tests:</strong> ${total}</p>
+                <p><strong>Passed:</strong> <span style="color: #28a745">${testResults.passed}</span></p>
+                <p><strong>Failed:</strong> <span style="color: #dc3545">${testResults.failed}</span></p>
+                <p><strong>Pass Rate:</strong> ${passRate}%</p>
+                <hr>
+                <h3>Failed Tests:</h3>
+                ${testResults.tests
+                    .filter(t => t.result === 'failed')
+                    .map(t => `<p>❌ ${t.name}: ${t.message}</p>`)
+                    .join('') || '<p>All tests passed!</p>'}
+            `;
+            
+            summary.style.display = 'block';
+        }
+        
+        // Helper function to get auth token
+        function getToken() {
+            return localStorage.getItem('access_token');
+        }
+        
+        // Test implementations
+        async function testLogin() {
+            const testName = 'Login Test';
+            log('Starting login test...', 'info', testName);
+            
+            try {
+                const response = await fetch('/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'test@example.com',
+                        password: 'testpassword123'
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('refresh_token', data.refresh_token);
+                    log('Login successful', 'success', testName);
+                } else {
+                    log(`Login failed: ${response.status}`, 'error', testName);
+                }
+            } catch (error) {
+                log(`Login error: ${error.message}`, 'error', testName);
+            }
+        }
+        
+        async function testTokenRefresh() {
+            const testName = 'Token Refresh Test';
+            log('Testing token refresh...', 'info', testName);
+            
+            const refreshToken = localStorage.getItem('refresh_token');
+            if (!refreshToken) {
+                log('No refresh token found', 'error', testName);
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/v1/auth/refresh', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        refresh_token: refreshToken
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('access_token', data.access_token);
+                    log('Token refresh successful', 'success', testName);
+                } else {
+                    log(`Token refresh failed: ${response.status}`, 'error', testName);
+                }
+            } catch (error) {
+                log(`Token refresh error: ${error.message}`, 'error', testName);
+            }
+        }
+        
+        async function testUserProfile() {
+            const testName = 'User Profile Test';
+            log('Testing user profile endpoint...', 'info', testName);
+            
+            const token = getToken();
+            if (!token) {
+                log('No auth token found', 'error', testName);
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/v1/users/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    const user = await response.json();
+                    log(`User profile loaded: ${user.email}, Points: ${user.points_balance}`, 'success', testName);
+                } else {
+                    log(`Profile request failed: ${response.status}`, 'error', testName);
+                }
+            } catch (error) {
+                log(`Profile error: ${error.message}`, 'error', testName);
+            }
+        }
+        
+        async function testExtraction(mode) {
+            const testName = `${mode.charAt(0).toUpperCase() + mode.slice(1)} Extraction Test`;
+            log(`Testing ${mode} extraction...`, 'info', testName);
+            
+            const token = getToken();
+            if (!token) {
+                log('No auth token found', 'error', testName);
+                return;
+            }
+            
+            // Create test image
+            const canvas = document.createElement('canvas');
+            canvas.width = 200;
+            canvas.height = 200;
+            const ctx = canvas.getContext('2d');
+            
+            // Different patterns for different modes
+            if (mode === 'icon') {
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, 200, 200);
+                for (let i = 0; i < 2; i++) {
+                    for (let j = 0; j < 2; j++) {
+                        ctx.fillStyle = ['red', 'blue', 'green', 'yellow'][i * 2 + j];
+                        ctx.fillRect(i * 100 + 10, j * 100 + 10, 80, 80);
+                    }
+                }
+            } else {
+                ctx.fillStyle = mode === 'portrait' ? 'lightblue' : 'gray';
+                ctx.fillRect(0, 0, 200, 200);
+                ctx.fillStyle = mode === 'portrait' ? 'peachpuff' : 'red';
+                ctx.beginPath();
+                ctx.arc(100, 100, 60, 0, 2 * Math.PI);
+                ctx.fill();
+            }
+            
+            return new Promise((resolve) => {
+                canvas.toBlob(async (blob) => {
+                    const file = new File([blob], `test-${mode}.png`, { type: 'image/png' });
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('mode', mode);
+                    formData.append('export_formats', 'png,svg');
+                    
+                    if (mode === 'icon') {
+                        formData.append('grid_rows', '2');
+                        formData.append('grid_cols', '2');
+                    }
+                    
+                    try {
+                        const response = await fetch('/api/v1/extractions/', {
+                            method: 'POST',
+                            headers: { 'Authorization': `Bearer ${token}` },
+                            body: formData
+                        });
+                        
+                        if (response.ok) {
+                            const job = await response.json();
+                            log(`Extraction submitted successfully. Job ID: ${job.job_id}`, 'success', testName);
+                            resolve(true);
+                        } else {
+                            const error = await response.json();
+                            log(`Extraction failed: ${response.status} - ${JSON.stringify(error)}`, 'error', testName);
+                            resolve(false);
+                        }
+                    } catch (error) {
+                        log(`Extraction error: ${error.message}`, 'error', testName);
+                        resolve(false);
+                    }
+                });
+            });
+        }
+        
+        async function testIconExtraction() {
+            await testExtraction('icon');
+        }
+        
+        async function testObjectExtraction() {
+            await testExtraction('object');
+        }
+        
+        async function testPortraitExtraction() {
+            await testExtraction('portrait');
+        }
+        
+        async function testPointsDeduction() {
+            const testName = 'Points Deduction Test';
+            log('Testing points deduction...', 'info', testName);
+            
+            const token = getToken();
+            if (!token) {
+                log('No auth token found', 'error', testName);
+                return;
+            }
+            
+            try {
+                // Get initial points
+                const response1 = await fetch('/api/v1/users/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (!response1.ok) {
+                    log('Failed to get initial points', 'error', testName);
+                    return;
+                }
+                
+                const user1 = await response1.json();
+                const initialPoints = user1.points_balance;
+                log(`Initial points: ${initialPoints}`, 'info');
+                
+                // Submit extraction
+                const canvas = document.createElement('canvas');
+                canvas.width = 100;
+                canvas.height = 100;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = 'blue';
+                ctx.fillRect(0, 0, 100, 100);
+                
+                canvas.toBlob(async (blob) => {
+                    const file = new File([blob], 'test.png', { type: 'image/png' });
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('mode', 'icon');
+                    
+                    const extractResponse = await fetch('/api/v1/extractions/', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` },
+                        body: formData
+                    });
+                    
+                    if (extractResponse.ok) {
+                        // Check points after extraction
+                        setTimeout(async () => {
+                            const response2 = await fetch('/api/v1/users/me', {
+                                headers: { 'Authorization': `Bearer ${token}` }
+                            });
+                            
+                            if (response2.ok) {
+                                const user2 = await response2.json();
+                                const finalPoints = user2.points_balance;
+                                
+                                if (finalPoints === initialPoints - 1) {
+                                    log(`Points correctly deducted: ${initialPoints} → ${finalPoints}`, 'success', testName);
+                                } else {
+                                    log(`Points not deducted correctly: ${initialPoints} → ${finalPoints}`, 'error', testName);
+                                }
+                            }
+                        }, 1000);
+                    } else {
+                        log('Extraction failed', 'error', testName);
+                    }
+                });
+            } catch (error) {
+                log(`Points test error: ${error.message}`, 'error', testName);
+            }
+        }
+        
+        async function testInsufficientPoints() {
+            const testName = 'Insufficient Points Test';
+            log('Testing insufficient points handling...', 'info', testName);
+            log('This test requires user to have 0 points', 'warning');
+            
+            // This would need a user with 0 points to test properly
+            log('Skipping - requires specific test user setup', 'warning', testName);
+        }
+        
+        async function testInvalidFile() {
+            const testName = 'Invalid File Test';
+            log('Testing invalid file handling...', 'info', testName);
+            
+            const token = getToken();
+            if (!token) {
+                log('No auth token found', 'error', testName);
+                return;
+            }
+            
+            const file = new File(['invalid content'], 'test.txt', { type: 'text/plain' });
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('mode', 'icon');
+            
+            try {
+                const response = await fetch('/api/v1/extractions/', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                
+                if (response.status === 400) {
+                    log('Invalid file correctly rejected', 'success', testName);
+                } else {
+                    log(`Unexpected response: ${response.status}`, 'error', testName);
+                }
+            } catch (error) {
+                log(`Test error: ${error.message}`, 'error', testName);
+            }
+        }
+        
+        async function testLargeFile() {
+            const testName = 'Large File Test';
+            log('Testing large file handling...', 'info', testName);
+            log('Creating 60MB test file...', 'warning');
+            
+            // This would create a very large file and might hang the browser
+            log('Skipping - would impact browser performance', 'warning', testName);
+        }
+        
+        async function test422Error() {
+            const testName = '422 Error Debug Test';
+            log('Testing 422 error scenario...', 'info', testName);
+            
+            const token = getToken();
+            if (!token) {
+                log('No auth token found', 'error', testName);
+                return;
+            }
+            
+            // Log token details
+            log(`Token: ${token.substring(0, 50)}...`, 'info');
+            
+            // Create minimal test
+            const canvas = document.createElement('canvas');
+            canvas.width = 100;
+            canvas.height = 100;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'purple';
+            ctx.fillRect(0, 0, 100, 100);
+            
+            canvas.toBlob(async (blob) => {
+                const file = new File([blob], 'test-422.png', { type: 'image/png' });
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('mode', 'object');
+                formData.append('export_formats', 'png,svg');
+                
+                try {
+                    const response = await fetch('/api/v1/extractions/', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` },
+                        body: formData
+                    });
+                    
+                    if (response.ok) {
+                        log('No 422 error - request succeeded', 'success', testName);
+                    } else if (response.status === 422) {
+                        const error = await response.json();
+                        log(`Got 422 error as expected: ${JSON.stringify(error)}`, 'warning', testName);
+                        
+                        // If we're getting 422, it might be the expected behavior
+                        if (error.detail && typeof error.detail === 'string' && error.detail.includes('Insufficient points')) {
+                            log('422 is due to insufficient points - this is correct behavior', 'success', testName);
+                        } else {
+                            log('422 error is unexpected', 'error', testName);
+                        }
+                    } else {
+                        log(`Unexpected status: ${response.status}`, 'error', testName);
+                    }
+                } catch (error) {
+                    log(`Request error: ${error.message}`, 'error', testName);
+                }
+            });
+        }
+        
+        async function runAllTests() {
+            clearResults();
+            log('Starting comprehensive test suite...', 'info');
+            
+            // Run tests in sequence
+            await testLogin();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testTokenRefresh();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testUserProfile();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testIconExtraction();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testObjectExtraction();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testPortraitExtraction();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await testPointsDeduction();
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            
+            await testInvalidFile();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            await test422Error();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            log('Test suite completed!', 'info');
+            showSummary();
+        }
+        
+        // Initial status check
+        window.onload = () => {
+            const token = getToken();
+            if (token) {
+                log(`Auth token found: ${token.substring(0, 20)}...`, 'info');
+            } else {
+                log('No auth token found. Please login first.', 'warning');
+            }
+        };
+    </script>
+</body>
+</html>

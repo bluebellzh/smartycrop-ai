@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Proxy Issue</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 3px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        button { padding: 8px 16px; margin: 5px; cursor: pointer; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>Debug Proxy Issue</h1>
+    
+    <button onclick="testThroughProxy()">Test Through Proxy (Port 3000)</button>
+    <button onclick="testDirectAPI()">Test Direct API (Port 8000)</button>
+    <button onclick="testAxiosLibrary()">Test with Axios Library</button>
+    
+    <div id="status"></div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        function log(message, type = 'info') {
+            const status = document.getElementById('status');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong>: ${message}`;
+            status.appendChild(div);
+        }
+        
+        async function testThroughProxy() {
+            const token = localStorage.getItem('access_token');
+            log('Testing through Vite proxy at localhost:3000...', 'info');
+            
+            try {
+                // First test if the proxy path works
+                const healthResponse = await fetch('http://localhost:3000/api/v1/health');
+                if (healthResponse.ok) {
+                    log('✅ Proxy health check OK', 'success');
+                } else {
+                    log(`❌ Proxy health check failed: ${healthResponse.status}`, 'error');
+                }
+                
+                // Test extraction through proxy
+                const formData = new FormData();
+                const blob = new Blob(['test'], { type: 'image/png' });
+                formData.append('file', blob, 'test.png');
+                formData.append('mode', 'icon');
+                
+                const response = await fetch('http://localhost:3000/api/v1/extractions/', {
+                    method: 'POST',
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                    body: formData
+                });
+                
+                log(`Proxy extraction response: ${response.status} ${response.statusText}`, response.ok ? 'success' : 'error');
+            } catch (error) {
+                log(`❌ Proxy test error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testDirectAPI() {
+            const token = localStorage.getItem('access_token');
+            log('Testing direct API at localhost:8000...', 'info');
+            
+            try {
+                // Test health directly
+                const healthResponse = await fetch('http://localhost:8000/api/v1/health');
+                if (healthResponse.ok) {
+                    log('✅ Direct health check OK', 'success');
+                } else {
+                    log(`❌ Direct health check failed: ${healthResponse.status}`, 'error');
+                }
+                
+                // Test extraction directly
+                const formData = new FormData();
+                const blob = new Blob(['test'], { type: 'image/png' });
+                formData.append('file', blob, 'test.png');
+                formData.append('mode', 'icon');
+                
+                const response = await fetch('http://localhost:8000/api/v1/extractions/', {
+                    method: 'POST',
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                    body: formData
+                });
+                
+                log(`Direct extraction response: ${response.status} ${response.statusText}`, response.ok ? 'success' : 'error');
+            } catch (error) {
+                log(`❌ Direct test error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testAxiosLibrary() {
+            const token = localStorage.getItem('access_token');
+            log('Testing with axios library configuration...', 'info');
+            
+            // Create axios instance like in the app
+            const api = axios.create({
+                baseURL: 'http://localhost:8000/api/v1',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+            
+            // Add auth interceptor
+            api.interceptors.request.use(
+                (config) => {
+                    if (token) {
+                        config.headers.Authorization = `Bearer ${token}`;
+                    }
+                    return config;
+                },
+                (error) => Promise.reject(error)
+            );
+            
+            try {
+                // Test extraction with axios
+                const formData = new FormData();
+                const blob = new Blob(['test'], { type: 'image/png' });
+                formData.append('file', blob, 'test.png');
+                formData.append('mode', 'icon');
+                
+                log(`Axios baseURL: ${api.defaults.baseURL}`, 'info');
+                log(`Request will go to: ${api.defaults.baseURL}/extractions/`, 'info');
+                
+                const response = await api.post('/extractions/', formData);
+                log(`✅ Axios extraction response: ${response.status}`, 'success');
+            } catch (error) {
+                log(`❌ Axios test error: ${error.message} - ${error.response?.status}`, 'error');
+                if (error.response) {
+                    log(`Response details: ${JSON.stringify(error.response.data)}`, 'error');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

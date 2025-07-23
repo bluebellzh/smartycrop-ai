@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>422 Error Detailed Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 1000px; margin: 0 auto; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 3px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .warning { background: #fff3cd; color: #856404; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; font-size: 16px; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow: auto; white-space: pre-wrap; }
+        .section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .code { font-family: monospace; background: #f0f0f0; padding: 2px 5px; }
+    </style>
+</head>
+<body>
+    <h1>422 Error Detailed Test</h1>
+    
+    <p>Open at: <code>http://localhost:3000/test-422-detailed.html</code></p>
+    
+    <div class="section">
+        <h2>Test Without Authentication</h2>
+        <button onclick="testWithoutAuth()">Test Anonymous Extraction</button>
+    </div>
+    
+    <div class="section">
+        <h2>Test With Authentication</h2>
+        <p>Current Token: <span class="code" id="tokenPreview">None</span></p>
+        <button onclick="testWithAuth()">Test Authenticated Extraction</button>
+        <button onclick="refreshToken()">Refresh Token</button>
+    </div>
+    
+    <div class="section">
+        <h2>Request Details</h2>
+        <pre id="requestDetails"></pre>
+    </div>
+    
+    <div class="section">
+        <h2>Response Details</h2>
+        <pre id="responseDetails"></pre>
+    </div>
+    
+    <div class="section">
+        <h2>Log</h2>
+        <div id="log"></div>
+    </div>
+    
+    <script>
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong>: ${message}`;
+            logDiv.appendChild(div);
+        }
+        
+        function updateTokenPreview() {
+            const token = localStorage.getItem('access_token');
+            const preview = token ? `${token.substring(0, 20)}...${token.substring(token.length - 10)}` : 'None';
+            document.getElementById('tokenPreview').textContent = preview;
+        }
+        
+        async function testWithoutAuth() {
+            log('Testing extraction without authentication...', 'info');
+            await performExtraction(null);
+        }
+        
+        async function testWithAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                log('No token found. Please login first.', 'error');
+                return;
+            }
+            log('Testing extraction with authentication...', 'info');
+            await performExtraction(token);
+        }
+        
+        async function performExtraction(token) {
+            // Create test image
+            const canvas = document.createElement('canvas');
+            canvas.width = 100;
+            canvas.height = 100;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'blue';
+            ctx.fillRect(0, 0, 100, 100);
+            
+            return new Promise((resolve) => {
+                canvas.toBlob(async (blob) => {
+                    const file = new File([blob], 'test-422.png', { type: 'image/png' });
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('mode', 'object');
+                    formData.append('export_formats', 'png,svg');
+                    
+                    // Show request details
+                    const requestInfo = {
+                        url: '/api/v1/extractions/',
+                        method: 'POST',
+                        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                        body: {
+                            file: 'test-422.png (100x100 PNG)',
+                            mode: 'object',
+                            export_formats: 'png,svg'
+                        }
+                    };
+                    document.getElementById('requestDetails').textContent = JSON.stringify(requestInfo, null, 2);
+                    
+                    try {
+                        const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+                        const response = await fetch('/api/v1/extractions/', {
+                            method: 'POST',
+                            headers: headers,
+                            body: formData
+                        });
+                        
+                        // Get response details
+                        const responseInfo = {
+                            status: response.status,
+                            statusText: response.statusText,
+                            headers: {}
+                        };
+                        
+                        // Copy relevant headers
+                        for (const [key, value] of response.headers.entries()) {
+                            responseInfo.headers[key] = value;
+                        }
+                        
+                        // Get response body
+                        let responseBody;
+                        const contentType = response.headers.get('content-type');
+                        if (contentType && contentType.includes('application/json')) {
+                            responseBody = await response.json();
+                        } else {
+                            responseBody = await response.text();
+                        }
+                        
+                        responseInfo.body = responseBody;
+                        
+                        // Display response details
+                        document.getElementById('responseDetails').textContent = JSON.stringify(responseInfo, null, 2);
+                        
+                        if (response.ok) {
+                            log(`✅ Success! Status: ${response.status}`, 'success');
+                            if (responseBody.job_id) {
+                                log(`Job ID: ${responseBody.job_id}`, 'info');
+                            }
+                        } else {
+                            log(`❌ Failed! Status: ${response.status} ${response.statusText}`, 'error');
+                            if (responseBody.detail) {
+                                if (Array.isArray(responseBody.detail)) {
+                                    log('Validation errors:', 'error');
+                                    responseBody.detail.forEach(err => {
+                                        log(`  - ${err.loc.join('.')}: ${err.msg} (${err.type})`, 'error');
+                                    });
+                                } else {
+                                    log(`Error: ${responseBody.detail}`, 'error');
+                                }
+                            }
+                        }
+                        
+                        resolve();
+                    } catch (error) {
+                        log(`❌ Request error: ${error.message}`, 'error');
+                        document.getElementById('responseDetails').textContent = `Error: ${error.message}`;
+                        resolve();
+                    }
+                });
+            });
+        }
+        
+        async function refreshToken() {
+            const refreshToken = localStorage.getItem('refresh_token');
+            if (!refreshToken) {
+                log('No refresh token found', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/v1/auth/refresh', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refresh_token: refreshToken })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('access_token', data.access_token);
+                    log('✅ Token refreshed successfully', 'success');
+                    updateTokenPreview();
+                } else {
+                    log('❌ Failed to refresh token', 'error');
+                }
+            } catch (error) {
+                log(`❌ Refresh error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Initial setup
+        window.onload = () => {
+            updateTokenPreview();
+        };
+    </script>
+</body>
+</html>

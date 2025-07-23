@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Points Deduction on Completion</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 3px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .warning { background: #fff3cd; color: #856404; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; font-size: 16px; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow: auto; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        h1 { color: #333; }
+        .points-display { font-size: 24px; font-weight: bold; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>Test: Points Deduction Only on Completion</h1>
+    
+    <p>Open at: <code>http://localhost:3000/test-points-deduction.html</code></p>
+    
+    <div class="test-section">
+        <h2>Current Status</h2>
+        <div class="points-display">Points Balance: <span id="pointsBalance">-</span></div>
+        <button onclick="refreshPoints()">🔄 Refresh Points</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Extraction</h2>
+        <button onclick="testExtraction()">🚀 Submit Test Extraction</button>
+        <div id="jobStatus" style="margin-top: 10px;"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Log</h2>
+        <div id="log"></div>
+    </div>
+    
+    <script>
+        let currentJobId = null;
+        let statusCheckInterval = null;
+        
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong>: ${message}`;
+            logDiv.appendChild(div);
+        }
+        
+        async function refreshPoints() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                log('No auth token found. Please login first.', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/v1/users/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    const user = await response.json();
+                    document.getElementById('pointsBalance').textContent = user.points_balance;
+                    log(`Points balance: ${user.points_balance}`, 'info');
+                    return user.points_balance;
+                } else {
+                    log('Failed to get user info', 'error');
+                }
+            } catch (error) {
+                log(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testExtraction() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                log('No auth token found. Please login first.', 'error');
+                return;
+            }
+            
+            // Get initial points
+            const initialPoints = await refreshPoints();
+            if (initialPoints === undefined) return;
+            
+            log('Creating test image...', 'info');
+            
+            // Create test image
+            const canvas = document.createElement('canvas');
+            canvas.width = 200;
+            canvas.height = 200;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'purple';
+            ctx.fillRect(0, 0, 200, 200);
+            ctx.fillStyle = 'yellow';
+            ctx.beginPath();
+            ctx.arc(100, 100, 50, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            canvas.toBlob(async (blob) => {
+                const file = new File([blob], 'test-points.png', { type: 'image/png' });
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('mode', 'object');
+                formData.append('export_formats', 'png');
+                
+                log('Submitting extraction...', 'info');
+                
+                try {
+                    const response = await fetch('/api/v1/extractions/', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` },
+                        body: formData
+                    });
+                    
+                    if (response.ok) {
+                        const job = await response.json();
+                        currentJobId = job.job_id;
+                        log(`✅ Extraction submitted! Job ID: ${currentJobId}`, 'success');
+                        
+                        // Check points immediately
+                        setTimeout(async () => {
+                            const pointsAfterSubmit = await refreshPoints();
+                            if (pointsAfterSubmit === initialPoints) {
+                                log('✅ Good: Points not deducted immediately', 'success');
+                            } else {
+                                log(`❌ ERROR: Points deducted immediately! Was ${initialPoints}, now ${pointsAfterSubmit}`, 'error');
+                            }
+                            
+                            // Start monitoring job status
+                            log('Monitoring job status...', 'info');
+                            monitorJobStatus(token, currentJobId, initialPoints);
+                        }, 1000);
+                        
+                    } else {
+                        const error = await response.json();
+                        log(`❌ Extraction failed: ${response.status} - ${JSON.stringify(error)}`, 'error');
+                    }
+                } catch (error) {
+                    log(`❌ Request error: ${error.message}`, 'error');
+                }
+            });
+        }
+        
+        async function monitorJobStatus(token, jobId, initialPoints) {
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+            }
+            
+            let checkCount = 0;
+            statusCheckInterval = setInterval(async () => {
+                checkCount++;
+                
+                try {
+                    const response = await fetch(`/api/v1/extractions/${jobId}`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    
+                    if (response.ok) {
+                        const job = await response.json();
+                        document.getElementById('jobStatus').innerHTML = 
+                            `<div class="status info">Job Status: ${job.status} (Check #${checkCount})</div>`;
+                        
+                        if (job.status === 'completed' || job.status === 'failed') {
+                            clearInterval(statusCheckInterval);
+                            
+                            // Check final points
+                            setTimeout(async () => {
+                                const finalPoints = await refreshPoints();
+                                
+                                if (job.status === 'completed') {
+                                    log('✅ Job completed!', 'success');
+                                    if (finalPoints === initialPoints - 1) {
+                                        log(`✅ SUCCESS: Points correctly deducted after completion! ${initialPoints} → ${finalPoints}`, 'success');
+                                    } else {
+                                        log(`❌ ERROR: Points not deducted correctly. Expected ${initialPoints - 1}, got ${finalPoints}`, 'error');
+                                    }
+                                } else {
+                                    log('❌ Job failed!', 'error');
+                                    if (finalPoints === initialPoints) {
+                                        log(`✅ SUCCESS: Points not deducted for failed job! Still ${finalPoints}`, 'success');
+                                    } else {
+                                        log(`❌ ERROR: Points changed for failed job. Was ${initialPoints}, now ${finalPoints}`, 'error');
+                                    }
+                                }
+                            }, 1000);
+                        }
+                    }
+                } catch (error) {
+                    log(`Status check error: ${error.message}`, 'error');
+                }
+            }, 2000);
+        }
+        
+        // Initial load
+        window.onload = () => {
+            refreshPoints();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test JWT Fix</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 3px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        button { padding: 8px 16px; margin: 5px; cursor: pointer; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>Test JWT Token Fix</h1>
+    
+    <p>Open at: http://localhost:3000/test-jwt-fix.html</p>
+    
+    <button onclick="testAuthAndExtraction()">Test Auth + Extraction</button>
+    
+    <div id="status"></div>
+    
+    <script>
+        function log(message, type = 'info') {
+            const status = document.getElementById('status');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong>: ${message}`;
+            status.appendChild(div);
+        }
+        
+        async function testAuthAndExtraction() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                log('No token found. Please login first.', 'error');
+                return;
+            }
+            
+            log(`Token found: ${token.substring(0, 30)}...`, 'info');
+            
+            // First test authentication
+            try {
+                const authResponse = await fetch('/api/v1/users/me', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (authResponse.ok) {
+                    const user = await authResponse.json();
+                    log(`✅ Authentication successful!`, 'success');
+                    log(`User: ${user.email}`, 'info');
+                    log(`Points before: ${user.points_balance}`, 'info');
+                    
+                    // Now test extraction
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 100;
+                    canvas.height = 100;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = 'green';
+                    ctx.fillRect(0, 0, 100, 100);
+                    
+                    canvas.toBlob(async (blob) => {
+                        const file = new File([blob], 'test.png', { type: 'image/png' });
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        formData.append('mode', 'object');
+                        formData.append('export_formats', 'png,svg');
+                        
+                        const extractResponse = await fetch('/api/v1/extractions/', {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': `Bearer ${token}`
+                            },
+                            body: formData
+                        });
+                        
+                        if (extractResponse.ok) {
+                            const job = await extractResponse.json();
+                            log(`✅ Extraction successful! Job ID: ${job.job_id}`, 'success');
+                            
+                            // Check points after
+                            setTimeout(async () => {
+                                const authResponse2 = await fetch('/api/v1/users/me', {
+                                    headers: {
+                                        'Authorization': `Bearer ${token}`
+                                    }
+                                });
+                                if (authResponse2.ok) {
+                                    const user2 = await authResponse2.json();
+                                    log(`Points after: ${user2.points_balance} (should be ${user.points_balance - 1})`, 'info');
+                                    
+                                    if (user2.points_balance === user.points_balance - 1) {
+                                        log('✅ COMPLETE SUCCESS! Points were deducted correctly.', 'success');
+                                    } else {
+                                        log('⚠️ Points were not deducted', 'error');
+                                    }
+                                }
+                            }, 1000);
+                        } else {
+                            log(`❌ Extraction failed: ${extractResponse.status}`, 'error');
+                            const error = await extractResponse.json();
+                            log(`Error: ${JSON.stringify(error, null, 2)}`, 'error');
+                        }
+                    });
+                } else {
+                    log(`❌ Authentication failed: ${authResponse.status}`, 'error');
+                    const error = await authResponse.json();
+                    log(`Error: ${JSON.stringify(error, null, 2)}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Request error: ${error.message}`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

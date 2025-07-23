@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Exact Frontend Request</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 3px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        button { padding: 8px 16px; margin: 5px; cursor: pointer; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow: auto; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <h1>Test Exact Frontend Request</h1>
+    
+    <p>Open at: http://localhost:3000/test-exact-frontend.html</p>
+    
+    <button onclick="testWithAxios()">Test with Axios (like frontend)</button>
+    <button onclick="testWithFetch()">Test with Fetch</button>
+    
+    <div id="status"></div>
+    
+    <script>
+        function log(message, type = 'info') {
+            const status = document.getElementById('status');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong>: ${message}`;
+            status.appendChild(div);
+        }
+        
+        async function testWithAxios() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                log('No token found. Please login first.', 'error');
+                return;
+            }
+            
+            // Create axios instance exactly like frontend
+            const api = axios.create({
+                baseURL: 'http://localhost:8000/api/v1',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+            
+            // Add auth interceptor
+            api.interceptors.request.use(
+                (config) => {
+                    config.headers.Authorization = `Bearer ${token}`;
+                    return config;
+                },
+                (error) => Promise.reject(error)
+            );
+            
+            // Create test image
+            const canvas = document.createElement('canvas');
+            canvas.width = 100;
+            canvas.height = 100;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'blue';
+            ctx.fillRect(0, 0, 100, 100);
+            
+            canvas.toBlob(async (blob) => {
+                const file = new File([blob], 'test.png', { type: 'image/png' });
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('mode', 'object');
+                formData.append('export_formats', 'png,svg');
+                
+                log('Testing with axios (exactly like frontend)...', 'info');
+                log(`Token: ${token.substring(0, 20)}...`, 'info');
+                
+                try {
+                    const response = await api.post('/extractions/', formData, {
+                        headers: {
+                            // Let axios handle content-type for FormData
+                        }
+                    });
+                    
+                    log(`✅ Success! Job ID: ${response.data.job_id}`, 'success');
+                } catch (error) {
+                    log(`❌ Error: ${error.message}`, 'error');
+                    if (error.response) {
+                        log(`Status: ${error.response.status}`, 'error');
+                        log(`Response: ${JSON.stringify(error.response.data, null, 2)}`, 'error');
+                        
+                        // Check if it's a validation error
+                        if (error.response.status === 422 && error.response.data.detail) {
+                            log('Validation errors:', 'error');
+                            if (Array.isArray(error.response.data.detail)) {
+                                error.response.data.detail.forEach(err => {
+                                    log(`  - ${err.loc?.join('.')}: ${err.msg}`, 'error');
+                                });
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function testWithFetch() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                log('No token found. Please login first.', 'error');
+                return;
+            }
+            
+            // Create test image
+            const canvas = document.createElement('canvas');
+            canvas.width = 100;
+            canvas.height = 100;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'red';
+            ctx.fillRect(0, 0, 100, 100);
+            
+            canvas.toBlob(async (blob) => {
+                const file = new File([blob], 'test.png', { type: 'image/png' });
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('mode', 'object');
+                formData.append('export_formats', 'png,svg');
+                
+                log('Testing with fetch...', 'info');
+                
+                try {
+                    const response = await fetch('/api/v1/extractions/', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: formData
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        log(`✅ Success! Job ID: ${data.job_id}`, 'success');
+                    } else {
+                        log(`❌ Error: ${response.status} ${response.statusText}`, 'error');
+                        log(`Response: ${JSON.stringify(data, null, 2)}`, 'error');
+                    }
+                } catch (error) {
+                    log(`❌ Request error: ${error.message}`, 'error');
+                }
+            });
+        }
+        
+        // Log current token on load
+        const token = localStorage.getItem('access_token');
+        log(`Current token: ${token ? token.substring(0, 20) + '...' : 'NOT FOUND'}`, token ? 'info' : 'error');
+    </script>
+</body>
+</html>
