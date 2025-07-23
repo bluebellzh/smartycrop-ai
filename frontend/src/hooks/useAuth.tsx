@@ -25,6 +25,7 @@ interface AuthContextType {
   loginWithApple: () => void;
   logout: () => Promise<void>;
   refreshToken: () => Promise<void>;
+  refreshUser: () => Promise<User>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -63,6 +64,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Function to refresh user data (e.g., after points are spent)
+  const refreshUser = async () => {
+    try {
+      const response = await api.get('/users/me');
+      setUser(response.data);
+      return response.data;
+    } catch (error) {
+      console.error('Failed to refresh user data:', error);
+      throw error;
     }
   };
 
@@ -234,6 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginWithApple,
         logout,
         refreshToken,
+        refreshUser,
       }}
     >
       {children}

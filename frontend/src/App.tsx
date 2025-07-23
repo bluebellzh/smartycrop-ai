@@ -24,7 +24,7 @@ type AppStep = 'mode' | 'upload' | 'configure' | 'processing' | 'background' | '
 
 export default function App() {
   const { t } = useTranslation()
-  const { user, logout } = useAuth()
+  const { user, logout, refreshUser } = useAuth()
   const [currentStep, setCurrentStep] = useState<AppStep>('mode')
   const [processingMode, setProcessingMode] = useState<ProcessingMode>(ProcessingMode.ICON_EXTRACTION)
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
@@ -140,6 +140,16 @@ export default function App() {
         const results = await getJobResults(extractionJob.jobId)
         console.log('Got results:', results)
         setExtractionResult(results)
+        
+        // Refresh user data to update points balance after successful extraction
+        if (user) {
+          try {
+            await refreshUser()
+            console.log('User points refreshed after extraction')
+          } catch (error) {
+            console.error('Failed to refresh user points:', error)
+          }
+        }
         
         // Skip background selection for icon extraction mode
         if (processingMode === ProcessingMode.ICON_EXTRACTION) {
