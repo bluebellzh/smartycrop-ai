@@ -198,7 +198,7 @@ def _process_extraction_sync(
             # Deduct points after successful completion
             if job_data.get("user_id"):
                 try:
-                    from app.models.database import User, Transaction, TransactionType
+                    from app.models.database import User, PointsTransaction
                     from uuid import UUID
                     
                     user_id = UUID(job_data["user_id"])
@@ -209,9 +209,9 @@ def _process_extraction_sync(
                         user.points_balance -= 1
                         
                         # Create transaction record
-                        transaction = Transaction(
+                        transaction = PointsTransaction(
                             user_id=user_id,
-                            type=TransactionType.USAGE,
+                            type="usage",
                             amount=-1,
                             description=f"Icon extraction - {mode} mode",
                             metadata={"job_id": str(job_id)},
