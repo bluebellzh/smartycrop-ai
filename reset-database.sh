@@ -54,9 +54,9 @@ echo "3. Creating fresh database..."
 docker-compose -f $COMPOSE_FILE exec -T postgres psql -U postgres -c "CREATE DATABASE iconextractor;" || true
 
 # Step 3: Run init script if exists
-if [ -f "init-db.sql" ]; then
-    echo "4. Running init-db.sql..."
-    docker-compose -f $COMPOSE_FILE exec -T postgres psql -U postgres -d iconextractor < init-db.sql || true
+if [ -f "init-db-v2.sql" ]; then
+    echo "4. Running init-db-v2.sql..."
+    docker-compose -f $COMPOSE_FILE exec -T postgres psql -U postgres -d iconextractor < init-db-v2.sql || true
 fi
 
 # Step 4: Run migrations

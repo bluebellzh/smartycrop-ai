@@ -63,7 +63,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=422,
         content={
-            "detail": exc.errors(),
+            "detail": [
+                {
+                    "loc": err.get("loc", []),
+                    "msg": str(err.get("msg", "")),
+                    "type": str(err.get("type", ""))
+                }
+                for err in exc.errors()
+            ],
             "body": str(exc.body) if hasattr(exc, 'body') else None
         }
     )

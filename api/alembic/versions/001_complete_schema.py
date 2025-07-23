@@ -5,7 +5,7 @@ Revises:
 Create Date: 2025-07-22 14:45:00.000000
 
 This migration creates the complete database schema in one step.
-It matches the schema defined in init-db.sql.
+It matches the schema defined in init-db-v2.sql.
 """
 from alembic import op
 import sqlalchemy as sa

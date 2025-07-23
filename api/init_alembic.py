@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Initialize alembic version table if database already has schema from init-db.sql"""
+"""Initialize alembic version table if database already has schema from init-db-v2.sql"""
 
 import asyncio
 import os
@@ -36,7 +36,7 @@ async def init_alembic():
             extraction_jobs_exists = result.scalar()
             
             if extraction_jobs_exists:
-                print("Database already has schema from init-db.sql")
+                print("Database already has schema from init-db-v2.sql")
                 print("Creating alembic_version table and marking migration as complete...")
                 
                 # Create alembic version table
