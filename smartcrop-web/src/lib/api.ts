@@ -138,7 +138,9 @@ export class APIClient {
       throw new Error(error.detail || `HTTP error! status: ${response.status}`)
     }
 
-    return response.json()
+    const data = await response.json()
+    // The API returns the job info directly, not nested in a response object
+    return data
   }
 
   async getExtractionStatus(jobId: string) {

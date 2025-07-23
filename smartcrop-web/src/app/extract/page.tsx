@@ -48,7 +48,7 @@ const modeOptions: ModeOption[] = [
 export default function ExtractPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user, refreshUser } = useAuth()
+  const { user } = useAuth()
   const initialMode = (searchParams.get('mode') as ProcessingMode) || 'object'
   
   const [selectedMode, setSelectedMode] = useState<ProcessingMode>(initialMode)
@@ -99,7 +99,8 @@ export default function ExtractPage() {
       }
       formData.append('mode', modeMapping[selectedMode])
       
-      // Add default grid config for icon mode
+      // For icon mode, we'll submit with default grid for now
+      // In a real app, you'd show the grid config first
       if (selectedMode === 'icon') {
         formData.append('grid_rows', '4')
         formData.append('grid_cols', '4')
@@ -107,13 +108,16 @@ export default function ExtractPage() {
 
       const response = await apiClient.createExtraction(formData)
       
-      // Refresh user data to update points balance
-      if (user) {
-        refreshUser()
+      // Store job data in session storage
+      const jobData = {
+        jobId: response.job_id,
+        mode: selectedMode,
+        previewUrl
       }
+      sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
       
-      // Navigate to processing page with job ID
-      router.push(`/extract/processing/${response.job_id}`)
+      // Navigate to processing
+      router.push(`/extract/${selectedMode}/processing`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start processing')
       setIsProcessing(false)
