@@ -10,6 +10,7 @@ import { Upload, Grid3X3, User, Package, Sparkles, ArrowLeft, FileImage, Info } 
 import { useDropzone } from 'react-dropzone'
 import { apiClient } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
+import { UserMenu } from '@/components/shared/UserMenu'
 
 type ProcessingMode = 'icon' | 'portrait' | 'object'
 
@@ -140,6 +141,11 @@ export default function ExtractPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-4">
+      {/* Fixed Top Right Avatar */}
+      <div className="fixed top-6 right-6 z-50">
+        <UserMenu />
+      </div>
+      
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <motion.div
@@ -156,7 +162,7 @@ export default function ExtractPage() {
             Back to Home
           </Button>
           
-          <div className="flex items-center justify-between">
+          <div className="flex items-center">
             <div>
               <div className="flex items-center gap-3 mb-2">
                 <Sparkles className="h-8 w-8 text-indigo-600" />
@@ -164,18 +170,6 @@ export default function ExtractPage() {
               </div>
               <p className="text-gray-600">Select processing mode and upload your image</p>
             </div>
-            
-            {/* User Points Display */}
-            {user && (
-              <Card className="px-4 py-2 bg-gradient-to-r from-indigo-50 to-purple-50 border-indigo-200">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-indigo-600" />
-                  <span className="text-sm font-medium text-gray-700">
-                    {user.points_balance} points available
-                  </span>
-                </div>
-              </Card>
-            )}
           </div>
         </motion.div>
 

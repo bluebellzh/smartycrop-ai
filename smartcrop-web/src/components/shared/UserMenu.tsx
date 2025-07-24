@@ -31,48 +31,97 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="gap-2">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center text-white text-sm font-semibold">
-              {user.full_name?.[0] || user.email[0].toUpperCase()}
-            </div>
-            <div className="text-left">
-              <div className="text-sm font-medium">{user.full_name || user.email}</div>
-              <div className="text-xs text-gray-500 flex items-center gap-1">
-                <Sparkles className="h-3 w-3" />
-                {user.points_balance} points
+        <Button 
+          variant="ghost" 
+          className="h-auto p-3 rounded-2xl bg-white/80 backdrop-blur-sm border border-gray-200/60 shadow-lg hover:shadow-xl hover:bg-white/90 transition-all duration-300 group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-semibold shadow-lg">
+                {user.full_name?.[0] || user.email[0].toUpperCase()}
               </div>
+              <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 bg-green-400 rounded-full border-2 border-white shadow-sm"></div>
+            </div>
+            <div className="text-left min-w-0">
+              <div className="text-sm font-semibold text-gray-900 truncate max-w-32">
+                {user.full_name || user.email}
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-gray-600">
+                <div className="flex items-center gap-1 bg-gradient-to-r from-indigo-50 to-purple-50 px-2 py-0.5 rounded-full">
+                  <Sparkles className="h-3 w-3 text-indigo-500" />
+                  <span className="font-medium text-indigo-700">{user.points_balance}</span>
+                  <span className="text-indigo-600">points</span>
+                </div>
+              </div>
+            </div>
+            <div className="ml-1 opacity-60 group-hover:opacity-100 transition-opacity">
+              <svg className="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
             </div>
           </div>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>My Account</DropdownMenuLabel>
-        <DropdownMenuSeparator />
+      <DropdownMenuContent align="end" className="w-64 p-2 bg-white/95 backdrop-blur-md border border-gray-200/60 shadow-2xl rounded-2xl">
+        <div className="px-3 py-2 mb-2">
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-8 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-xs font-semibold">
+              {user.full_name?.[0] || user.email[0].toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-gray-900 truncate">
+                {user.full_name || user.email}
+              </div>
+              <div className="text-xs text-gray-500 truncate">
+                {user.email}
+              </div>
+            </div>
+          </div>
+        </div>
         
-        <DropdownMenuItem onClick={() => router.push('/dashboard')}>
-          <User className="mr-2 h-4 w-4" />
-          Dashboard
+        <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent mb-2"></div>
+        
+        <DropdownMenuItem onClick={() => router.push('/dashboard')} className="rounded-xl mb-1 hover:bg-indigo-50 focus:bg-indigo-50 transition-colors">
+          <div className="flex items-center gap-3 w-full py-1">
+            <div className="h-8 w-8 rounded-lg bg-indigo-100 flex items-center justify-center">
+              <User className="h-4 w-4 text-indigo-600" />
+            </div>
+            <span className="font-medium">Dashboard</span>
+          </div>
         </DropdownMenuItem>
         
-        <DropdownMenuItem onClick={() => router.push('/dashboard/points')}>
-          <CreditCard className="mr-2 h-4 w-4" />
-          Buy Points
-          <span className="ml-auto text-xs bg-gradient-to-r from-indigo-500 to-purple-500 text-white px-2 py-0.5 rounded-full">
-            {user.points_balance}
-          </span>
+        <DropdownMenuItem onClick={() => router.push('/dashboard/points')} className="rounded-xl mb-1 hover:bg-purple-50 focus:bg-purple-50 transition-colors">
+          <div className="flex items-center gap-3 w-full py-1">
+            <div className="h-8 w-8 rounded-lg bg-purple-100 flex items-center justify-center">
+              <CreditCard className="h-4 w-4 text-purple-600" />
+            </div>
+            <div className="flex-1">
+              <span className="font-medium">Buy Points</span>
+            </div>
+            <div className="bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-xs px-2 py-1 rounded-full font-semibold">
+              {user.points_balance}
+            </div>
+          </div>
         </DropdownMenuItem>
         
-        <DropdownMenuItem onClick={() => router.push('/dashboard/settings')}>
-          <Settings className="mr-2 h-4 w-4" />
-          Settings
+        <DropdownMenuItem onClick={() => router.push('/dashboard/settings')} className="rounded-xl mb-2 hover:bg-gray-50 focus:bg-gray-50 transition-colors">
+          <div className="flex items-center gap-3 w-full py-1">
+            <div className="h-8 w-8 rounded-lg bg-gray-100 flex items-center justify-center">
+              <Settings className="h-4 w-4 text-gray-600" />
+            </div>
+            <span className="font-medium">Settings</span>
+          </div>
         </DropdownMenuItem>
         
-        <DropdownMenuSeparator />
+        <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent mb-2"></div>
         
-        <DropdownMenuItem onClick={logout} className="text-red-600">
-          <LogOut className="mr-2 h-4 w-4" />
-          Sign Out
+        <DropdownMenuItem onClick={logout} className="rounded-xl hover:bg-red-50 focus:bg-red-50 transition-colors">
+          <div className="flex items-center gap-3 w-full py-1">
+            <div className="h-8 w-8 rounded-lg bg-red-100 flex items-center justify-center">
+              <LogOut className="h-4 w-4 text-red-600" />
+            </div>
+            <span className="font-medium text-red-600">Sign Out</span>
+          </div>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
