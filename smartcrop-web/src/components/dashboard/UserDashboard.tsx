@@ -10,6 +10,8 @@ import { TransactionHistory } from './TransactionHistory'
 import { AccountSettings } from './AccountSettings'
 import { DashboardSkeleton } from './SkeletonLoader'
 import { useAuth } from '@/contexts/AuthContext'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
 
 interface UserDashboardProps {
   user: User
@@ -17,6 +19,7 @@ interface UserDashboardProps {
 
 export function UserDashboard({ user: initialUser }: UserDashboardProps) {
   const { user, refreshUser } = useAuth()
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState('overview')
   const [isRefreshing, setIsRefreshing] = useState(false)
   
@@ -52,6 +55,15 @@ export function UserDashboard({ user: initialUser }: UserDashboardProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                onClick={() => router.push('/')}
+                className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
+              >
+                <span>←</span>
+                <span className="hidden sm:inline">Back to Home</span>
+              </Button>
+              <div className="h-6 w-px bg-gray-300"></div>
               <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
               {isRefreshing && (
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
