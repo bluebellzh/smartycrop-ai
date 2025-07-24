@@ -93,11 +93,19 @@ export default function App() {
         const job = await submitExtraction(fileToProcess, { rows: 1, cols: 1 }, processingMode)
         console.log('Direct processing job submitted:', job)
         console.log('Job type:', typeof job, 'Has jobId:', !!job?.jobId)
+        console.log('Job jobId value:', job?.jobId)
+        console.log('Job job_id value:', (job as any)?.job_id)
         setExtractionJob(job)
-        pollJobStatus(job.jobId, (updatedJob) => {
-          console.log('Direct processing job update:', updatedJob)
-          setExtractionJob(updatedJob)
-        })
+        
+        if (job && job.jobId) {
+          pollJobStatus(job.jobId, (updatedJob) => {
+            console.log('Direct processing job update:', updatedJob)
+            setExtractionJob(updatedJob)
+          })
+        } else {
+          console.error('Job submitted but no jobId found:', job)
+          toast.error('Failed to get job ID from server response')
+        }
       } catch (error) {
         console.error('Failed to submit job:', error)
         toast.error(t('errors.processingFailed'))
@@ -117,12 +125,20 @@ export default function App() {
       try {
         const jobConfig = config || { rows: 1, cols: 1 }
         const job = await submitExtraction(uploadedFile, jobConfig, processingMode)
+        console.log('Grid config job submitted:', job)
+        console.log('Job jobId value:', job?.jobId)
+        console.log('Job job_id value:', (job as any)?.job_id)
         setExtractionJob(job)
 
         // Start polling for job status
-        pollJobStatus(job.jobId, (updatedJob) => {
-          setExtractionJob(updatedJob)
-        })
+        if (job && job.jobId) {
+          pollJobStatus(job.jobId, (updatedJob) => {
+            setExtractionJob(updatedJob)
+          })
+        } else {
+          console.error('Job submitted but no jobId found:', job)
+          toast.error('Failed to get job ID from server response')
+        }
       } catch (error) {
         console.error('Failed to submit job:', error)
         toast.error(t('errors.processingFailed'))
@@ -139,7 +155,14 @@ export default function App() {
         console.log('Fetching results for job:', extractionJob.jobId)
         const results = await getJobResults(extractionJob.jobId)
         console.log('Got results:', results)
-        setExtractionResult(results)
+        
+        // Since the API might not return the mode, we need to preserve it from our local state
+        const resultsWithMode = {
+          ...results,
+          mode: processingMode
+        }
+        console.log('Results with mode:', resultsWithMode)
+        setExtractionResult(resultsWithMode)
         
         // Refresh user data to update points balance after successful extraction
         if (user) {

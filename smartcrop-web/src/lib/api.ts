@@ -20,8 +20,9 @@ interface AuthResponse {
   user: User
 }
 
-interface ExtractionJob {
-  job_id: string
+export interface ExtractionJob {
+  job_id?: string
+  jobId?: string
   status: string
   progress?: number
   message?: string
@@ -144,26 +145,237 @@ export class APIClient {
   }
 
   async getExtractionStatus(jobId: string) {
-    return this.request<ExtractionJob>(`/extractions/${jobId}`)
+    const response = await this.request<ExtractionJob>(`/extractions/${jobId}`)
+    // Normalize the response to always have jobId
+    return {
+      ...response,
+      jobId: response.jobId || response.job_id || jobId,
+      status: response.status || 'pending'
+    }
   }
 
   async getExtractionResults(jobId: string) {
-    return this.request<{
+    interface APIResponse {
       extracted_icons?: string[]
+      icons?: Array<{ 
+        downloadUrls?: { png?: string }, 
+        url?: string,
+        name?: string,
+        position?: { row: number, col: number }
+      } | string>
+      export_urls?: { png?: string }
+      processedImageUrl?: string
+      processedImage?: { url?: string }
+      processed_image_url?: string
       removed_background?: string
       result_url?: string
-    }>(`/extractions/${jobId}/results`)
+      final_image_url?: string
+      [key: string]: unknown
+    }
+    
+    const response = await this.request<APIResponse>(`/extractions/${jobId}/results`)
+    console.log('Raw API response:', response)
+    console.log('Export URLs in response:', response.export_urls)
+    console.log('Icons in response:', response.icons)
+    console.log('Extracted icons in response:', response.extracted_icons)
+    console.log('Job ID in response:', (response as { job_id?: string }).job_id)
+    
+    // The API might return results in different formats
+    // Let's normalize them here
+    
+    // For portrait/object modes, the result might be in export_urls or the first icon
+    let primaryImageUrl: string | undefined
+    
+    // For icon extraction, get the icon URLs first
+    let iconUrls: string[] | undefined
+    if (response.icons && response.icons.length > 0) {
+      console.log('Icons array:', response.icons)
+      console.log('First icon type:', typeof response.icons[0])
+      console.log('First icon value:', response.icons[0])
+      
+      iconUrls = response.icons.map(icon => {
+        if (typeof icon === 'string') return icon
+        if (typeof icon === 'object' && icon) {
+          // Handle both camelCase and snake_case
+          const url = (icon as any).download_url || icon.downloadUrls?.png || icon.url || ''
+          console.log('Extracted URL from icon:', url)
+          return url
+        }
+        return ''
+      }).filter((url: string) => url && url !== '')
+      
+      console.log('Processed iconUrls:', iconUrls)
+      
+      // If we have icon URLs and they're not empty, use the first one as primary
+      if (iconUrls.length > 0 && iconUrls[0] !== '') {
+        primaryImageUrl = iconUrls[0]
+        console.log('Using first icon URL as primary:', primaryImageUrl)
+      }
+    }
+    
+    // Check various possible locations for the processed image
+    // For portrait/object modes, prefer the icon URL over export_urls (which returns ZIP)
+    if (response.icons && response.icons.length > 0 && iconUrls && iconUrls.length > 0) {
+      // Use the icon URL for portrait/object modes
+      const firstIcon = response.icons[0]
+      if (typeof firstIcon === 'object' && firstIcon && 'download_url' in firstIcon) {
+        primaryImageUrl = (firstIcon as any).download_url
+        console.log('Using icon download_url for portrait/object mode:', primaryImageUrl)
+        
+        return {
+          extracted_icons: response.extracted_icons || iconUrls,
+          removed_background: primaryImageUrl,
+          result_url: primaryImageUrl,
+          export_urls: response.export_urls,
+          ...response
+        }
+      }
+    }
+    
+    // Only use export_urls.png if we don't have icon URLs (for backward compatibility)
+    if (!primaryImageUrl && response.export_urls?.png) {
+      primaryImageUrl = response.export_urls.png
+      console.log('Using export_urls.png as fallback:', primaryImageUrl)
+      
+      return {
+        extracted_icons: response.extracted_icons || iconUrls,
+        removed_background: primaryImageUrl,
+        result_url: primaryImageUrl,
+        export_urls: response.export_urls,
+        ...response
+      }
+    } else if (response.extracted_icons && response.extracted_icons.length > 0) {
+      // Check if extracted_icons contains the URL
+      const firstExtracted = response.extracted_icons[0]
+      if (firstExtracted && firstExtracted !== '') {
+        primaryImageUrl = firstExtracted
+        console.log('Using extracted_icons[0] as primary URL:', primaryImageUrl)
+      }
+    } else if (response.icons && response.icons.length > 0) {
+      const firstIcon = response.icons[0]
+      if (typeof firstIcon === 'object') {
+        primaryImageUrl = firstIcon.downloadUrls?.png || firstIcon.url
+        console.log('Using icon downloadUrls:', primaryImageUrl)
+      } else if (typeof firstIcon === 'string' && firstIcon) {
+        // If the icon is already a URL string
+        primaryImageUrl = firstIcon
+        console.log('Using icon string URL:', primaryImageUrl)
+      }
+    } else if (response.processedImageUrl) {
+      primaryImageUrl = response.processedImageUrl
+      console.log('Using processedImageUrl:', primaryImageUrl)
+    } else if (response.processedImage?.url) {
+      primaryImageUrl = response.processedImage.url
+      console.log('Using processedImage.url:', primaryImageUrl)
+    } else if (response.processed_image_url) {
+      primaryImageUrl = response.processed_image_url
+      console.log('Using processed_image_url:', primaryImageUrl)
+    }
+    
+    // Get the job ID for URL construction
+    const responseJobId = (response as { job_id?: string }).job_id
+    console.log('Job ID for URL construction:', responseJobId)
+    
+    // If we have a primaryImageUrl but it's a download URL, convert to storage URL
+    if (primaryImageUrl && primaryImageUrl.includes('/download/') && responseJobId) {
+      const baseUrl = 'http://localhost:8000/api/v1'
+      primaryImageUrl = `${baseUrl}/storage/local/results/${responseJobId}/result.png`
+      console.log('Converted download URL to storage URL:', primaryImageUrl)
+    }
+    
+    // If we still don't have a URL, construct storage URLs based on job_id
+    if (!primaryImageUrl && responseJobId) {
+      // Use storage endpoints for individual PNG images (not download endpoints which return ZIP)
+      const baseUrl = 'http://localhost:8000/api/v1'
+      // Try a generic result.png first, then specific names
+      primaryImageUrl = `${baseUrl}/storage/local/results/${responseJobId}/result.png`
+      console.log('Constructed generic storage URL:', primaryImageUrl)
+    }
+    
+    // Final validation of the URL
+    if (primaryImageUrl) {
+      console.log('Final primary image URL:', primaryImageUrl)
+    } else {
+      console.warn('No primary image URL could be determined from response')
+    }
+    
+    console.log('Primary image URL resolved to:', primaryImageUrl)
+    
+    return {
+      extracted_icons: response.extracted_icons || iconUrls,
+      removed_background: primaryImageUrl || response.removed_background,
+      result_url: primaryImageUrl || response.result_url || response.final_image_url,
+      export_urls: response.export_urls,
+      ...response
+    }
   }
 
   // Background removal endpoints
   async applyBackground(jobId: string, backgroundConfig: {
     type: string
-    value: string
+    value?: string
+    gradientStart?: string
+    gradientEnd?: string
+    gradientDirection?: string
+    patternType?: string
+    patternColor?: string
+    patternSize?: number
   }) {
-    return this.request<ExtractionJob>(`/extractions/${jobId}/background`, {
+    // Convert frontend BackgroundConfig to API format
+    const apiBackground: any = {
+      background_type: backgroundConfig.type
+    }
+    
+    // Map fields based on type
+    if (backgroundConfig.type === 'color') {
+      apiBackground.color = backgroundConfig.value
+    } else if (backgroundConfig.type === 'gradient') {
+      apiBackground.gradient = {
+        start_color: backgroundConfig.gradientStart,
+        end_color: backgroundConfig.gradientEnd,
+        direction: backgroundConfig.gradientDirection
+      }
+    } else if (backgroundConfig.type === 'pattern') {
+      apiBackground.pattern = {
+        pattern_type: backgroundConfig.patternType,
+        color: backgroundConfig.patternColor,
+        size: backgroundConfig.patternSize
+      }
+    }
+    
+    const payload = {
+      job_id: jobId,
+      background: apiBackground,
+      output_format: 'png',
+      quality: 95
+    }
+    
+    console.log('Sending background application request:', payload)
+    
+    return this.request<any>(`/extractions/apply-background`, {
       method: 'POST',
-      body: JSON.stringify(backgroundConfig),
+      body: JSON.stringify(payload),
     })
+  }
+
+  async applyBackgroundWithImage(jobId: string, formData: FormData) {
+    const headers: Record<string, string> = {}
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`
+    }
+
+    const response = await fetch(`${this.baseURL}/extractions/${jobId}/background`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    })
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: 'An error occurred' }))
+      throw new Error(error.detail || `HTTP error! status: ${response.status}`)
+    }
+
+    return response.json()
   }
 }
 

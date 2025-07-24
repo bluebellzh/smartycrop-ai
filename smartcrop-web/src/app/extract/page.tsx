@@ -112,12 +112,19 @@ export default function ExtractPage() {
       const jobData = {
         jobId: response.job_id,
         mode: selectedMode,
-        previewUrl
+        previewUrl,
+        uploadedFile: uploadedFile.name // Store filename for reference
       }
       sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
       
-      // Navigate to processing
-      router.push(`/extract/${selectedMode}/processing`)
+      // Navigate to appropriate step
+      if (selectedMode === 'icon') {
+        // For icon mode, go to grid configuration first
+        router.push(`/extract/${selectedMode}/grid`)
+      } else {
+        // For other modes, go directly to processing
+        router.push(`/extract/${selectedMode}/processing`)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start processing')
       setIsProcessing(false)
@@ -269,7 +276,7 @@ export default function ExtractPage() {
                       />
                     </div>
                     <p className="text-sm text-gray-600">
-                      {uploadedFile?.name} ({(uploadedFile?.size || 0 / 1024 / 1024).toFixed(2)} MB)
+                      {uploadedFile?.name} ({((uploadedFile?.size || 0) / 1024 / 1024).toFixed(2)} MB)
                     </p>
                     <Button
                       variant="outline"

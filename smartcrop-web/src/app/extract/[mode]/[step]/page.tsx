@@ -6,11 +6,13 @@ import { motion } from 'framer-motion'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { apiClient } from '@/lib/api'
+import { apiClient, type ExtractionJob } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
+import { AuthenticatedImage } from '@/components/AuthenticatedImage'
 import { 
   Sparkles, ArrowLeft, ArrowRight, Download, Grid3X3, 
-  Palette, CheckCircle, XCircle, RefreshCw, Loader2 
+  Palette, CheckCircle, XCircle, RefreshCw, Loader2,
+  Upload, FileImage
 } from 'lucide-react'
 
 interface StepPageProps {
@@ -63,60 +65,207 @@ export default function StepPage({ params }: StepPageProps) {
     progress?: number
     message?: string
   } | null>(null)
-  const [backgroundType, setBackgroundType] = useState<'transparent' | 'color' | 'image'>('transparent')
+  type BackgroundType = 'transparent' | 'color' | 'gradient' | 'pattern' | 'image'
+  const [backgroundType, setBackgroundType] = useState<BackgroundType>('transparent')
   const [backgroundColor, setBackgroundColor] = useState('#FFFFFF')
+  const [gradientConfig, setGradientConfig] = useState({
+    start: '#FF6B6B',
+    end: '#4ECDC4',
+    direction: 'vertical' as 'vertical' | 'horizontal' | 'diagonal'
+  })
+  const [patternConfig, setPatternConfig] = useState({
+    type: 'stripes' as 'stripes' | 'dots' | 'grid',
+    color: '#E0E0E0',
+    size: 20
+  })
+  const [backgroundImage, setBackgroundImage] = useState<File | null>(null)
+  const [backgroundImageUrl, setBackgroundImageUrl] = useState<string>('')
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false)
+
+  // Enhanced download function with authentication
+  const handleDownload = async (url: string, filename: string) => {
+    console.log('Starting download:', { url, filename })
+    try {
+      // For data URLs, convert directly
+      if (url.startsWith('data:')) {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = filename
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        console.log('Downloaded data URL for:', filename)
+        return
+      }
+      
+      // For HTTP URLs, fetch the blob with authentication
+      const token = localStorage.getItem('access_token')
+      const headers: Record<string, string> = {}
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+      
+      const response = await fetch(url, { headers })
+      console.log('Fetch response:', response.status, response.statusText)
+      if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`)
+      
+      const blob = await response.blob()
+      console.log('Blob created:', blob.size, blob.type)
+      
+      const downloadUrl = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = downloadUrl
+      link.download = filename
+      link.style.display = 'none'
+      document.body.appendChild(link)
+      link.click()
+      setTimeout(() => {
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(downloadUrl)
+      }, 100)
+      console.log('Download triggered for:', filename)
+    } catch (error) {
+      console.error('Download error:', error)
+      alert(`Download failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
 
   // Load job data on mount
   useEffect(() => {
     const data = getJobData()
+    console.log('Loading job data for step:', step, 'Data:', data)
+    
     if (!data && step !== 'upload') {
       // If no job data and not on upload step, redirect to upload
       router.push(`/extract?mode=${mode}`)
     } else {
       setLocalJobData(data)
+      
+      // If we're on the background step and don't have results yet, try to fetch them
+      if (step === 'background' && data && !data.results && data.jobId) {
+        console.log('Background step without results, fetching...')
+        setIsLoadingPreview(true)
+        apiClient.getExtractionResults(data.jobId)
+          .then(results => {
+            console.log('Fetched results:', results)
+            // Results are already normalized by the API client
+            const mappedResults = {
+              extracted_icons: results.extracted_icons,
+              removed_background: results.removed_background,
+              result_url: results.result_url
+            }
+            const updatedData = { ...data, results: mappedResults }
+            setJobData(updatedData)
+            setLocalJobData(updatedData)
+          })
+          .catch(err => {
+            console.error('Failed to fetch results:', err)
+          })
+          .finally(() => {
+            setIsLoadingPreview(false)
+          })
+      }
     }
   }, [mode, step, router])
 
   // Polling for processing status
   useEffect(() => {
     if (step === 'processing' && jobData?.jobId) {
-      const pollInterval = setInterval(async () => {
+      let pollInterval: NodeJS.Timeout | null = null
+      let pollCount = 0
+      const maxPolls = 60 // Maximum 2 minutes of polling
+      
+      const checkStatus = async () => {
         try {
-          const status = await apiClient.getExtractionStatus(jobData.jobId)
-          setPollStatus(status)
+          pollCount++
+          console.log(`Polling status (attempt ${pollCount}/${maxPolls}) for job:`, jobData.jobId)
           
-          if (status.status === 'completed') {
-            clearInterval(pollInterval)
-            // Get results
-            const results = await apiClient.getExtractionResults(jobData.jobId)
-            const updatedData = { ...jobData, results }
-            setJobData(updatedData)
-            setLocalJobData(updatedData)
+          const status = await apiClient.getExtractionStatus(jobData.jobId)
+          console.log('Status response:', status)
+          
+          // Handle both snake_case and camelCase from API
+          const normalizedStatus = {
+            status: status.status,
+            progress: status.progress,
+            message: status.message,
+            jobId: status.jobId || (status as ExtractionJob & { job_id?: string }).job_id || jobData.jobId
+          }
+          
+          setPollStatus(normalizedStatus)
+          
+          // Check for completed status (handle different cases)
+          const isCompleted = normalizedStatus.status?.toLowerCase() === 'completed' || 
+                            normalizedStatus.status?.toLowerCase() === 'complete' ||
+                            normalizedStatus.status === 'COMPLETED'
+          
+          if (isCompleted) {
+            console.log('Job completed! Getting results...')
+            if (pollInterval) clearInterval(pollInterval)
             
-            // Refresh user points
-            if (user) {
-              refreshUser()
-            }
-            
-            // Navigate to next step
-            if (mode === 'icon') {
-              router.push(`/extract/${mode}/results`)
-            } else {
-              router.push(`/extract/${mode}/background`)
-            }
-          } else if (status.status === 'failed') {
-            clearInterval(pollInterval)
-            setError(status.message || 'Processing failed')
+            // Small delay to ensure results are ready
+            setTimeout(async () => {
+              try {
+                const results = await apiClient.getExtractionResults(jobData.jobId)
+                console.log('Results:', results)
+                
+                // Map the API response to our expected format
+                // Results are already normalized by the API client
+                const mappedResults = {
+                  extracted_icons: results.extracted_icons,
+                  removed_background: results.removed_background,
+                  result_url: results.result_url
+                }
+                
+                const updatedData = { ...jobData, results: mappedResults }
+                setJobData(updatedData)
+                setLocalJobData(updatedData)
+                
+                // Refresh user points
+                if (user) {
+                  refreshUser()
+                }
+                
+                // Navigate to next step
+                if (mode === 'icon') {
+                  router.push(`/extract/${mode}/results`)
+                } else {
+                  router.push(`/extract/${mode}/background`)
+                }
+              } catch (err) {
+                console.error('Failed to get results:', err)
+                setError('Failed to get processing results. Please try again.')
+              }
+            }, 500)
+          } else if (normalizedStatus.status?.toLowerCase() === 'failed' || normalizedStatus.status === 'FAILED') {
+            console.error('Job failed:', normalizedStatus.message)
+            if (pollInterval) clearInterval(pollInterval)
+            setError(normalizedStatus.message || 'Processing failed. Please try again.')
+          } else if (pollCount >= maxPolls) {
+            console.error('Polling timeout reached')
+            if (pollInterval) clearInterval(pollInterval)
+            setError('Processing is taking longer than expected. Please refresh the page.')
           }
         } catch (err) {
-          clearInterval(pollInterval)
-          setError(err instanceof Error ? err.message : 'Failed to get status')
+          console.error('Poll error:', err)
+          // Don't immediately stop polling on error - might be temporary
+          if (pollCount >= 3) {
+            if (pollInterval) clearInterval(pollInterval)
+            setError(err instanceof Error ? err.message : 'Failed to check processing status')
+          }
         }
-      }, 2000)
+      }
       
-      return () => clearInterval(pollInterval)
+      // Initial check
+      checkStatus()
+      
+      // Set up polling interval
+      pollInterval = setInterval(checkStatus, 2000)
+      
+      return () => {
+        if (pollInterval) clearInterval(pollInterval)
+      }
     }
-  }, [step, jobData, mode, router, user, refreshUser])
+  }, [step, jobData?.jobId, mode, router, user, refreshUser])
 
   // Grid configuration handler
   const handleGridConfig = async () => {
@@ -126,15 +275,13 @@ export default function StepPage({ params }: StepPageProps) {
     setError('')
     
     try {
-      
-      // Get file from session storage (we need to store it differently)
-      const fileInput = document.querySelector('input[name="gridRows"]') as HTMLInputElement
-      const rows = parseInt(fileInput?.value || '4')
+      // Get grid values from inputs
+      const rowsInput = document.querySelector('input[name="gridRows"]') as HTMLInputElement
+      const rows = parseInt(rowsInput?.value || '4')
       const colsInput = document.querySelector('input[name="gridCols"]') as HTMLInputElement
       const cols = parseInt(colsInput?.value || '4')
       
-      // Since we can't store File objects in sessionStorage, we need to get it from the form
-      // For now, we'll need to restructure this flow
+      // Store the grid configuration
       const updatedData = {
         ...jobData,
         gridConfig: {
@@ -144,6 +291,8 @@ export default function StepPage({ params }: StepPageProps) {
       }
       setJobData(updatedData)
       setLocalJobData(updatedData)
+      
+      // Navigate to processing
       router.push(`/extract/${mode}/processing`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to configure grid')
@@ -154,18 +303,75 @@ export default function StepPage({ params }: StepPageProps) {
 
   // Apply background handler
   const handleApplyBackground = async () => {
-    if (!jobData?.jobId) return
+    if (!jobData?.results) return
     
     setIsLoading(true)
     setError('')
     
     try {
-      const config = {
-        type: backgroundType,
-        value: backgroundType === 'color' ? backgroundColor : ''
+      // Get the processed image URL
+      let processedImageUrl = ''
+      if (jobData.results.removed_background) {
+        processedImageUrl = jobData.results.removed_background
+      } else if (jobData.results.result_url) {
+        processedImageUrl = jobData.results.result_url
+      } else if (jobData.results.icons && jobData.results.icons.length > 0) {
+        const firstIcon = jobData.results.icons[0]
+        if (typeof firstIcon === 'object' && 'download_url' in firstIcon) {
+          processedImageUrl = firstIcon.download_url
+        }
       }
       
-      await apiClient.applyBackground(jobData.jobId, config)
+      if (!processedImageUrl) {
+        setError('No processed image found')
+        return
+      }
+      
+      console.log('Applying background to:', processedImageUrl)
+      
+      // Import the background service
+      const { BackgroundService } = await import('@/lib/backgroundService')
+      
+      const backgroundConfig: any = {
+        type: backgroundType,
+        value: backgroundColor,
+        gradientStart: gradientConfig.start,
+        gradientEnd: gradientConfig.end,
+        gradientDirection: gradientConfig.direction,
+        patternType: patternConfig.type,
+        patternColor: patternConfig.color,
+        patternSize: patternConfig.size
+      }
+      
+      if (backgroundType === 'image') {
+        setError('Image backgrounds not yet implemented')
+        return
+      }
+      
+      // Apply background on client side
+      console.log('Applying background client-side with config:', backgroundConfig)
+      const finalImageUrl = await BackgroundService.applyBackgroundClient(processedImageUrl, backgroundConfig)
+      console.log('Background applied, blob URL:', finalImageUrl)
+      
+      // Update job data with the new result
+      const updatedJobData = {
+        ...jobData,
+        results: {
+          ...jobData.results,
+          final_image_url: finalImageUrl,
+          background_applied: true,
+          // Also update the main result URLs to use the new image
+          removed_background: finalImageUrl,
+          result_url: finalImageUrl
+        }
+      }
+      
+      // Save updated job data
+      sessionStorage.setItem(JOB_DATA_KEY, JSON.stringify(updatedJobData))
+      
+      console.log('Updated job data saved, navigating to results...')
+      
+      // Navigate to results
       router.push(`/extract/${mode}/results`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to apply background')
@@ -246,121 +452,464 @@ export default function StepPage({ params }: StepPageProps) {
         )
         
       case 'processing':
+        const steps = mode === 'icon' 
+          ? ['Upload', 'Configure Grid', 'Processing', 'Results']
+          : ['Upload', 'Processing', 'Background', 'Results']
+        const currentStepIndex = steps.indexOf('Processing')
+        
         return (
-          <Card className="p-8 max-w-2xl mx-auto text-center">
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              className="mb-6"
-            >
-              {error ? (
-                <XCircle className="h-16 w-16 text-red-500 mx-auto" />
-              ) : pollStatus?.status === 'completed' ? (
-                <CheckCircle className="h-16 w-16 text-green-500 mx-auto" />
-              ) : (
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-                >
-                  <Loader2 className="h-16 w-16 text-indigo-600 mx-auto" />
-                </motion.div>
-              )}
-            </motion.div>
-            
-            <h2 className="text-2xl font-bold mb-2">
-              {error ? 'Processing Failed' : 
-               pollStatus?.status === 'completed' ? 'Processing Complete!' :
-               'Processing Your Image...'}
-            </h2>
-            
-            <p className="text-gray-600 mb-6">
-              {error || pollStatus?.message || 'Our AI is working on your image'}
-            </p>
-            
-            {pollStatus?.progress && (
-              <div className="w-full bg-gray-200 rounded-full h-2 mb-6">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${pollStatus.progress}%` }}
-                  className="h-full bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"
-                />
+          <>
+            {/* Step Progress Indicator */}
+            <div className="mb-8 max-w-4xl mx-auto">
+              <div className="flex items-center justify-between">
+                {steps.map((stepName, index) => (
+                  <div key={stepName} className="flex items-center flex-1">
+                    <div className="flex items-center relative">
+                      <div className={`
+                        w-10 h-10 rounded-full flex items-center justify-center
+                        ${index < currentStepIndex ? 'bg-green-500 text-white' :
+                          index === currentStepIndex ? 'bg-indigo-600 text-white animate-pulse' :
+                          'bg-gray-200 text-gray-600'}
+                      `}>
+                        {index < currentStepIndex ? (
+                          <CheckCircle className="h-5 w-5" />
+                        ) : (
+                          <span className="text-sm font-medium">{index + 1}</span>
+                        )}
+                      </div>
+                      <span className={`
+                        absolute -bottom-6 left-1/2 transform -translate-x-1/2 text-xs whitespace-nowrap
+                        ${index === currentStepIndex ? 'text-indigo-600 font-medium' : 'text-gray-500'}
+                      `}>
+                        {stepName}
+                      </span>
+                    </div>
+                    {index < steps.length - 1 && (
+                      <div className={`
+                        flex-1 h-0.5 mx-4
+                        ${index < currentStepIndex ? 'bg-green-500' : 'bg-gray-200'}
+                      `} />
+                    )}
+                  </div>
+                ))}
               </div>
-            )}
-            
-            {error && (
-              <Button
-                onClick={() => router.push(`/extract?mode=${mode}`)}
-                className="mx-auto"
+            </div>
+
+            <Card className="p-8 max-w-2xl mx-auto text-center mt-16">
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                className="mb-6"
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Try Again
-              </Button>
-            )}
-          </Card>
+                {error ? (
+                  <XCircle className="h-16 w-16 text-red-500 mx-auto" />
+                ) : pollStatus?.status?.toLowerCase() === 'completed' ? (
+                  <CheckCircle className="h-16 w-16 text-green-500 mx-auto" />
+                ) : (
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                  >
+                    <Loader2 className="h-16 w-16 text-indigo-600 mx-auto" />
+                  </motion.div>
+                )}
+              </motion.div>
+              
+              <h2 className="text-2xl font-bold mb-2">
+                {error ? 'Processing Failed' : 
+                 pollStatus?.status?.toLowerCase() === 'completed' ? 'Processing Complete!' :
+                 pollStatus?.status?.toLowerCase() === 'processing' ? 'Processing Your Image...' :
+                 pollStatus?.status?.toLowerCase() === 'pending' ? 'Preparing Your Request...' :
+                 'Processing Your Image...'}
+              </h2>
+              
+              <p className="text-gray-600 mb-2">
+                {error ? error : 
+                 pollStatus?.message ? pollStatus.message :
+                 pollStatus?.status?.toLowerCase() === 'processing' ? 'Our AI is analyzing and extracting from your image' :
+                 pollStatus?.status?.toLowerCase() === 'pending' ? 'Your request is queued and will start shortly' :
+                 'Our AI is working on your image'}
+              </p>
+
+              {/* Additional Status Info */}
+              {pollStatus && !error && (
+                <div className="space-y-2 mb-6">
+                  <p className="text-sm text-gray-500">
+                    Status: <span className="font-medium capitalize">{pollStatus.status?.toLowerCase()}</span>
+                  </p>
+                  {jobData?.jobId && (
+                    <p className="text-xs text-gray-400">
+                      Job ID: {jobData.jobId}
+                    </p>
+                  )}
+                  {pollStatus?.progress !== undefined && pollStatus?.progress !== null && (
+                    <p className="text-sm text-gray-500">
+                      Progress: {pollStatus.progress}%
+                    </p>
+                  )}
+                </div>
+              )}
+              
+              {pollStatus?.progress !== undefined && pollStatus?.progress !== null ? (
+                <div className="w-full mb-6">
+                  <div className="flex justify-between text-sm text-gray-600 mb-1">
+                    <span>Progress</span>
+                    <span>{pollStatus.progress}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-3">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pollStatus.progress}%` }}
+                      className="h-full bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="w-full mb-6">
+                  <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                    <motion.div
+                      animate={{ x: ['-100%', '100%'] }}
+                      transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
+                      className="h-full w-1/3 bg-gradient-to-r from-transparent via-indigo-600 to-transparent"
+                    />
+                  </div>
+                </div>
+              )}
+              
+              {error && (
+                <Button
+                  onClick={() => router.push(`/extract?mode=${mode}`)}
+                  className="mx-auto"
+                >
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Try Again
+                </Button>
+              )}
+
+              {/* Debug Info - Remove in production */}
+              {process.env.NODE_ENV === 'development' && pollStatus && (
+                <div className="mt-4 p-2 bg-gray-100 rounded text-xs text-left">
+                  <pre>{JSON.stringify(pollStatus, null, 2)}</pre>
+                </div>
+              )}
+            </Card>
+          </>
         )
         
       case 'background':
+        const presetColors = [
+          { name: 'White', value: '#FFFFFF' },
+          { name: 'Blue', value: '#438EDB' },
+          { name: 'Red', value: '#C41E3A' },
+          { name: 'Gray', value: '#A8A8A8' }
+        ]
+        
+        const presetGradients = [
+          { name: 'Vertical', direction: 'vertical', start: '#FF6B6B', end: '#4ECDC4' },
+          { name: 'Horizontal', direction: 'horizontal', start: '#667EEA', end: '#764BA2' },
+          { name: 'Diagonal', direction: 'diagonal', start: '#F093FB', end: '#F5576C' }
+        ]
+        
+        const renderBackgroundPreview = () => {
+          let backgroundStyle: React.CSSProperties = {}
+          
+          switch (backgroundType) {
+            case 'transparent':
+              backgroundStyle = {
+                backgroundImage: `repeating-conic-gradient(#f0f0f0 0% 25%, transparent 0% 50%) 50% / 20px 20px`
+              }
+              break
+            case 'color':
+              backgroundStyle = { backgroundColor }
+              break
+            case 'gradient':
+              const angle = gradientConfig.direction === 'vertical' ? '180deg' : 
+                           gradientConfig.direction === 'horizontal' ? '90deg' : '45deg'
+              backgroundStyle = {
+                background: `linear-gradient(${angle}, ${gradientConfig.start}, ${gradientConfig.end})`
+              }
+              break
+            case 'pattern':
+              if (patternConfig.type === 'stripes') {
+                backgroundStyle = {
+                  background: `repeating-linear-gradient(45deg, ${patternConfig.color}, ${patternConfig.color} ${patternConfig.size}px, transparent ${patternConfig.size}px, transparent ${patternConfig.size * 2}px)`
+                }
+              } else if (patternConfig.type === 'dots') {
+                backgroundStyle = {
+                  background: `radial-gradient(circle, ${patternConfig.color} 20%, transparent 20%), radial-gradient(circle, ${patternConfig.color} 20%, transparent 20%)`,
+                  backgroundSize: `${patternConfig.size}px ${patternConfig.size}px`,
+                  backgroundPosition: `0 0, ${patternConfig.size/2}px ${patternConfig.size/2}px`
+                }
+              } else {
+                backgroundStyle = {
+                  backgroundImage: `linear-gradient(${patternConfig.color} 1px, transparent 1px), linear-gradient(90deg, ${patternConfig.color} 1px, transparent 1px)`,
+                  backgroundSize: `${patternConfig.size}px ${patternConfig.size}px`
+                }
+              }
+              break
+            case 'image':
+              if (backgroundImageUrl) {
+                backgroundStyle = {
+                  backgroundImage: `url(${backgroundImageUrl})`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center'
+                }
+              }
+              break
+          }
+          
+          return backgroundStyle
+        }
+        
         return (
-          <Card className="p-8 max-w-4xl mx-auto">
+          <Card className="p-8 max-w-6xl mx-auto">
             <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
               <Palette className="h-6 w-6 text-indigo-600" />
               Choose Background
             </h2>
             
-            <div className="grid md:grid-cols-2 gap-6">
+            <div className="grid lg:grid-cols-2 gap-8">
+              {/* Preview Section */}
               <div>
                 <h3 className="font-medium mb-4">Preview</h3>
-                <div className="relative w-full h-64 bg-gray-100 rounded-lg overflow-hidden">
-                  {jobData?.results?.removed_background && (
-                    <Image
-                      src={jobData.results.removed_background}
-                      alt="Background preview"
-                      fill
-                      className="object-contain"
-                    />
-                  )}
+                <div 
+                  className="relative w-full h-96 rounded-lg overflow-hidden border-2 border-gray-200"
+                  style={renderBackgroundPreview()}
+                >
+                  {(() => {
+                    const imageUrl = jobData?.results?.removed_background || jobData?.results?.result_url
+                    console.log('Attempting to display image URL:', imageUrl)
+                    console.log('Full results object:', jobData?.results)
+                    
+                    if (imageUrl && imageUrl !== '') {
+                      return (
+                        <AuthenticatedImage
+                          src={imageUrl}
+                          alt="Background preview"
+                          className="w-full h-full object-contain"
+                          onLoad={() => {
+                            console.log('Image loaded successfully:', imageUrl)
+                          }}
+                          onError={(error) => {
+                            console.error('Failed to load authenticated image:', error)
+                            console.error('Failed URL:', imageUrl)
+                          }}
+                        />
+                      )
+                    } else if (isLoadingPreview) {
+                      return (
+                        <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                          <Loader2 className="h-8 w-8 animate-spin mb-2" />
+                          <p>Loading preview...</p>
+                        </div>
+                      )
+                    } else {
+                      return (
+                        <div className="flex items-center justify-center h-full text-gray-400">
+                          <p>No preview available</p>
+                        </div>
+                      )
+                    }
+                  })()}
                 </div>
               </div>
               
-              <div className="space-y-4">
+              {/* Options Section */}
+              <div className="space-y-6">
                 <h3 className="font-medium">Background Options</h3>
                 
-                <div className="space-y-2">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="bgType"
-                      value="transparent"
-                      checked={backgroundType === 'transparent'}
-                      onChange={(e) => setBackgroundType(e.target.value as 'transparent' | 'color' | 'image')}
-                      className="text-indigo-600"
-                    />
-                    <span>Transparent</span>
-                  </label>
-                  
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="bgType"
-                      value="color"
-                      checked={backgroundType === 'color'}
-                      onChange={(e) => setBackgroundType(e.target.value as 'transparent' | 'color' | 'image')}
-                      className="text-indigo-600"
-                    />
-                    <span>Solid Color</span>
-                  </label>
+                {/* Background Type Tabs */}
+                <div className="flex flex-wrap gap-2 border-b">
+                  {[
+                    { value: 'transparent', label: 'Transparent', icon: <Grid3X3 className="h-4 w-4" /> },
+                    { value: 'color', label: 'Color', icon: <Palette className="h-4 w-4" /> },
+                    { value: 'gradient', label: 'Gradient', icon: <Sparkles className="h-4 w-4" /> },
+                    { value: 'pattern', label: 'Pattern', icon: <Grid3X3 className="h-4 w-4" /> },
+                    { value: 'image', label: 'Image', icon: <FileImage className="h-4 w-4" /> }
+                  ].map((tab) => (
+                    <button
+                      key={tab.value}
+                      onClick={() => setBackgroundType(tab.value as BackgroundType)}
+                      className={`px-4 py-2 rounded-t-lg flex items-center gap-2 transition-colors ${
+                        backgroundType === tab.value
+                          ? 'bg-indigo-50 text-indigo-600 border-b-2 border-indigo-600'
+                          : 'text-gray-600 hover:text-gray-900'
+                      }`}
+                    >
+                      {tab.icon}
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                
+                {/* Tab Content */}
+                <div className="min-h-[200px]">
+                  {backgroundType === 'transparent' && (
+                    <p className="text-gray-600">The background will be transparent (PNG format)</p>
+                  )}
                   
                   {backgroundType === 'color' && (
-                    <input
-                      type="color"
-                      value={backgroundColor}
-                      onChange={(e) => setBackgroundColor(e.target.value)}
-                      className="ml-6 w-full h-10 rounded cursor-pointer"
-                    />
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm text-gray-600 mb-3">Preset Colors</p>
+                        <div className="flex gap-2">
+                          {presetColors.map((color) => (
+                            <button
+                              key={color.value}
+                              onClick={() => setBackgroundColor(color.value)}
+                              className={`w-16 h-16 rounded-lg border-2 transition-all ${
+                                backgroundColor === color.value
+                                  ? 'border-indigo-600 scale-110'
+                                  : 'border-gray-300 hover:border-gray-400'
+                              }`}
+                              style={{ backgroundColor: color.value }}
+                              title={color.name}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <p className="text-sm text-gray-600 mb-2">Custom Color</p>
+                        <div className="flex gap-2">
+                          <input
+                            type="color"
+                            value={backgroundColor}
+                            onChange={(e) => setBackgroundColor(e.target.value)}
+                            className="w-full h-12 rounded cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={backgroundColor}
+                            onChange={(e) => setBackgroundColor(e.target.value)}
+                            className="px-3 py-2 border rounded-lg w-32 font-mono"
+                            placeholder="#FFFFFF"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {backgroundType === 'gradient' && (
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm text-gray-600 mb-3">Preset Gradients</p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {presetGradients.map((gradient) => (
+                            <button
+                              key={gradient.direction}
+                              onClick={() => setGradientConfig({
+                                direction: gradient.direction as 'vertical' | 'horizontal' | 'diagonal',
+                                start: gradient.start,
+                                end: gradient.end
+                              })}
+                              className={`h-20 rounded-lg border-2 transition-all ${
+                                gradientConfig.direction === gradient.direction &&
+                                gradientConfig.start === gradient.start
+                                  ? 'border-indigo-600 scale-105'
+                                  : 'border-gray-300 hover:border-gray-400'
+                              }`}
+                              style={{
+                                background: `linear-gradient(${
+                                  gradient.direction === 'vertical' ? '180deg' : 
+                                  gradient.direction === 'horizontal' ? '90deg' : '45deg'
+                                }, ${gradient.start}, ${gradient.end})`
+                              }}
+                              title={gradient.name}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {backgroundType === 'pattern' && (
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm text-gray-600 mb-3">Pattern Type</p>
+                        <div className="flex gap-2">
+                          {['stripes', 'dots', 'grid'].map((pattern) => (
+                            <button
+                              key={pattern}
+                              onClick={() => setPatternConfig({ ...patternConfig, type: pattern as 'stripes' | 'dots' | 'grid' })}
+                              className={`px-4 py-2 rounded-lg border-2 capitalize transition-all ${
+                                patternConfig.type === pattern
+                                  ? 'border-indigo-600 bg-indigo-50 text-indigo-600'
+                                  : 'border-gray-300 hover:border-gray-400'
+                              }`}
+                            >
+                              {pattern}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <label className="text-sm text-gray-600">Pattern Color</label>
+                        <input
+                          type="color"
+                          value={patternConfig.color}
+                          onChange={(e) => setPatternConfig({ ...patternConfig, color: e.target.value })}
+                          className="w-full h-10 rounded cursor-pointer mt-1"
+                        />
+                      </div>
+                    </div>
+                  )}
+                  
+                  {backgroundType === 'image' && (
+                    <div className="space-y-4">
+                      {!backgroundImageUrl ? (
+                        <div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0]
+                              if (file) {
+                                setBackgroundImage(file)
+                                setBackgroundImageUrl(URL.createObjectURL(file))
+                              }
+                            }}
+                            className="hidden"
+                            id="bg-image-upload"
+                          />
+                          <label
+                            htmlFor="bg-image-upload"
+                            className="block w-full p-8 border-2 border-dashed border-gray-300 rounded-lg text-center cursor-pointer hover:border-gray-400 transition-colors"
+                          >
+                            <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                            <p className="text-gray-600">Click to upload background image</p>
+                            <p className="text-sm text-gray-500 mt-1">PNG, JPG, WEBP up to 10MB</p>
+                          </label>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="relative w-full h-32 bg-gray-100 rounded-lg overflow-hidden">
+                            <Image
+                              src={backgroundImageUrl}
+                              alt="Background"
+                              fill
+                              className="object-cover"
+                            />
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setBackgroundImage(null)
+                              setBackgroundImageUrl('')
+                            }}
+                          >
+                            Change Image
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
                 
-                <div className="flex justify-between pt-4">
+                {/* Action Buttons */}
+                <div className="flex justify-between pt-4 border-t">
                   <Button
                     variant="outline"
                     onClick={() => router.push(`/extract/${mode}/results`)}
@@ -369,10 +918,17 @@ export default function StepPage({ params }: StepPageProps) {
                   </Button>
                   <Button
                     onClick={handleApplyBackground}
-                    disabled={isLoading}
+                    disabled={isLoading || (backgroundType === 'image' && !backgroundImage)}
                     className="bg-gradient-to-r from-indigo-600 to-purple-600"
                   >
-                    {isLoading ? 'Applying...' : 'Apply Background'}
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Applying...
+                      </>
+                    ) : (
+                      'Apply Background'
+                    )}
                   </Button>
                 </div>
               </div>
@@ -408,17 +964,23 @@ export default function StepPage({ params }: StepPageProps) {
                 </div>
               )}
               
-              {(mode === 'portrait' || mode === 'object') && jobData?.results?.result_url && (
+              {(mode === 'portrait' || mode === 'object') && (jobData?.results?.final_image_url || jobData?.results?.result_url) && (
                 <div>
-                  <h3 className="font-medium mb-4">Processed Image</h3>
+                  <h3 className="font-medium mb-4">
+                    {jobData?.results?.background_applied ? 'Final Result with Background' : 'Processed Image'}
+                  </h3>
                   <div className="relative w-full h-96 bg-gray-100 rounded-lg overflow-hidden">
-                    <Image
-                      src={jobData.results.result_url}
+                    <AuthenticatedImage
+                      src={jobData.results.final_image_url || jobData.results.result_url}
                       alt="Result"
-                      fill
-                      className="object-contain"
+                      className="w-full h-full object-contain"
                     />
                   </div>
+                  {jobData?.results?.background_applied && (
+                    <p className="text-sm text-gray-600 mt-2">
+                      Background applied successfully. Download your final image below.
+                    </p>
+                  )}
                 </div>
               )}
               
@@ -434,19 +996,37 @@ export default function StepPage({ params }: StepPageProps) {
                 </Button>
                 <Button
                   className="bg-gradient-to-r from-indigo-600 to-purple-600"
-                  onClick={() => {
-                    // Handle download
+                  onClick={async () => {
+                    // Handle download with authentication
                     if (jobData?.results) {
-                      const urls = jobData.results.extracted_icons || 
-                                  [jobData.results.removed_background || jobData.results.result_url]
-                      urls.forEach((url, idx) => {
+                      let urls: string[] = []
+                      
+                      if (mode === 'icon') {
+                        urls = jobData.results.extracted_icons || []
+                      } else {
+                        // For portrait/object modes, prioritize final image with background
+                        const finalUrl = jobData.results.final_image_url || 
+                                       jobData.results.removed_background || 
+                                       jobData.results.result_url
+                        if (finalUrl) urls = [finalUrl]
+                      }
+                      
+                      for (let idx = 0; idx < urls.length; idx++) {
+                        const url = urls[idx]
                         if (url) {
-                          const link = document.createElement('a')
-                          link.href = url
-                          link.download = `result_${idx + 1}.png`
-                          link.click()
+                          const filename = mode === 'icon' 
+                            ? `icon_${idx + 1}.png`
+                            : jobData.results.background_applied 
+                              ? `${mode}_final_with_background.png`
+                              : `${mode}_result.png`
+                          await handleDownload(url, filename)
+                          
+                          // Add small delay between downloads to avoid overwhelming the server
+                          if (idx < urls.length - 1) {
+                            await new Promise(resolve => setTimeout(resolve, 500))
+                          }
                         }
-                      })
+                      }
                     }
                   }}
                 >

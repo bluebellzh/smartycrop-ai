@@ -6,13 +6,9 @@ import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sparkles, CheckCircle, XCircle, ArrowLeft, Download } from 'lucide-react'
-import { apiClient } from '@/lib/api'
+import { apiClient, type ExtractionJob } from '@/lib/api'
 
-interface JobStatus {
-  job_id: string
-  status: string
-  progress?: number
-  message?: string
+interface JobStatus extends ExtractionJob {
   result?: {
     extracted_icons?: string[]
     removed_background?: string
@@ -38,7 +34,10 @@ export default function ProcessingPage({ params }: { params: Promise<{ jobId: st
     const pollStatus = async () => {
       try {
         const status = await apiClient.getExtractionStatus(jobId)
-        setJobStatus(status)
+        setJobStatus({
+          ...status,
+          job_id: status.job_id || status.jobId || jobId
+        } as JobStatus)
 
         if (status.status === 'completed' || status.status === 'failed') {
           setIsPolling(false)

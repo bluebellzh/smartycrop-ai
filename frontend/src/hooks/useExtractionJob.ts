@@ -110,7 +110,7 @@ export function useExtractionJob() {
 
       console.log('About to make POST request...')
       // Use the api client which includes the user's access token
-      const response = await api.post<ExtractionJob>(
+      const response = await api.post<any>(  // Use any to handle the raw response
         '/extractions/',
         formData,
         {
@@ -121,25 +121,48 @@ export function useExtractionJob() {
         }
       )
       console.log('POST request completed, response:', response)
+      console.log('Response data type:', typeof response.data)
+      console.log('Response data keys:', response.data ? Object.keys(response.data) : 'null')
 
       toast.success('Extraction job submitted successfully')
       
       // Handle API response that might use snake_case (job_id) instead of camelCase (jobId)
       const jobData = response.data as any
       console.log('Raw job response:', jobData)
+      console.log('Response headers:', response.headers)
+      console.log('Response status:', response.status)
       
-      if (jobData && typeof jobData === 'object' && 'job_id' in jobData && !('jobId' in jobData)) {
+      // Check if the response is actually the job data or wrapped in another object
+      let actualJobData = jobData
+      if (jobData && typeof jobData === 'object') {
+        // If it has a data property, unwrap it
+        if (jobData.data && typeof jobData.data === 'object') {
+          actualJobData = jobData.data
+          console.log('Unwrapped job data from data property:', actualJobData)
+        }
+      }
+      
+      if (actualJobData && typeof actualJobData === 'object' && 'job_id' in actualJobData && !('jobId' in actualJobData)) {
         const normalizedJob = {
-          ...jobData,
-          jobId: jobData.job_id,
-          status: jobData.status || 'PENDING',
-          createdAt: jobData.created_at || new Date().toISOString(),
-          updatedAt: jobData.updated_at || new Date().toISOString()
+          ...actualJobData,
+          jobId: actualJobData.job_id,
+          status: actualJobData.status || 'PENDING',
+          createdAt: actualJobData.created_at || new Date().toISOString(),
+          updatedAt: actualJobData.updated_at || new Date().toISOString()
         } as ExtractionJob
         console.log('Normalized job:', normalizedJob)
+        console.log('Job ID type:', typeof normalizedJob.jobId)
+        console.log('Job ID value:', normalizedJob.jobId)
         return normalizedJob
       }
-      return jobData as ExtractionJob
+      
+      // Ensure we have a jobId field
+      if (actualJobData && !actualJobData.jobId && actualJobData.job_id) {
+        actualJobData.jobId = actualJobData.job_id
+      }
+      
+      console.log('Returning job data:', actualJobData)
+      return actualJobData as ExtractionJob
     } catch (error) {
       console.error('Extraction submission error:', error)
       const apiError = parseErrorResponse(error)
@@ -165,8 +188,12 @@ export function useExtractionJob() {
     jobId: string,
     onUpdate: (job: ExtractionJob) => void
   ) => {
+    console.log('pollJobStatus called with jobId:', jobId)
+    console.log('jobId type:', typeof jobId)
+    console.log('jobId length:', jobId?.length)
+    
     // Validate job ID before starting polling
-    if (!jobId || jobId === 'undefined' || jobId === 'null') {
+    if (!jobId || jobId === 'undefined' || jobId === 'null' || typeof jobId !== 'string') {
       console.error('Invalid job ID provided for polling:', jobId)
       return
     }
@@ -260,7 +287,8 @@ export function useExtractionJob() {
         // Add other fields that might be present
         createdAt: resultData.created_at || resultData.createdAt,
         completedAt: resultData.completed_at || resultData.completedAt,
-        processingTimeMs: resultData.processing_time_ms || resultData.processingTimeMs
+        processingTimeMs: resultData.processing_time_ms || resultData.processingTimeMs,
+        backgroundInfo: resultData.background_info || resultData.backgroundInfo
       }
       
       // Normalize icons array if present
@@ -278,12 +306,29 @@ export function useExtractionJob() {
         }))
       }
       
+      // For portrait/object modes with a single result, add processedImage
+      if (resultData.mode === 'portrait' || resultData.mode === 'object') {
+        if (normalized.icons && normalized.icons.length > 0 && normalized.icons[0].downloadUrls.png) {
+          normalized.processedImage = {
+            url: normalized.icons[0].downloadUrls.png,
+            metadata: {
+              mode: resultData.mode,
+              ai_processing: true,
+              model: resultData.background_info?.model_used || 'ONNX/rembg'
+            }
+          }
+        }
+      }
+      
       // Handle icons_extracted count
       if (resultData.icons_extracted !== undefined) {
         normalized.iconsExtracted = resultData.icons_extracted
       }
       
       console.log('Normalized results:', normalized)
+      console.log('Mode:', normalized.mode)
+      console.log('ProcessedImage:', normalized.processedImage)
+      console.log('Icons:', normalized.icons)
       return normalized as ExtractionResult
     } catch (error) {
       const apiError = parseErrorResponse(error)
