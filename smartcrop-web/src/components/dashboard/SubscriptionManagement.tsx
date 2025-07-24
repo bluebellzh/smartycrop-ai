@@ -56,6 +56,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
   }>({ open: false, planId: '' })
   
   const [cancelDialog, setCancelDialog] = useState(false)
+  const [managingSubscription, setManagingSubscription] = useState(false)
 
   useEffect(() => {
     const fetchSubscription = async () => {
@@ -139,6 +140,23 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
     }
   }
 
+  const handleManageSubscription = async () => {
+    setManagingSubscription(true)
+    try {
+      // For now, show a message about billing portal
+      // In a real app, this would redirect to Stripe billing portal
+      toast.info('Billing portal functionality will be implemented with Stripe integration')
+      
+      // TODO: Implement Stripe billing portal
+      // const { url } = await apiClient.createBillingPortalSession()
+      // window.open(url, '_blank')
+    } catch (error: any) {
+      toast.error(`Failed to open billing portal: ${error.message}`)
+    } finally {
+      setManagingSubscription(false)
+    }
+  }
+
   const hasSubscription = subscription?.status === 'active'
   const pointsPercentage = subscription 
     ? (subscription.points_remaining / subscription.points_per_period) * 100
@@ -164,194 +182,200 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
   }
 
   return (
-    <>
-    <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 shadow-lg">
-      <CardHeader>
-        <CardTitle className="text-xl text-purple-900 flex items-center gap-2">
-          👑 Subscription
-        </CardTitle>
-        {hasSubscription ? (
-          <div>
-            <p className="text-purple-700">Pro Plan Active</p>
-            <p className="text-sm text-purple-600">Next billing: {new Date(subscription?.current_period_end || '').toLocaleDateString('en-US', {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            })}</p>
-          </div>
-        ) : (
-          <p className="text-purple-700">
-            Subscribe for unlimited access and premium features
-          </p>
-        )}
-      </CardHeader>
-
-      <CardContent className="space-y-6">
-        {hasSubscription ? (
-          // Active Subscription View
-          <div className="space-y-4">
-            <div className="bg-white/60 rounded-lg p-4 border border-purple-200">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-medium text-gray-900">
-                  Points this {subscription?.plan_id.includes('annual') ? 'year' : 'month'}
-                </span>
-                <span className="text-sm text-gray-600">
-                  {subscription?.points_remaining} / {subscription?.points_per_period}
-                </span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div 
-                  className="bg-gradient-to-r from-purple-500 to-pink-500 h-2 rounded-full"
-                  style={{ width: `${pointsPercentage}%` }}
-                ></div>
-              </div>
-              <p className="text-xs text-gray-600 mt-1">
-                {subscription?.points_remaining} points remaining
-              </p>
-              <div className="mt-3 flex items-center justify-between text-xs text-gray-600">
-                <span>Status: <span className="font-medium text-purple-700">{subscription?.status}</span></span>
-                <span>Renews: {new Date(subscription?.current_period_end || '').toLocaleDateString()}</span>
-              </div>
+    <div>
+      <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-xl text-purple-900 flex items-center gap-2">
+            👑 Subscription
+          </CardTitle>
+          {hasSubscription ? (
+            <div>
+              <p className="text-purple-700">Pro Plan Active</p>
+              <p className="text-sm text-purple-600">Next billing: {new Date(subscription?.current_period_end || '').toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+              })}</p>
             </div>
+          ) : (
+            <p className="text-purple-700">
+              Subscribe for unlimited access and premium features
+            </p>
+          )}
+        </CardHeader>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Button
-                variant="outline"
-                className="h-auto p-4 border-2 border-purple-200 hover:border-purple-300 hover:bg-purple-50"
-              >
-                <div className="text-center">
-                  <div className="font-medium">Manage</div>
-                  <div className="text-xs text-gray-600">Billing & Plan</div>
+        <CardContent className="space-y-6">
+          {hasSubscription ? (
+            <div className="space-y-4">
+              <div className="bg-white/60 rounded-lg p-4 border border-purple-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-medium text-gray-900">
+                    Points this {subscription?.plan_id.includes('annual') ? 'year' : 'month'}
+                  </span>
+                  <span className="text-sm text-gray-600">
+                    {subscription?.points_remaining} / {subscription?.points_per_period}
+                  </span>
                 </div>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-auto p-4 border-2 border-red-200 hover:border-red-300 hover:bg-red-50 text-red-700"
-                onClick={handleCancelSubscription}
-              >
-                <div className="text-center">
-                  <div className="font-medium">Cancel</div>
-                  <div className="text-xs text-red-600">End subscription</div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div 
+                    className="bg-gradient-to-r from-purple-500 to-pink-500 h-2 rounded-full"
+                    style={{ width: `${pointsPercentage}%` }}
+                  />
                 </div>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          // No Subscription - Show Plans
-          <div className="space-y-4">
-            <div className="text-center py-4">
-              <div className="text-4xl mb-2">⚡</div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Choose Your Plan</h3>
-              <p className="text-gray-600 text-sm">
-                Get unlimited access with a subscription plan
-              </p>
-            </div>
+                <p className="text-xs text-gray-600 mt-1">
+                  {subscription?.points_remaining} points remaining
+                </p>
+                <div className="mt-3 flex items-center justify-between text-xs text-gray-600">
+                  <span>Status: <span className="font-medium text-purple-700">{subscription?.status}</span></span>
+                  <span>Renews: {new Date(subscription?.current_period_end || '').toLocaleDateString()}</span>
+                </div>
+              </div>
 
-            <div className="space-y-3">
-              {SUBSCRIPTION_PLANS.map((plan) => (
-                <div key={plan.id} className="relative">
-                  {plan.popular && (
-                    <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium">
-                      ⭐ Popular
-                    </span>
-                  )}
-                  <Card className={`
-                    transition-all duration-200 hover:shadow-lg hover:scale-[1.02]
-                    ${plan.popular ? 'ring-2 ring-purple-300 shadow-lg' : 'border-2 border-gray-200'}
-                  `}>
-                    <CardContent className="p-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <div>
-                          <h4 className="font-bold text-lg text-gray-900">{plan.name}</h4>
-                          {plan.savings && (
-                            <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                              {plan.savings}
-                            </span>
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant="outline"
+                  className="h-auto p-4 border-2 border-purple-200 hover:border-purple-300 hover:bg-purple-50"
+                  onClick={handleManageSubscription}
+                  disabled={managingSubscription}
+                >
+                  <div className="text-center">
+                    <div className="font-medium">
+                      {managingSubscription ? (
+                        <div className="flex items-center gap-2">
+                          <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-purple-600"></div>
+                          Opening...
+                        </div>
+                      ) : (
+                        'Manage'
+                      )}
+                    </div>
+                    <div className="text-xs text-gray-600">Billing & Plan</div>
+                  </div>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-auto p-4 border-2 border-red-200 hover:border-red-300 hover:bg-red-50 text-red-700"
+                  onClick={handleCancelSubscription}
+                >
+                  <div className="text-center">
+                    <div className="font-medium">Cancel</div>
+                    <div className="text-xs text-red-600">End subscription</div>
+                  </div>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="text-center py-4">
+                <div className="text-4xl mb-2">⚡</div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Choose Your Plan</h3>
+                <p className="text-gray-600 text-sm">
+                  Get unlimited access with a subscription plan
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {SUBSCRIPTION_PLANS.map((plan) => (
+                  <div key={plan.id} className="relative">
+                    {plan.popular && (
+                      <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium">
+                        ⭐ Popular
+                      </span>
+                    )}
+                    <Card className={`
+                      transition-all duration-200 hover:shadow-lg hover:scale-[1.02]
+                      ${plan.popular ? 'ring-2 ring-purple-300 shadow-lg' : 'border-2 border-gray-200'}
+                    `}>
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <div>
+                            <h4 className="font-bold text-lg text-gray-900">{plan.name}</h4>
+                            {plan.savings && (
+                              <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
+                                {plan.savings}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <div className="text-2xl font-bold text-purple-700">
+                              {formatCurrency(plan.price)}
+                            </div>
+                            <div className="text-sm text-gray-600">per {plan.interval}</div>
+                          </div>
+                        </div>
+
+                        <ul className="text-sm text-gray-700 space-y-1 mb-4">
+                          {plan.features.map((feature, index) => (
+                            <li key={index} className="flex items-center gap-2">
+                              <span className="text-green-600">✓</span>
+                              <span>{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        <Button
+                          onClick={() => handleSubscribe(plan.id)}
+                          disabled={subscribing[plan.id]}
+                          className={`
+                            w-full relative
+                            ${plan.popular 
+                              ? 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700' 
+                              : 'bg-gray-600 hover:bg-gray-700'
+                            }
+                          `}
+                        >
+                          {subscribing[plan.id] ? (
+                            <div className="flex items-center gap-2">
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                              Processing...
+                            </div>
+                          ) : (
+                            'Subscribe Now'
                           )}
-                        </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-bold text-purple-700">
-                            {formatCurrency(plan.price)}
-                          </div>
-                          <div className="text-sm text-gray-600">per {plan.interval}</div>
-                        </div>
-                      </div>
-
-                      <ul className="text-sm text-gray-700 space-y-1 mb-4">
-                        {plan.features.map((feature, index) => (
-                          <li key={index} className="flex items-center gap-2">
-                            <span className="text-green-600">✓</span>
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <Button
-                        onClick={() => handleSubscribe(plan.id)}
-                        disabled={subscribing[plan.id]}
-                        className={`
-                          w-full relative
-                          ${plan.popular 
-                            ? 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700' 
-                            : 'bg-gray-600 hover:bg-gray-700'
-                          }
-                        `}
-                      >
-                        {subscribing[plan.id] ? (
-                          <div className="flex items-center gap-2">
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                            Processing...
-                          </div>
-                        ) : (
-                          'Subscribe Now'
-                        )}
-                      </Button>
-                    </CardContent>
-                  </Card>
-                </div>
-              ))}
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  </div>
+                ))}
+              </div>
             </div>
+          )}
+
+          <div className="bg-white/60 rounded-lg p-4 border border-purple-200">
+            <h5 className="font-medium text-gray-900 mb-2">Subscription Benefits</h5>
+            <ul className="text-sm text-gray-700 space-y-1">
+              <li>• Regular point allocation</li>
+              <li>• Priority processing queue</li>
+              <li>• Premium extraction algorithms</li>
+              <li>• Cancel anytime</li>
+            </ul>
           </div>
-        )}
+        </CardContent>
+      </Card>
 
-        {/* Subscription Benefits */}
-        <div className="bg-white/60 rounded-lg p-4 border border-purple-200">
-          <h5 className="font-medium text-gray-900 mb-2">Subscription Benefits</h5>
-          <ul className="text-sm text-gray-700 space-y-1">
-            <li>• Regular point allocation</li>
-            <li>• Priority processing queue</li>
-            <li>• Premium extraction algorithms</li>
-            <li>• Cancel anytime</li>
-          </ul>
-        </div>
-      </CardContent>
-    </Card>
+      <ConfirmationDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => !open && setConfirmDialog({ open: false, planId: '' })}
+        title="Confirm Subscription"
+        description={confirmDialog.plan 
+          ? `Subscribe to ${confirmDialog.plan.name} for ${formatCurrency(confirmDialog.plan.price)}/${confirmDialog.plan.interval}? You'll get ${confirmDialog.plan.points} points per ${confirmDialog.plan.interval}.`
+          : ''
+        }
+        confirmText="Subscribe Now"
+        cancelText="Cancel"
+        onConfirm={confirmSubscription}
+      />
 
-    {/* Subscription Confirmation Dialog */}
-    <ConfirmationDialog
-      open={confirmDialog.open}
-      onOpenChange={(open) => !open && setConfirmDialog({ open: false, planId: '' })}
-      title="Confirm Subscription"
-      description={confirmDialog.plan 
-        ? `Subscribe to ${confirmDialog.plan.name} for ${formatCurrency(confirmDialog.plan.price)}/${confirmDialog.plan.interval}? You'll get ${confirmDialog.plan.points} points per ${confirmDialog.plan.interval}.`
-        : ''
-      }
-      confirmText="Subscribe Now"
-      cancelText="Cancel"
-      onConfirm={confirmSubscription}
-    />
-
-    {/* Cancel Subscription Confirmation Dialog */}
-    <ConfirmationDialog
-      open={cancelDialog}
-      onOpenChange={setCancelDialog}
-      title="Cancel Subscription"
-      description="Are you sure you want to cancel your subscription? Your subscription will remain active until the end of the current billing period."
-      confirmText="Yes, Cancel Subscription"
-      cancelText="Keep Subscription"
-      onConfirm={confirmCancellation}
-      variant="destructive"
-    />
-    </>
+      <ConfirmationDialog
+        open={cancelDialog}
+        onOpenChange={setCancelDialog}
+        title="Cancel Subscription"
+        description="Are you sure you want to cancel your subscription? Your subscription will remain active until the end of the current billing period."
+        confirmText="Yes, Cancel Subscription"
+        cancelText="Keep Subscription"
+        onConfirm={confirmCancellation}
+        variant="destructive"
+      />
+    </div>
   )
 }
