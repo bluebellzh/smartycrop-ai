@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { User, UsageStats as UsageStatsData, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Target, Calendar, Star, Diamond, CheckCircle, Zap, CreditCard, Tag } from 'lucide-react'
 
 interface UsageStatsProps {
   user: User
@@ -40,16 +41,16 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
     avg_processing_time: 2.3, // TODO: Get from backend
   } : null
 
-  const StatCard = ({ title, value, subtitle, icon }: {
+  const StatCard = ({ title, value, subtitle, icon: Icon }: {
     title: string
     value: string | number
     subtitle?: string
-    icon: string
+    icon: React.ComponentType<{ className?: string }>
   }) => (
     <div className="bg-white/80 rounded-lg p-4 border border-gray-200 hover:shadow-md transition-shadow">
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium text-gray-700">{title}</span>
-        <span className="text-xl">{icon}</span>
+        <Icon className="h-5 w-5 text-indigo-600" />
       </div>
       <div className="text-2xl font-bold text-gray-900">{value}</div>
       {subtitle && (
@@ -114,23 +115,23 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
             <StatCard
               title="Total Extractions"
               value={enrichedStats.total_extractions}
-              icon="🎯"
+              icon={Target}
             />
             <StatCard
               title="Points Used"
               value={enrichedStats.points_used}
-              icon="💎"
+              icon={Diamond}
             />
             <StatCard
               title="This Month"
               value={enrichedStats.extractions_this_month}
               subtitle="extractions"
-              icon="📅"
+              icon={Calendar}
             />
             <StatCard
               title="Success Rate"
               value={`${enrichedStats.success_rate}%`}
-              icon="✅"
+              icon={CheckCircle}
             />
           </div>
         </CardContent>
@@ -154,49 +155,49 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
               title="Total Extractions"
               value={enrichedStats.total_extractions}
               subtitle="All time"
-              icon="🎯"
+              icon={Target}
             />
             <StatCard
               title="Points Used"
               value={enrichedStats.points_used}
               subtitle="Total spent"
-              icon="💎"
+              icon={Diamond}
             />
             <StatCard
               title="This Month"
               value={enrichedStats.extractions_this_month}
               subtitle="extractions"
-              icon="📅"
+              icon={Calendar}
             />
             <StatCard
               title="Points This Month"
               value={enrichedStats.points_used_this_month}
               subtitle="spent"
-              icon="💳"
+              icon={CreditCard}
             />
             <StatCard
               title="Watermarked"
               value={enrichedStats.watermarked_extractions}
               subtitle="free extractions"
-              icon="🏷️"
+              icon={Tag}
             />
             <StatCard
               title="Success Rate"
               value={`${enrichedStats.success_rate}%`}
               subtitle="successful extractions"
-              icon="✅"
+              icon={CheckCircle}
             />
             <StatCard
               title="Avg Processing"
               value={`${enrichedStats.avg_processing_time}s`}
               subtitle="per extraction"
-              icon="⚡"
+              icon={Zap}
             />
             <StatCard
               title="Favorite Mode"
               value={enrichedStats.favorite_mode}
               subtitle="most used"
-              icon="⭐"
+              icon={Star}
             />
           </div>
         </CardContent>

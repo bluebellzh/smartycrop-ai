@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
+import { Crown, Star, Zap } from 'lucide-react'
 
 interface SubscriptionManagementProps {
   user: User
@@ -167,7 +168,8 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 shadow-lg">
         <CardHeader>
           <CardTitle className="text-xl text-purple-900 flex items-center gap-2">
-            👑 Subscription
+            <Crown className="h-5 w-5" />
+            Subscription
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -186,7 +188,8 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 shadow-lg">
         <CardHeader>
           <CardTitle className="text-xl text-purple-900 flex items-center gap-2">
-            👑 Subscription
+            <Crown className="h-5 w-5" />
+            Subscription
           </CardTitle>
           {hasSubscription ? (
             <div>
@@ -267,7 +270,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
           ) : (
             <div className="space-y-4">
               <div className="text-center py-4">
-                <div className="text-4xl mb-2">⚡</div>
+                <Zap className="h-12 w-12 text-indigo-600 mx-auto mb-2" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Choose Your Plan</h3>
                 <p className="text-gray-600 text-sm">
                   Get unlimited access with a subscription plan
@@ -279,7 +282,8 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
                   <div key={plan.id} className="relative">
                     {plan.popular && (
                       <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium">
-                        ⭐ Popular
+                        <Star className="h-3 w-3 mr-1" />
+                        Popular
                       </span>
                     )}
                     <Card className={`

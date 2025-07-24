@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from '@/lib/toast'
+import { User2, Info } from 'lucide-react'
 
 interface AccountSettingsProps {
   user: User
@@ -86,7 +87,8 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
       <Card>
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            👤 Profile Settings
+            <User2 className="h-5 w-5" />
+            Profile Settings
           </CardTitle>
           <p className="text-gray-600">Manage your personal information</p>
         </CardHeader>
@@ -177,7 +179,8 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
       <Card>
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            ℹ️ Account Information
+            <Info className="h-5 w-5" />
+            Account Information
           </CardTitle>
         </CardHeader>
         <CardContent>

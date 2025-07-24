@@ -12,6 +12,7 @@ import { DashboardSkeleton } from './SkeletonLoader'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { ArrowLeft, Home, BarChart3, CreditCard, Settings } from 'lucide-react'
 
 interface UserDashboardProps {
   user: User
@@ -42,10 +43,10 @@ export function UserDashboard({ user: initialUser }: UserDashboardProps) {
   }
 
   const tabs = [
-    { id: 'overview', label: 'Overview', icon: '🏠' },
-    { id: 'usage', label: 'Usage Stats', icon: '📊' },
-    { id: 'transactions', label: 'Transactions', icon: '💳' },
-    { id: 'settings', label: 'Settings', icon: '⚙️' },
+    { id: 'overview', label: 'Overview', icon: Home },
+    { id: 'usage', label: 'Usage Stats', icon: BarChart3 },
+    { id: 'transactions', label: 'Transactions', icon: CreditCard },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ]
 
   return (
@@ -53,17 +54,18 @@ export function UserDashboard({ user: initialUser }: UserDashboardProps) {
       {/* Header */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="pt-4">
+            <Button
+              variant="ghost"
+              onClick={() => router.push('/')}
+              className="mb-4"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Home
+            </Button>
+          </div>
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
-              <Button
-                variant="outline"
-                onClick={() => router.push('/')}
-                className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
-              >
-                <span>←</span>
-                <span className="hidden sm:inline">Back to Home</span>
-              </Button>
-              <div className="h-6 w-px bg-gray-300"></div>
               <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
               {isRefreshing && (
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
@@ -84,7 +86,7 @@ export function UserDashboard({ user: initialUser }: UserDashboardProps) {
                     }
                   `}
                 >
-                  <span className="mr-2">{tab.icon}</span>
+                  <tab.icon className="h-4 w-4 mr-2" />
                   <span className="hidden sm:inline">{tab.label}</span>
                 </button>
               ))}

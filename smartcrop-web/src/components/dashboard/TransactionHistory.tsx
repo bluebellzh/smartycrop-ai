@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { User, PointsTransaction, Payment, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { CreditCard, ArrowUp, ArrowDown, Crown, Star, Gift, DollarSign, History } from 'lucide-react'
 
 interface TransactionHistoryProps {
   user: User
@@ -57,10 +58,10 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
   }
 
   const getTransactionIcon = (type: string, amount: number) => {
-    if (type === 'purchase') return '💳'
-    if (type === 'subscription') return '👑'
-    if (type === 'bonus') return '🎁'
-    return amount > 0 ? '⬆️' : '⬇️'
+    if (type === 'purchase') return CreditCard
+    if (type === 'subscription') return Crown
+    if (type === 'bonus') return Gift
+    return amount > 0 ? ArrowUp : ArrowDown
   }
 
   const getTransactionColor = (amount: number) => {
@@ -149,7 +150,9 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
                   {formatCurrency(totalSpent)}
                 </p>
               </div>
-              <span className="text-2xl">💰</span>
+              <div className="h-10 w-10 rounded-lg bg-blue-200 flex items-center justify-center">
+                <DollarSign className="h-5 w-5 text-blue-700" />
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -161,7 +164,9 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
                 <p className="text-sm font-medium text-green-900">Points Earned</p>
                 <p className="text-2xl font-bold text-green-700">{totalPointsEarned}</p>
               </div>
-              <span className="text-2xl">⬆️</span>
+              <div className="h-10 w-10 rounded-lg bg-green-200 flex items-center justify-center">
+                <ArrowUp className="h-5 w-5 text-green-700" />
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -173,7 +178,9 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
                 <p className="text-sm font-medium text-red-900">Points Used</p>
                 <p className="text-2xl font-bold text-red-700">{totalPointsUsed}</p>
               </div>
-              <span className="text-2xl">⬇️</span>
+              <div className="h-10 w-10 rounded-lg bg-red-200 flex items-center justify-center">
+                <ArrowDown className="h-5 w-5 text-red-700" />
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -183,7 +190,8 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
       <Card>
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            📋 Transaction History
+            <History className="h-5 w-5" />
+            Transaction History
           </CardTitle>
           <p className="text-gray-600">Your complete points and payment history</p>
         </CardHeader>
@@ -195,9 +203,12 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
                 className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
               >
                 <div className="flex items-center gap-4">
-                  <span className="text-2xl">
-                    {getTransactionIcon(transaction.type, transaction.amount)}
-                  </span>
+                  <div className="h-10 w-10 rounded-lg bg-gray-100 flex items-center justify-center">
+                    {(() => {
+                      const Icon = getTransactionIcon(transaction.type, transaction.amount)
+                      return <Icon className="h-5 w-5 text-gray-600" />
+                    })()}
+                  </div>
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <p className="font-medium text-gray-900">
@@ -245,7 +256,8 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
         <Card>
           <CardHeader>
             <CardTitle className="text-xl flex items-center gap-2">
-              💳 Payment History
+              <CreditCard className="h-5 w-5 mr-2" />
+              Payment History
             </CardTitle>
             <p className="text-gray-600">Your payment transactions</p>
           </CardHeader>
@@ -258,7 +270,10 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
                 >
                   <div className="flex items-center gap-4">
                     <span className="text-2xl">
-                      {payment.type === 'subscription' ? '👑' : '💳'}
+                      {payment.type === 'subscription' ? 
+                        <Crown className="h-4 w-4" /> : 
+                        <CreditCard className="h-4 w-4" />
+                      }
                     </span>
                     <div>
                       <div className="flex items-center gap-2 mb-1">

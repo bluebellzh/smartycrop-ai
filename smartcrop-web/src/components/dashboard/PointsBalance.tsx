@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
+import { Star, ArrowUp, ArrowDown, CreditCard, Gift, BarChart3 } from 'lucide-react'
 
 interface PointsBalanceProps {
   user: User
@@ -107,7 +108,8 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
               <div key={pkg.points} className="relative">
                 {pkg.popular && (
                   <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium">
-                    ⭐ Popular
+                    <Star className="h-3 w-3 mr-1" />
+                    Popular
                   </span>
                 )}
                 <Button
@@ -169,11 +171,14 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
                   className="flex items-center justify-between py-2 px-3 rounded-lg bg-white/40 hover:bg-white/60 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-lg">
-                      {transaction.type === 'purchase' ? '💳' : 
-                       transaction.type === 'usage' ? '⬇️' : 
-                       transaction.type === 'bonus' ? '🎁' : '📊'}
-                    </span>
+                    <div className="h-8 w-8 rounded-lg bg-gray-100 flex items-center justify-center">
+                      {(() => {
+                        if (transaction.type === 'purchase') return <CreditCard className="h-4 w-4 text-green-600" />
+                        if (transaction.type === 'usage') return <ArrowDown className="h-4 w-4 text-red-600" />
+                        if (transaction.type === 'bonus') return <Gift className="h-4 w-4 text-blue-600" />
+                        return <BarChart3 className="h-4 w-4 text-gray-600" />
+                      })()}
+                    </div>
                     <div>
                       <p className="text-sm font-medium">
                         {transaction.description || transaction.type}
