@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { User } from '@/lib/api'
+import { useState, useEffect } from 'react'
+import { User, Subscription, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 interface SubscriptionManagementProps {
   user: User
@@ -45,6 +46,24 @@ const SUBSCRIPTION_PLANS = [
 
 export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagementProps) {
   const [subscribing, setSubscribing] = useState<Record<string, boolean>>({})
+  const [subscription, setSubscription] = useState<Subscription | null>(null)
+  const [loadingSubscription, setLoadingSubscription] = useState(true)
+
+  useEffect(() => {
+    const fetchSubscription = async () => {
+      try {
+        const data = await apiClient.getSubscription()
+        setSubscription(data)
+      } catch (error) {
+        // No subscription is a valid state
+        console.log('No active subscription found')
+      } finally {
+        setLoadingSubscription(false)
+      }
+    }
+    
+    fetchSubscription()
+  }, [])
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -66,19 +85,76 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       )
       
       if (confirmed) {
-        // TODO: Integrate with actual subscription API
-        alert('Subscription functionality will be integrated with backend API')
+        // Create subscription
+        const paymentIntent = await apiClient.subscribe(planId)
+        
+        // For demo purposes, immediately complete the payment
+        await apiClient.completePayment(paymentIntent.payment_intent_id)
+        
+        toast.success('Successfully subscribed!')
+        
+        // Fetch updated subscription data
+        const updatedSubscription = await apiClient.getSubscription()
+        setSubscription(updatedSubscription)
+        
+        // Refresh user data
         onUpdate()
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Subscription failed:', error)
+      toast.error(`Failed to subscribe: ${error.message}`)
     } finally {
       setSubscribing(prev => ({ ...prev, [planId]: false }))
     }
   }
 
-  // Mock subscription data - in real app this would come from user object
-  const hasSubscription = false // user.subscription?.status === 'active'
+  const handleCancelSubscription = async () => {
+    if (!subscription) return
+
+    const confirmed = confirm(
+      'Are you sure you want to cancel your subscription?\n\n' +
+      'Your subscription will remain active until the end of the current billing period.'
+    )
+
+    if (!confirmed) return
+
+    try {
+      await apiClient.cancelSubscription()
+      
+      // Fetch updated subscription data
+      const updatedSubscription = await apiClient.getSubscription()
+      setSubscription(updatedSubscription)
+      
+      toast.success('Subscription cancelled successfully')
+      onUpdate()
+    } catch (error: any) {
+      toast.error(`Failed to cancel subscription: ${error.message}`)
+    }
+  }
+
+  const hasSubscription = subscription?.status === 'active'
+  const pointsPercentage = subscription 
+    ? (subscription.points_remaining / subscription.points_per_period) * 100
+    : 0
+
+  if (loadingSubscription) {
+    return (
+      <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-xl text-purple-900 flex items-center gap-2">
+            👑 Subscription
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="animate-pulse space-y-4">
+            <div className="h-4 bg-purple-200 rounded w-3/4"></div>
+            <div className="h-2 bg-purple-100 rounded-full"></div>
+            <div className="h-10 bg-purple-200 rounded"></div>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 shadow-lg">
@@ -104,16 +180,26 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
           <div className="space-y-4">
             <div className="bg-white/60 rounded-lg p-4 border border-purple-200">
               <div className="flex items-center justify-between mb-2">
-                <span className="font-medium text-gray-900">Points this month</span>
-                <span className="text-sm text-gray-600">32 / 40</span>
+                <span className="font-medium text-gray-900">
+                  Points this {subscription?.plan_id.includes('annual') ? 'year' : 'month'}
+                </span>
+                <span className="text-sm text-gray-600">
+                  {subscription?.points_remaining} / {subscription?.points_per_period}
+                </span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-2">
                 <div 
                   className="bg-gradient-to-r from-purple-500 to-pink-500 h-2 rounded-full"
-                  style={{ width: '80%' }}
+                  style={{ width: `${pointsPercentage}%` }}
                 ></div>
               </div>
-              <p className="text-xs text-gray-600 mt-1">8 points remaining</p>
+              <p className="text-xs text-gray-600 mt-1">
+                {subscription?.points_remaining} points remaining
+              </p>
+              <div className="mt-3 flex items-center justify-between text-xs text-gray-600">
+                <span>Status: <span className="font-medium text-purple-700">{subscription?.status}</span></span>
+                <span>Renews: {new Date(subscription?.current_period_end || '').toLocaleDateString()}</span>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -129,6 +215,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
               <Button
                 variant="outline"
                 className="h-auto p-4 border-2 border-red-200 hover:border-red-300 hover:bg-red-50 text-red-700"
+                onClick={handleCancelSubscription}
               >
                 <div className="text-center">
                   <div className="font-medium">Cancel</div>

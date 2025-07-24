@@ -1,6 +1,7 @@
 'use client'
 
-import { User } from '@/lib/api'
+import { useState, useEffect } from 'react'
+import { User, UsageStats as UsageStatsData, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface UsageStatsProps {
@@ -9,17 +10,35 @@ interface UsageStatsProps {
 }
 
 export function UsageStats({ user, detailed = false }: UsageStatsProps) {
-  // Mock usage data - in real app this would come from API
-  const stats = {
-    total_extractions: 127,
-    points_used: 45,
-    extractions_this_month: 23,
-    points_used_this_month: 18,
-    watermarked_extractions: 104,
-    favorite_mode: 'Portrait Removal',
-    success_rate: 96.8,
-    avg_processing_time: 2.3,
-  }
+  const [stats, setStats] = useState<UsageStatsData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+        const data = await apiClient.getUsageStats()
+        setStats(data)
+      } catch (error: any) {
+        console.error('Failed to fetch usage stats:', error)
+        setError(error.message || 'Failed to load usage statistics')
+      } finally {
+        setLoading(false)
+      }
+    }
+    
+    fetchStats()
+  }, [])
+
+  // Derived stats for display
+  const enrichedStats = stats ? {
+    ...stats,
+    favorite_mode: 'Portrait Removal', // TODO: Calculate from actual usage
+    success_rate: 96.8, // TODO: Calculate from actual data
+    avg_processing_time: 2.3, // TODO: Get from backend
+  } : null
 
   const StatCard = ({ title, value, subtitle, icon }: {
     title: string
@@ -39,6 +58,48 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
     </div>
   )
 
+  if (loading) {
+    return (
+      <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-xl text-green-900 flex items-center gap-2">
+            📊 {detailed ? 'Detailed Usage Statistics' : 'Quick Stats'}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className={`grid ${detailed ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4' : 'grid-cols-2 lg:grid-cols-4'} gap-4`}>
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="bg-white/80 rounded-lg p-4 border border-gray-200">
+                <div className="animate-pulse">
+                  <div className="h-4 bg-gray-200 rounded w-20 mb-2"></div>
+                  <div className="h-8 bg-gray-200 rounded w-16"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (error || !enrichedStats) {
+    return (
+      <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 shadow-lg">
+        <CardHeader>
+          <CardTitle className="text-xl text-green-900 flex items-center gap-2">
+            📊 {detailed ? 'Detailed Usage Statistics' : 'Quick Stats'}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8">
+            <span className="text-4xl">📊</span>
+            <p className="text-gray-600 mt-2">{error || 'No usage data available'}</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (!detailed) {
     // Quick stats for overview
     return (
@@ -52,23 +113,23 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
               title="Total Extractions"
-              value={stats.total_extractions}
+              value={enrichedStats.total_extractions}
               icon="🎯"
             />
             <StatCard
               title="Points Used"
-              value={stats.points_used}
+              value={enrichedStats.points_used}
               icon="💎"
             />
             <StatCard
               title="This Month"
-              value={stats.extractions_this_month}
+              value={enrichedStats.extractions_this_month}
               subtitle="extractions"
               icon="📅"
             />
             <StatCard
               title="Success Rate"
-              value={`${stats.success_rate}%`}
+              value={`${enrichedStats.success_rate}%`}
               icon="✅"
             />
           </div>
@@ -91,49 +152,49 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
               title="Total Extractions"
-              value={stats.total_extractions}
+              value={enrichedStats.total_extractions}
               subtitle="All time"
               icon="🎯"
             />
             <StatCard
               title="Points Used"
-              value={stats.points_used}
+              value={enrichedStats.points_used}
               subtitle="Total spent"
               icon="💎"
             />
             <StatCard
               title="This Month"
-              value={stats.extractions_this_month}
+              value={enrichedStats.extractions_this_month}
               subtitle="extractions"
               icon="📅"
             />
             <StatCard
               title="Points This Month"
-              value={stats.points_used_this_month}
+              value={enrichedStats.points_used_this_month}
               subtitle="spent"
               icon="💳"
             />
             <StatCard
               title="Watermarked"
-              value={stats.watermarked_extractions}
+              value={enrichedStats.watermarked_extractions}
               subtitle="free extractions"
               icon="🏷️"
             />
             <StatCard
               title="Success Rate"
-              value={`${stats.success_rate}%`}
+              value={`${enrichedStats.success_rate}%`}
               subtitle="successful extractions"
               icon="✅"
             />
             <StatCard
               title="Avg Processing"
-              value={`${stats.avg_processing_time}s`}
+              value={`${enrichedStats.avg_processing_time}s`}
               subtitle="per extraction"
               icon="⚡"
             />
             <StatCard
               title="Favorite Mode"
-              value={stats.favorite_mode}
+              value={enrichedStats.favorite_mode}
               subtitle="most used"
               icon="⭐"
             />
@@ -151,7 +212,7 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
         <CardContent>
           <div className="space-y-4">
             <div className="bg-gray-50 rounded-lg p-4">
-              <h4 class="font-medium text-gray-900 mb-2">Mode Preferences</h4>
+              <h4 className="font-medium text-gray-900 mb-2">Mode Preferences</h4>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-700">Portrait Removal</span>

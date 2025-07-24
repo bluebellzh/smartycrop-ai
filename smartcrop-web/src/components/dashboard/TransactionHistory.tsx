@@ -1,71 +1,43 @@
 'use client'
 
-import { User } from '@/lib/api'
+import { useState, useEffect } from 'react'
+import { User, PointsTransaction, Payment, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface TransactionHistoryProps {
   user: User
 }
 
-interface Transaction {
-  id: string
-  type: 'purchase' | 'usage' | 'bonus' | 'subscription'
-  amount: number
-  balance_after: number
-  description: string
-  created_at: string
-  payment_amount?: number
-  currency?: string
-}
-
 export function TransactionHistory({ user }: TransactionHistoryProps) {
-  // Mock transaction data - in real app this would come from API
-  const transactions: Transaction[] = [
-    {
-      id: '1',
-      type: 'purchase',
-      amount: 50,
-      balance_after: 53,
-      description: 'Purchased 50 points',
-      created_at: '2024-01-15T10:30:00Z',
-      payment_amount: 5.00,
-      currency: 'USD'
-    },
-    {
-      id: '2',
-      type: 'usage',
-      amount: -1,
-      balance_after: 52,
-      description: 'Portrait removal extraction',
-      created_at: '2024-01-14T16:45:00Z'
-    },
-    {
-      id: '3',
-      type: 'usage',
-      amount: -1,
-      balance_after: 53,
-      description: 'Icon extraction (4x4 grid)',
-      created_at: '2024-01-14T14:20:00Z'
-    },
-    {
-      id: '4',
-      type: 'purchase',
-      amount: 10,
-      balance_after: 54,
-      description: 'Purchased 10 points',
-      created_at: '2024-01-10T09:15:00Z',
-      payment_amount: 1.00,
-      currency: 'USD'
-    },
-    {
-      id: '5',
-      type: 'bonus',
-      amount: 3,
-      balance_after: 44,
-      description: 'Welcome bonus',
-      created_at: '2024-01-01T12:00:00Z'
-    },
-  ]
+  const [transactions, setTransactions] = useState<PointsTransaction[]>([])
+  const [payments, setPayments] = useState<Payment[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+        
+        // Fetch both transactions and payments in parallel
+        const [transactionsRes, paymentsRes] = await Promise.all([
+          apiClient.getPointsHistory(),
+          apiClient.getPaymentHistory()
+        ])
+        
+        setTransactions(transactionsRes.transactions)
+        setPayments(paymentsRes.payments)
+      } catch (error: any) {
+        console.error('Failed to fetch transaction history:', error)
+        setError(error.message || 'Failed to load transaction history')
+      } finally {
+        setLoading(false)
+      }
+    }
+    
+    fetchData()
+  }, [])
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -111,9 +83,9 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
   }
 
   // Calculate summary stats
-  const totalSpent = transactions
-    .filter(t => t.payment_amount)
-    .reduce((sum, t) => sum + (t.payment_amount || 0), 0)
+  const totalSpent = payments
+    .filter(p => p.status === 'completed')
+    .reduce((sum, p) => sum + parseFloat(p.amount), 0)
   
   const totalPointsUsed = transactions
     .filter(t => t.amount < 0)
@@ -122,6 +94,47 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
   const totalPointsEarned = transactions
     .filter(t => t.amount > 0)
     .reduce((sum, t) => sum + t.amount, 0)
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="bg-gradient-to-br from-gray-50 to-gray-100">
+              <CardContent className="p-4">
+                <div className="animate-pulse">
+                  <div className="h-4 bg-gray-200 rounded w-20 mb-2"></div>
+                  <div className="h-8 bg-gray-200 rounded w-24"></div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <Card>
+          <CardHeader>
+            <div className="animate-pulse h-6 bg-gray-200 rounded w-48"></div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="animate-pulse h-16 bg-gray-100 rounded-lg"></div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-12">
+        <span className="text-6xl">😕</span>
+        <h3 className="text-lg font-medium text-gray-900 mt-4">Failed to load transactions</h3>
+        <p className="text-gray-600">{error}</p>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -226,6 +239,63 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Payment History */}
+      {payments.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              💳 Payment History
+            </CardTitle>
+            <p className="text-gray-600">Your payment transactions</p>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {payments.map((payment) => (
+                <div
+                  key={payment.id}
+                  className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                  <div className="flex items-center gap-4">
+                    <span className="text-2xl">
+                      {payment.type === 'subscription' ? '👑' : '💳'}
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="font-medium text-gray-900">
+                          {payment.product_type}
+                        </p>
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          payment.status === 'completed' ? 'bg-green-100 text-green-800' :
+                          payment.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                          payment.status === 'failed' ? 'bg-red-100 text-red-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {payment.status}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-600">
+                        {formatDate(payment.created_at)}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="text-right">
+                    <p className="text-lg font-bold text-gray-900">
+                      {formatCurrency(parseFloat(payment.amount), payment.currency)}
+                    </p>
+                    {payment.completed_at && (
+                      <p className="text-sm text-gray-600">
+                        Completed: {formatDate(payment.completed_at)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

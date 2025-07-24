@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { User } from '@/lib/api'
+import { User, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 interface UserProfileCardProps {
   user: User
@@ -132,10 +133,17 @@ export function UserProfileCard({ user, onUpdate }: UserProfileCardProps) {
               
               <div className="flex gap-2">
                 <Button
-                  onClick={() => {
-                    // TODO: Implement save functionality
-                    setIsEditing(false)
-                    onUpdate()
+                  onClick={async () => {
+                    try {
+                      await apiClient.updateProfile({
+                        full_name: formData.full_name
+                      })
+                      toast.success('Profile updated successfully!')
+                      setIsEditing(false)
+                      onUpdate()
+                    } catch (error: any) {
+                      toast.error(`Failed to update profile: ${error.message}`)
+                    }
                   }}
                   className="bg-blue-600 hover:bg-blue-700"
                 >

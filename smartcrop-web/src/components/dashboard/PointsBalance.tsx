@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { User } from '@/lib/api'
+import { useState, useEffect } from 'react'
+import { User, PointsTransaction, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 interface PointsBalanceProps {
   user: User
@@ -18,6 +19,23 @@ const POINTS_PACKAGES = [
 
 export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
   const [purchasing, setPurchasing] = useState<Record<number, boolean>>({})
+  const [transactions, setTransactions] = useState<PointsTransaction[]>([])
+  const [loadingTransactions, setLoadingTransactions] = useState(true)
+
+  // Fetch recent transactions
+  useEffect(() => {
+    const fetchTransactions = async () => {
+      try {
+        const response = await apiClient.getPointsHistory()
+        setTransactions(response.transactions.slice(0, 5)) // Show last 5
+      } catch (error) {
+        console.error('Failed to fetch transactions:', error)
+      } finally {
+        setLoadingTransactions(false)
+      }
+    }
+    fetchTransactions()
+  }, [user.points_balance])
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -30,19 +48,28 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
     setPurchasing(prev => ({ ...prev, [points]: true }))
     
     try {
-      // Mock purchase for demo
+      // Create payment intent
+      const paymentIntent = await apiClient.purchasePoints(points)
+      
+      // For demo purposes, immediately complete the payment
+      // In production, this would integrate with Stripe
       const confirmed = confirm(
         `Purchase ${points} points for ${formatCurrency(price)}?\n\n` +
         `Your balance will be: ${user.points_balance + points} points`
       )
       
       if (confirmed) {
-        // TODO: Integrate with actual payment API
-        alert('Payment functionality will be integrated with backend API')
-        onUpdate()
+        await apiClient.completePayment(paymentIntent.payment_intent_id)
+        
+        // Success! Refresh user data
+        await onUpdate()
+        
+        // Show success message
+        toast.success(`Successfully purchased ${points} points! Your new balance is ${user.points_balance + points} points.`)
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Purchase failed:', error)
+      toast.error(`Failed to purchase points: ${error.message}`)
     } finally {
       setPurchasing(prev => ({ ...prev, [points]: false }))
     }
@@ -122,6 +149,49 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
             <li>• Anonymous users get watermarked results for free</li>
           </ul>
         </div>
+
+        {/* Recent Transactions */}
+        {transactions.length > 0 && !loadingTransactions && (
+          <div>
+            <h5 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
+              📊 Recent Activity
+            </h5>
+            <div className="space-y-2">
+              {transactions.map((transaction) => (
+                <div
+                  key={transaction.id}
+                  className="flex items-center justify-between py-2 px-3 rounded-lg bg-white/40 hover:bg-white/60 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg">
+                      {transaction.type === 'purchase' ? '💳' : 
+                       transaction.type === 'usage' ? '⬇️' : 
+                       transaction.type === 'bonus' ? '🎁' : '📊'}
+                    </span>
+                    <div>
+                      <p className="text-sm font-medium">
+                        {transaction.description || transaction.type}
+                      </p>
+                      <p className="text-xs text-gray-600">
+                        {new Date(transaction.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-sm font-semibold ${
+                      transaction.amount > 0 ? 'text-green-600' : 'text-red-600'
+                    }`}>
+                      {transaction.amount > 0 ? '+' : ''}{transaction.amount}
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      Balance: {transaction.balance_after}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Low Balance Warning */}
         {user.points_balance < 3 && (

@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { User } from '@/lib/api'
+import { User, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
+import { toast } from '@/lib/toast'
 
 interface AccountSettingsProps {
   user: User
@@ -23,15 +24,16 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
   const handleSave = async () => {
     setIsLoading(true)
     try {
-      // TODO: Implement API call to update user profile
-      await new Promise(resolve => setTimeout(resolve, 1000)) // Mock delay
+      await apiClient.updateProfile({
+        full_name: formData.full_name
+      })
       
-      alert('Profile updated successfully!')
+      toast.success('Profile updated successfully!')
       setIsEditing(false)
       onUpdate()
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to update profile:', error)
-      alert('Failed to update profile. Please try again.')
+      toast.error(`Failed to update profile: ${error.message}`)
     } finally {
       setIsLoading(false)
     }
@@ -54,17 +56,17 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
 
     const deleteConfirmation = prompt('Type DELETE to confirm:')
     if (deleteConfirmation !== 'DELETE') {
-      alert('Account deletion cancelled.')
+      toast.info('Account deletion cancelled.')
       return
     }
 
     try {
       // TODO: Implement API call to delete account
-      alert('Account deletion functionality will be implemented with backend API')
+      toast.info('Account deletion functionality will be implemented with backend API')
       logout()
     } catch (error) {
       console.error('Failed to delete account:', error)
-      alert('Failed to delete account. Please try again.')
+      toast.error('Failed to delete account. Please try again.')
     }
   }
 

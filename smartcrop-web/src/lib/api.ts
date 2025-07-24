@@ -14,6 +14,60 @@ export interface User {
   last_login_at?: string
 }
 
+export interface PointsTransaction {
+  id: string
+  type: 'purchase' | 'usage' | 'bonus' | 'subscription' | 'refund'
+  amount: number
+  balance_after: number
+  description?: string
+  created_at: string
+  payment_amount?: number
+  currency?: string
+}
+
+export interface UsageStats {
+  total_extractions: number
+  points_used: number
+  extractions_this_month: number
+  points_used_this_month: number
+  watermarked_extractions: number
+  daily_usage?: Array<{
+    date: string
+    extractions: number
+    points_used: number
+  }>
+}
+
+export interface Payment {
+  id: string
+  type: 'points' | 'subscription'
+  amount: string
+  currency: string
+  status: 'pending' | 'completed' | 'failed' | 'refunded'
+  product_type: string
+  created_at: string
+  completed_at?: string
+}
+
+export interface Subscription {
+  id: string
+  plan_id: string
+  status: 'active' | 'cancelled' | 'expired' | 'past_due'
+  points_per_period: number
+  points_remaining: number
+  current_period_start: string
+  current_period_end: string
+  cancelled_at?: string
+}
+
+export interface PaymentIntentResponse {
+  payment_intent_id: string
+  client_secret: string
+  amount: number
+  currency: string
+  status: string
+}
+
 interface AuthResponse {
   access_token: string
   refresh_token: string
@@ -376,6 +430,64 @@ export class APIClient {
     }
 
     return response.json()
+  }
+
+  // Points and Payments
+  async purchasePoints(pointsAmount: number, paymentMethod = 'stripe') {
+    return this.request<PaymentIntentResponse>('/users/me/purchase-points', {
+      method: 'POST',
+      body: JSON.stringify({ points_amount: pointsAmount, payment_method: paymentMethod })
+    })
+  }
+
+  async completePayment(paymentIntentId: string) {
+    return this.request<{ message: string }>(`/users/me/complete-payment/${paymentIntentId}`, {
+      method: 'POST'
+    })
+  }
+
+  async getPointsHistory() {
+    return this.request<{ balance: number; transactions: PointsTransaction[] }>('/users/me/points')
+  }
+
+  async getPaymentHistory() {
+    return this.request<{ payments: Payment[]; total_spent: number }>('/users/me/payments')
+  }
+
+  // Subscription Management
+  async subscribe(planId: string, paymentMethod = 'stripe') {
+    return this.request<PaymentIntentResponse>('/users/me/subscribe', {
+      method: 'POST',
+      body: JSON.stringify({ plan_id: planId, payment_method: paymentMethod })
+    })
+  }
+
+  async getSubscription() {
+    return this.request<Subscription>('/users/me/subscription')
+  }
+
+  async cancelSubscription() {
+    return this.request<Subscription>('/users/me/subscription/cancel', {
+      method: 'POST'
+    })
+  }
+
+  // Usage Analytics
+  async getUsageStats(startDate?: string, endDate?: string) {
+    const params = new URLSearchParams()
+    if (startDate) params.append('start_date', startDate)
+    if (endDate) params.append('end_date', endDate)
+    
+    const queryString = params.toString()
+    return this.request<UsageStats>(`/users/me/usage${queryString ? `?${queryString}` : ''}`)
+  }
+
+  // Profile Management
+  async updateProfile(data: { full_name?: string }) {
+    return this.request<User>('/users/me', {
+      method: 'PATCH',
+      body: JSON.stringify(data)
+    })
   }
 }
 
