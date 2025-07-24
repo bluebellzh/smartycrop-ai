@@ -1,6 +1,6 @@
 'use client'
 
-import { use, useState, useEffect } from 'react'
+import { use, useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Image from 'next/image'
@@ -12,7 +12,8 @@ import { AuthenticatedImage } from '@/components/AuthenticatedImage'
 import { 
   Sparkles, ArrowLeft, ArrowRight, Download, Grid3X3, 
   Palette, CheckCircle, XCircle, RefreshCw, Loader2,
-  Upload, FileImage
+  Upload, FileImage, Info, RotateCcw, Trash2, Check, Save,
+  Grid2X2, LayoutGrid
 } from 'lucide-react'
 
 interface StepPageProps {
@@ -23,18 +24,26 @@ interface StepPageProps {
 }
 
 interface JobData {
-  jobId: string
+  jobId?: string
   mode: string
   uploadedFile?: File
+  uploadedFileName?: string
   previewUrl?: string
   gridConfig?: {
     rows: number
     cols: number
+    customGridLines?: {
+      horizontal: Array<{id: string, position: number}>
+      vertical: Array<{id: string, position: number}>
+    }
   }
   results?: {
     extracted_icons?: string[]
+    icons?: Array<string | { download_url: string }>
     removed_background?: string
     result_url?: string
+    final_image_url?: string
+    background_applied?: boolean
   }
 }
 
@@ -44,7 +53,16 @@ const JOB_DATA_KEY = 'smartcrop_job_data'
 const getJobData = (): JobData | null => {
   if (typeof window === 'undefined') return null
   const data = sessionStorage.getItem(JOB_DATA_KEY)
-  return data ? JSON.parse(data) : null
+  if (!data) return null
+  
+  const parsed = JSON.parse(data)
+  
+  // Try to get the uploaded file from the global variable (for icon mode)
+  if ((window as any).__uploadedFile && parsed.uploadedFileName === (window as any).__uploadedFile.name) {
+    parsed.uploadedFile = (window as any).__uploadedFile
+  }
+  
+  return parsed
 }
 
 const setJobData = (data: JobData) => {
@@ -81,6 +99,17 @@ export default function StepPage({ params }: StepPageProps) {
   const [backgroundImage, setBackgroundImage] = useState<File | null>(null)
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string>('')
   const [isLoadingPreview, setIsLoadingPreview] = useState(false)
+  
+  // Grid configuration states
+  const [gridRows, setGridRows] = useState(3)
+  const [gridCols, setGridCols] = useState(3)
+  const [showGuides, setShowGuides] = useState(true)
+  const [gridLines, setGridLines] = useState<{horizontal: Array<{id: string, position: number}>, vertical: Array<{id: string, position: number}>}>({ horizontal: [], vertical: [] })
+  const [isDragging, setIsDragging] = useState<string | null>(null)
+  const [imageSize, setImageSize] = useState({ width: 0, height: 0 })
+  const [settingsSaved, setSettingsSaved] = useState(false)
+  const imageRef = useRef<HTMLImageElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
 
   // Enhanced download function with authentication
   const handleDownload = async (url: string, filename: string) => {
@@ -167,6 +196,54 @@ export default function StepPage({ params }: StepPageProps) {
       }
     }
   }, [mode, step, router])
+
+  // Submit extraction job when entering processing step
+  useEffect(() => {
+    if (step === 'processing' && jobData && !jobData.jobId && jobData.uploadedFile) {
+      const submitJob = async () => {
+        try {
+          setIsLoading(true)
+          setError('')
+          
+          const formData = new FormData()
+          formData.append('file', jobData.uploadedFile)
+          formData.append('mode', mode)
+          
+          // Add grid configuration for icon mode
+          if (mode === 'icon' && jobData.gridConfig) {
+            formData.append('grid_rows', jobData.gridConfig.rows.toString())
+            formData.append('grid_cols', jobData.gridConfig.cols.toString())
+            
+            // Include custom grid lines if they exist
+            if (jobData.gridConfig.customGridLines) {
+              formData.append('custom_grid_lines', JSON.stringify(jobData.gridConfig.customGridLines))
+            }
+          }
+          
+          formData.append('export_formats', 'png,svg')
+          
+          console.log('Submitting extraction job with config:', jobData.gridConfig)
+          const response = await apiClient.createExtraction(formData)
+          console.log('Job created:', response)
+          
+          // Update job data with the job ID
+          const updatedData = {
+            ...jobData,
+            jobId: response.job_id
+          }
+          setJobData(updatedData)
+          setLocalJobData(updatedData)
+        } catch (err) {
+          console.error('Failed to submit extraction job:', err)
+          setError(err instanceof Error ? err.message : 'Failed to submit extraction')
+        } finally {
+          setIsLoading(false)
+        }
+      }
+      
+      submitJob()
+    }
+  }, [step, jobData, mode])
 
   // Polling for processing status
   useEffect(() => {
@@ -267,6 +344,215 @@ export default function StepPage({ params }: StepPageProps) {
     }
   }, [step, jobData?.jobId, mode, router, user, refreshUser])
 
+  // Preset grids configuration
+  const PRESET_GRIDS = [
+    { rows: 2, cols: 2, icon: Grid2X2, label: '2x2' },
+    { rows: 3, cols: 3, icon: Grid3X3, label: '3x3' },
+    { rows: 4, cols: 4, icon: LayoutGrid, label: '4x4' },
+    { rows: 2, cols: 5, label: '2x5' },
+    { rows: 5, cols: 2, label: '5x2' },
+    { rows: 1, cols: 5, label: '1x5' },
+    { rows: 5, cols: 1, label: '5x1' },
+  ]
+
+  // Get image-specific storage key
+  const getImageKey = (url: string) => {
+    const filename = url.split('/').pop()?.split('?')[0] || url
+    return `iconExtractor_grid_${filename.replace(/[^a-zA-Z0-9]/g, '_')}`
+  }
+
+  // Load saved settings for this specific image
+  const loadSavedSettings = useCallback(() => {
+    if (!jobData?.previewUrl) return null
+    try {
+      const imageKey = getImageKey(jobData.previewUrl)
+      const saved = localStorage.getItem(imageKey)
+      if (saved) {
+        const settings = JSON.parse(saved)
+        return {
+          gridConfig: settings.gridConfig || { rows: 3, cols: 3 },
+          gridLines: settings.gridLines || { horizontal: [], vertical: [] },
+          showGuides: settings.showGuides !== undefined ? settings.showGuides : true,
+          lastUsed: settings.lastUsed
+        }
+      }
+    } catch (error) {
+      console.warn('Failed to load saved grid settings:', error)
+    }
+    return null
+  }, [jobData?.previewUrl])
+
+  // Save settings to localStorage
+  const saveSettings = useCallback(() => {
+    if (!jobData?.previewUrl) return
+    try {
+      const imageKey = getImageKey(jobData.previewUrl)
+      const settings = {
+        gridConfig: { rows: gridRows, cols: gridCols },
+        gridLines,
+        showGuides,
+        lastUsed: new Date().toISOString(),
+        imageUrl: jobData.previewUrl
+      }
+      localStorage.setItem(imageKey, JSON.stringify(settings))
+      setSettingsSaved(true)
+      setTimeout(() => setSettingsSaved(false), 2000)
+    } catch (error) {
+      console.warn('Failed to save grid settings:', error)
+    }
+  }, [gridRows, gridCols, gridLines, showGuides, jobData?.previewUrl])
+
+  // Clear saved settings
+  const clearSavedSettings = () => {
+    if (!jobData?.previewUrl) return
+    const imageKey = getImageKey(jobData.previewUrl)
+    localStorage.removeItem(imageKey)
+    setGridRows(3)
+    setGridCols(3)
+    generateGridLines(3, 3, false)
+    setShowGuides(true)
+    setSettingsSaved(false)
+  }
+
+  // Generate grid lines based on grid configuration
+  const generateGridLines = useCallback((rows: number, cols: number, preserveCustomPositions = false) => {
+    const horizontal: typeof gridLines.horizontal = []
+    const vertical: typeof gridLines.vertical = []
+    
+    // If preserving custom positions and we have saved lines with matching count, keep them
+    if (preserveCustomPositions && 
+        gridLines.horizontal.length === rows - 1 && 
+        gridLines.vertical.length === cols - 1) {
+      return // Keep existing custom positions
+    }
+    
+    // Generate horizontal lines (exclude top and bottom edges)
+    for (let i = 1; i < rows; i++) {
+      horizontal.push({
+        id: `h-${i}`,
+        position: (i / rows) * 100
+      })
+    }
+    
+    // Generate vertical lines (exclude left and right edges)
+    for (let i = 1; i < cols; i++) {
+      vertical.push({
+        id: `v-${i}`,
+        position: (i / cols) * 100
+      })
+    }
+    
+    setGridLines({ horizontal, vertical })
+  }, [gridLines])
+
+  // Handle preset selection
+  const handlePresetSelect = (rows: number, cols: number) => {
+    setGridRows(rows)
+    setGridCols(cols)
+    generateGridLines(rows, cols)
+  }
+
+  // Handle manual input
+  const handleManualInput = (field: 'rows' | 'cols', value: string) => {
+    const num = parseInt(value) || 1
+    const clamped = Math.max(1, Math.min(20, num))
+    if (field === 'rows') {
+      setGridRows(clamped)
+    } else {
+      setGridCols(clamped)
+    }
+  }
+
+  // Handle grid line dragging
+  const handleMouseDown = (lineId: string) => {
+    setIsDragging(lineId)
+  }
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (!isDragging || !containerRef.current) return
+
+    const rect = containerRef.current.getBoundingClientRect()
+    const isHorizontal = isDragging.startsWith('h-')
+    
+    if (isHorizontal) {
+      const relativeY = ((e.clientY - rect.top) / rect.height) * 100
+      const clampedY = Math.max(5, Math.min(95, relativeY))
+      
+      setGridLines(prev => ({
+        ...prev,
+        horizontal: prev.horizontal.map(line =>
+          line.id === isDragging ? { ...line, position: clampedY } : line
+        )
+      }))
+    } else {
+      const relativeX = ((e.clientX - rect.left) / rect.width) * 100
+      const clampedX = Math.max(5, Math.min(95, relativeX))
+      
+      setGridLines(prev => ({
+        ...prev,
+        vertical: prev.vertical.map(line =>
+          line.id === isDragging ? { ...line, position: clampedX } : line
+        )
+      }))
+    }
+  }, [isDragging])
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(null)
+  }, [])
+
+  // Add mouse event listeners for dragging
+  useEffect(() => {
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove)
+      document.addEventListener('mouseup', handleMouseUp)
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove)
+        document.removeEventListener('mouseup', handleMouseUp)
+      }
+    }
+  }, [isDragging, handleMouseMove, handleMouseUp])
+
+  // Update grid lines when config changes
+  useEffect(() => {
+    generateGridLines(gridRows, gridCols, true)
+  }, [gridRows, gridCols, generateGridLines])
+
+  // Load saved settings on mount
+  useEffect(() => {
+    const savedSettings = loadSavedSettings()
+    if (savedSettings) {
+      setGridRows(savedSettings.gridConfig.rows)
+      setGridCols(savedSettings.gridConfig.cols)
+      setGridLines(savedSettings.gridLines)
+      setShowGuides(savedSettings.showGuides)
+    } else {
+      // Initialize grid lines for default grid
+      generateGridLines(3, 3)
+    }
+  }, [loadSavedSettings])
+
+  // Auto-save settings when they change
+  useEffect(() => {
+    const timeoutId = setTimeout(saveSettings, 500)
+    return () => clearTimeout(timeoutId)
+  }, [saveSettings])
+
+  // Handle image load
+  const handleImageLoad = () => {
+    if (imageRef.current) {
+      setImageSize({
+        width: imageRef.current.naturalWidth,
+        height: imageRef.current.naturalHeight
+      })
+    }
+  }
+
+  // Reset grid lines
+  const handleReset = () => {
+    generateGridLines(gridRows, gridCols)
+  }
+
   // Grid configuration handler
   const handleGridConfig = async () => {
     if (!jobData) return
@@ -275,18 +561,13 @@ export default function StepPage({ params }: StepPageProps) {
     setError('')
     
     try {
-      // Get grid values from inputs
-      const rowsInput = document.querySelector('input[name="gridRows"]') as HTMLInputElement
-      const rows = parseInt(rowsInput?.value || '4')
-      const colsInput = document.querySelector('input[name="gridCols"]') as HTMLInputElement
-      const cols = parseInt(colsInput?.value || '4')
-      
-      // Store the grid configuration
+      // Store the grid configuration with custom grid lines
       const updatedData = {
         ...jobData,
         gridConfig: {
-          rows,
-          cols
+          rows: gridRows,
+          cols: gridCols,
+          customGridLines: gridLines
         }
       }
       setJobData(updatedData)
@@ -384,71 +665,272 @@ export default function StepPage({ params }: StepPageProps) {
   const renderStep = () => {
     switch (step) {
       case 'grid':
+        const savedSettings = loadSavedSettings()
+        const hasSavedSettings = savedSettings?.lastUsed !== null
+        
         return (
-          <Card className="p-8 max-w-4xl mx-auto">
-            <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-              <Grid3X3 className="h-6 w-6 text-indigo-600" />
-              Configure Grid Layout
-            </h2>
-            
-            {jobData?.previewUrl && (
-              <div className="mb-6">
-                <div className="relative w-full h-96 bg-gray-100 rounded-lg overflow-hidden">
-                  <Image
-                    src={jobData.previewUrl}
-                    alt="Grid preview"
-                    fill
-                    className="object-contain"
-                  />
-                  {/* Grid overlay would go here */}
+          <div className="max-w-7xl mx-auto">
+            <div className="mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Button variant="outline" onClick={() => router.push(`/extract?mode=${mode}`)}>
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <div>
+                  <h1 className="text-2xl font-bold">Configure Grid</h1>
+                  <div className="flex items-center gap-2">
+                    <p className="text-gray-600">
+                      Adjust the grid to match your icon layout
+                    </p>
+                    
+                    {hasSavedSettings && (
+                      <div className="flex items-center gap-1 text-sm text-green-600 bg-green-50 px-2 py-1 rounded">
+                        <Save className="h-3 w-3" />
+                        Settings saved for this image
+                      </div>
+                    )}
+                    
+                    {settingsSaved && (
+                      <div className="flex items-center gap-1 text-sm text-green-600 bg-green-50 px-2 py-1 rounded animate-pulse">
+                        <Check className="h-3 w-3" />
+                        Auto-saved
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            )}
-            
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2">Rows</label>
-                  <input
-                    type="number"
-                    name="gridRows"
-                    min="1"
-                    max="10"
-                    defaultValue="4"
-                    className="w-full px-3 py-2 border rounded-lg"
-                  />
+              <Button 
+                onClick={handleGridConfig} 
+                size="lg" 
+                disabled={isLoading}
+                className="bg-gradient-to-r from-indigo-600 to-purple-600"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    Continue <ArrowRight className="h-4 w-4 ml-2" />
+                  </>
+                )}
+              </Button>
+            </div>
+
+            <div className="grid lg:grid-cols-[1fr_400px] gap-6">
+              {/* Image Preview with Grid Overlay */}
+              <Card className="overflow-hidden">
+                <div className="p-0">
+                  <div className="relative bg-gray-50">
+                    <div 
+                      ref={containerRef}
+                      className="relative inline-block"
+                      style={{ cursor: isDragging ? 'grabbing' : 'default' }}
+                    >
+                      {jobData?.previewUrl && (
+                        <img
+                          ref={imageRef}
+                          src={jobData.previewUrl}
+                          alt="Grid preview"
+                          className="max-w-full h-auto"
+                          onLoad={handleImageLoad}
+                        />
+                      )}
+                      
+                      {/* Grid Overlay */}
+                      <div className="absolute inset-0 pointer-events-none">
+                        {/* Background grid cells for visual feedback */}
+                        {showGuides && (
+                          <div className="absolute inset-0 grid"
+                            style={{
+                              gridTemplateRows: `repeat(${gridRows}, 1fr)`,
+                              gridTemplateColumns: `repeat(${gridCols}, 1fr)`
+                            }}
+                          >
+                            {Array.from({ length: gridRows * gridCols }).map((_, i) => (
+                              <div
+                                key={i}
+                                className="border border-indigo-300 bg-indigo-50/30"
+                              />
+                            ))}
+                          </div>
+                        )}
+                        
+                        {/* Draggable Grid Lines */}
+                        <div className="absolute inset-0 pointer-events-auto">
+                          {/* Horizontal lines */}
+                          {gridLines.horizontal.map(line => (
+                            <div
+                              key={line.id}
+                              className="grid-line grid-line-horizontal"
+                              style={{ top: `${line.position}%` }}
+                              onMouseDown={() => handleMouseDown(line.id)}
+                            >
+                              <div className="grid-handle" style={{ left: '50%' }} />
+                            </div>
+                          ))}
+                          
+                          {/* Vertical lines */}
+                          {gridLines.vertical.map(line => (
+                            <div
+                              key={line.id}
+                              className="grid-line grid-line-vertical"
+                              style={{ left: `${line.position}%` }}
+                              onMouseDown={() => handleMouseDown(line.id)}
+                            >
+                              <div className="grid-handle" style={{ top: '50%' }} />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Image info */}
+                    {imageSize.width > 0 && (
+                      <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm rounded-md px-3 py-2 text-sm shadow-md">
+                        {imageSize.width} × {imageSize.height}px
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Columns</label>
-                  <input
-                    type="number"
-                    name="gridCols"
-                    min="1"
-                    max="10"
-                    defaultValue="4"
-                    className="w-full px-3 py-2 border rounded-lg"
-                  />
-                </div>
-              </div>
-              
-              <div className="flex justify-between pt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => router.push(`/extract?mode=${mode}`)}
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  Back
-                </Button>
-                <Button
-                  onClick={handleGridConfig}
-                  className="bg-gradient-to-r from-indigo-600 to-purple-600"
-                >
-                  Continue
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
+              </Card>
+
+              {/* Configuration Panel */}
+              <div className="space-y-6">
+                {/* Preset Grids */}
+                <Card>
+                  <div className="p-6">
+                    <h3 className="text-lg font-semibold mb-2">Preset Grid Sizes</h3>
+                    <p className="text-sm text-gray-600 mb-4">
+                      Choose from common grid layouts
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {PRESET_GRIDS.map(preset => {
+                        const Icon = preset.icon
+                        return (
+                          <Button
+                            key={preset.label}
+                            variant={
+                              gridRows === preset.rows && 
+                              gridCols === preset.cols 
+                                ? "default" 
+                                : "outline"
+                            }
+                            size="sm"
+                            onClick={() => handlePresetSelect(preset.rows, preset.cols)}
+                            className="flex items-center gap-1"
+                          >
+                            {Icon && <Icon className="h-4 w-4" />}
+                            {preset.label}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Manual Input */}
+                <Card>
+                  <div className="p-6">
+                    <h3 className="text-lg font-semibold mb-2">Manual Grid Size</h3>
+                    <p className="text-sm text-gray-600 mb-4">
+                      Specify exact grid dimensions
+                    </p>
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">Rows</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="20"
+                            value={gridRows}
+                            onChange={(e) => handleManualInput('rows', e.target.value)}
+                            className="w-full px-3 py-2 border rounded-lg"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">Columns</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="20"
+                            value={gridCols}
+                            onChange={(e) => handleManualInput('cols', e.target.value)}
+                            className="w-full px-3 py-2 border rounded-lg"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center justify-between pt-2">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={showGuides}
+                            onChange={(e) => setShowGuides(e.target.checked)}
+                            className="rounded border-gray-300"
+                          />
+                          <span className="text-sm">Show grid guides</span>
+                        </label>
+                        
+                        <div className="flex gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleReset}
+                            className="gap-1"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Reset
+                          </Button>
+                          
+                          {hasSavedSettings && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={clearSavedSettings}
+                              className="gap-1 text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Clear Saved
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Tips */}
+                <Card className="bg-indigo-50/50">
+                  <div className="p-6">
+                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                      <Info className="h-5 w-5 text-indigo-600" />
+                      Tips
+                    </h3>
+                    <ul className="space-y-2 text-sm text-gray-700">
+                      <li className="flex items-start gap-2">
+                        <span className="text-indigo-600 mt-0.5">•</span>
+                        Drag the grid lines to fine-tune their positions
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-indigo-600 mt-0.5">•</span>
+                        Settings are automatically saved for each image
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-indigo-600 mt-0.5">•</span>
+                        Use preset sizes for common icon grids
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-indigo-600 mt-0.5">•</span>
+                        Toggle grid guides for better visibility
+                      </li>
+                    </ul>
+                  </div>
+                </Card>
               </div>
             </div>
-          </Card>
+          </div>
         )
         
       case 'processing':
@@ -951,11 +1433,9 @@ export default function StepPage({ params }: StepPageProps) {
                   <div className="grid grid-cols-4 gap-4">
                     {jobData.results.extracted_icons.slice(0, 8).map((icon, idx) => (
                       <div key={idx} className="aspect-square bg-gray-100 rounded-lg p-2">
-                        <Image
+                        <AuthenticatedImage
                           src={icon}
                           alt={`Icon ${idx + 1}`}
-                          width={100}
-                          height={100}
                           className="w-full h-full object-contain"
                         />
                       </div>

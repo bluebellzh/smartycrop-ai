@@ -15,6 +15,18 @@ const nextConfig: NextConfig = {
         port: '8000',
         pathname: '/api/v1/extractions/**',
       },
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        port: '8000',
+        pathname: '/api/v1/storage/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'localhost',
+        port: '8000',
+        pathname: '/api/v1/storage/**',
+      },
     ],
   },
 };

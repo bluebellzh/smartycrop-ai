@@ -99,30 +99,37 @@ export default function ExtractPage() {
       }
       formData.append('mode', modeMapping[selectedMode])
       
-      // For icon mode, we'll submit with default grid for now
-      // In a real app, you'd show the grid config first
+      // For icon mode, don't create job yet - wait for grid configuration
       if (selectedMode === 'icon') {
-        formData.append('grid_rows', '4')
-        formData.append('grid_cols', '4')
-      }
-
-      const response = await apiClient.createExtraction(formData)
-      
-      // Store job data in session storage
-      const jobData = {
-        jobId: response.job_id,
-        mode: selectedMode,
-        previewUrl,
-        uploadedFile: uploadedFile.name // Store filename for reference
-      }
-      sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
-      
-      // Navigate to appropriate step
-      if (selectedMode === 'icon') {
-        // For icon mode, go to grid configuration first
+        // Store minimal job data - the actual file will be passed via URL state
+        const jobData = {
+          mode: selectedMode,
+          previewUrl,
+          uploadedFileName: uploadedFile.name
+        }
+        sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
+        
+        // Store the file in a global variable that can be accessed from the step page
+        if (typeof window !== 'undefined') {
+          (window as any).__uploadedFile = uploadedFile
+        }
+        
+        // Navigate to grid configuration
         router.push(`/extract/${selectedMode}/grid`)
       } else {
-        // For other modes, go directly to processing
+        // For other modes, create job immediately
+        const response = await apiClient.createExtraction(formData)
+        
+        // Store job data in session storage
+        const jobData = {
+          jobId: response.job_id,
+          mode: selectedMode,
+          previewUrl,
+          uploadedFile: uploadedFile.name // Store filename for reference
+        }
+        sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
+        
+        // Navigate to processing
         router.push(`/extract/${selectedMode}/processing`)
       }
     } catch (err) {
