@@ -111,7 +111,7 @@ export default function StepPage({ params }: StepPageProps) {
   // Grid configuration states
   const [gridRows, setGridRows] = useState(3)
   const [gridCols, setGridCols] = useState(3)
-  const [showGuides, setShowGuides] = useState(true)
+  const [showGuides, setShowGuides] = useState(false)
   const [gridLines, setGridLines] = useState<{horizontal: Array<{id: string, position: number}>, vertical: Array<{id: string, position: number}>}>({ horizontal: [], vertical: [] })
   const [isDragging, setIsDragging] = useState<string | null>(null)
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 })
@@ -121,7 +121,6 @@ export default function StepPage({ params }: StepPageProps) {
   
   // State for results page - icon selection
   const [selectedIcons, setSelectedIcons] = useState<Set<number>>(new Set())
-  const [downloadFormat, setDownloadFormat] = useState<'png' | 'svg'>('png')
 
   // Enhanced download function with authentication
   const handleDownload = async (url: string, filename: string) => {
@@ -392,7 +391,7 @@ export default function StepPage({ params }: StepPageProps) {
         return {
           gridConfig: settings.gridConfig || { rows: 3, cols: 3 },
           gridLines: settings.gridLines || { horizontal: [], vertical: [] },
-          showGuides: settings.showGuides !== undefined ? settings.showGuides : true,
+          showGuides: settings.showGuides !== undefined ? settings.showGuides : false,
           lastUsed: settings.lastUsed
         }
       }
@@ -430,7 +429,7 @@ export default function StepPage({ params }: StepPageProps) {
     setGridRows(3)
     setGridCols(3)
     generateGridLines(3, 3, false)
-    setShowGuides(true)
+    setShowGuides(false)
     setSettingsSaved(false)
   }
 
@@ -770,7 +769,7 @@ export default function StepPage({ params }: StepPageProps) {
                             {Array.from({ length: gridRows * gridCols }).map((_, i) => (
                               <div
                                 key={i}
-                                className="border border-indigo-300 bg-indigo-50/30"
+                                className="border border-indigo-400/50"
                               />
                             ))}
                           </div>
@@ -1482,17 +1481,12 @@ export default function StepPage({ params }: StepPageProps) {
               if (typeof icon === 'string') {
                 iconUrl = icon
               } else if (icon && typeof icon === 'object') {
-                // Get the URL for the selected format
-                if (downloadFormat === 'svg' && icon.downloadUrls?.svg) {
-                  iconUrl = icon.downloadUrls.svg
-                } else {
-                  iconUrl = icon.download_url || icon.downloadUrls?.png || ''
-                }
+                iconUrl = icon.download_url || icon.downloadUrls?.png || ''
                 iconName = icon.name || iconName
               }
               
               if (iconUrl) {
-                await handleDownload(iconUrl, `${iconName}.${downloadFormat}`)
+                await handleDownload(iconUrl, `${iconName}.png`)
                 if (i < selectedArray.length - 1) {
                   await new Promise(resolve => setTimeout(resolve, 200))
                 }
@@ -1588,17 +1582,6 @@ export default function StepPage({ params }: StepPageProps) {
                     </Button>
                   )}
                   
-                  <div className="flex items-center gap-2 ml-auto">
-                    <label className="text-sm font-medium">Format:</label>
-                    <select 
-                      value={downloadFormat} 
-                      onChange={(e) => setDownloadFormat(e.target.value as 'png' | 'svg')}
-                      className="px-3 py-1.5 border rounded-lg text-sm"
-                    >
-                      <option value="png">PNG</option>
-                      <option value="svg">SVG</option>
-                    </select>
-                  </div>
                 </div>
               )}
             </div>
@@ -1686,16 +1669,11 @@ export default function StepPage({ params }: StepPageProps) {
                               className="w-full mt-2 h-8 text-xs"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                // Get the URL for the selected format
-                                let downloadUrl = iconUrl
-                                if (downloadFormat === 'svg' && typeof icon === 'object' && icon.downloadUrls?.svg) {
-                                  downloadUrl = icon.downloadUrls.svg
-                                }
-                                handleDownload(downloadUrl, `${iconName}.${downloadFormat}`)
+                                handleDownload(iconUrl, `${iconName}.png`)
                               }}
                             >
                               <Download className="h-3 w-3 mr-1" />
-                              Download {downloadFormat.toUpperCase()}
+                              Download PNG
                             </Button>
                           </div>
                         </div>
