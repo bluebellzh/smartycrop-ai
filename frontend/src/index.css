@@ -142,4 +142,40 @@
       transform: scale(1) translateY(0);
     }
   }
+
+  /* Skeleton shimmer animation */
+  .animate-shimmer {
+    animation: shimmer 2s ease-in-out infinite;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    background-attachment: fixed;
+  }
+  
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+  
+  /* Smooth transitions for dashboard components */
+  .dashboard-enter {
+    animation: dashboardEnter 0.4s ease-out forwards;
+  }
+  
+  @keyframes dashboardEnter {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  .card-hover {
+    @apply transition-all duration-200 hover:shadow-lg hover:-translate-y-1;
+  }
 }

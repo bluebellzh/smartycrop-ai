@@ -1,0 +1,231 @@
+'use client'
+
+import { User } from '@/lib/api'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+
+interface TransactionHistoryProps {
+  user: User
+}
+
+interface Transaction {
+  id: string
+  type: 'purchase' | 'usage' | 'bonus' | 'subscription'
+  amount: number
+  balance_after: number
+  description: string
+  created_at: string
+  payment_amount?: number
+  currency?: string
+}
+
+export function TransactionHistory({ user }: TransactionHistoryProps) {
+  // Mock transaction data - in real app this would come from API
+  const transactions: Transaction[] = [
+    {
+      id: '1',
+      type: 'purchase',
+      amount: 50,
+      balance_after: 53,
+      description: 'Purchased 50 points',
+      created_at: '2024-01-15T10:30:00Z',
+      payment_amount: 5.00,
+      currency: 'USD'
+    },
+    {
+      id: '2',
+      type: 'usage',
+      amount: -1,
+      balance_after: 52,
+      description: 'Portrait removal extraction',
+      created_at: '2024-01-14T16:45:00Z'
+    },
+    {
+      id: '3',
+      type: 'usage',
+      amount: -1,
+      balance_after: 53,
+      description: 'Icon extraction (4x4 grid)',
+      created_at: '2024-01-14T14:20:00Z'
+    },
+    {
+      id: '4',
+      type: 'purchase',
+      amount: 10,
+      balance_after: 54,
+      description: 'Purchased 10 points',
+      created_at: '2024-01-10T09:15:00Z',
+      payment_amount: 1.00,
+      currency: 'USD'
+    },
+    {
+      id: '5',
+      type: 'bonus',
+      amount: 3,
+      balance_after: 44,
+      description: 'Welcome bonus',
+      created_at: '2024-01-01T12:00:00Z'
+    },
+  ]
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+  const formatCurrency = (amount: number, currency = 'USD') => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency
+    }).format(amount)
+  }
+
+  const getTransactionIcon = (type: string, amount: number) => {
+    if (type === 'purchase') return '💳'
+    if (type === 'subscription') return '👑'
+    if (type === 'bonus') return '🎁'
+    return amount > 0 ? '⬆️' : '⬇️'
+  }
+
+  const getTransactionColor = (amount: number) => {
+    return amount > 0 ? 'text-green-600' : 'text-red-600'
+  }
+
+  const getTypeColor = (type: string) => {
+    switch (type) {
+      case 'purchase':
+        return 'bg-blue-100 text-blue-800'
+      case 'subscription':
+        return 'bg-purple-100 text-purple-800'
+      case 'usage':
+        return 'bg-red-100 text-red-800'
+      case 'bonus':
+        return 'bg-green-100 text-green-800'
+      default:
+        return 'bg-gray-100 text-gray-800'
+    }
+  }
+
+  // Calculate summary stats
+  const totalSpent = transactions
+    .filter(t => t.payment_amount)
+    .reduce((sum, t) => sum + (t.payment_amount || 0), 0)
+  
+  const totalPointsUsed = transactions
+    .filter(t => t.amount < 0)
+    .reduce((sum, t) => sum + Math.abs(t.amount), 0)
+
+  const totalPointsEarned = transactions
+    .filter(t => t.amount > 0)
+    .reduce((sum, t) => sum + t.amount, 0)
+
+  return (
+    <div className="space-y-6">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-blue-900">Total Spent</p>
+                <p className="text-2xl font-bold text-blue-700">
+                  {formatCurrency(totalSpent)}
+                </p>
+              </div>
+              <span className="text-2xl">💰</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-green-900">Points Earned</p>
+                <p className="text-2xl font-bold text-green-700">{totalPointsEarned}</p>
+              </div>
+              <span className="text-2xl">⬆️</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-red-900">Points Used</p>
+                <p className="text-2xl font-bold text-red-700">{totalPointsUsed}</p>
+              </div>
+              <span className="text-2xl">⬇️</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Transaction List */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl flex items-center gap-2">
+            📋 Transaction History
+          </CardTitle>
+          <p className="text-gray-600">Your complete points and payment history</p>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {transactions.map((transaction) => (
+              <div
+                key={transaction.id}
+                className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+              >
+                <div className="flex items-center gap-4">
+                  <span className="text-2xl">
+                    {getTransactionIcon(transaction.type, transaction.amount)}
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="font-medium text-gray-900">
+                        {transaction.description}
+                      </p>
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getTypeColor(transaction.type)}`}>
+                        {transaction.type}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-600">
+                      {formatDate(transaction.created_at)}
+                    </p>
+                    {transaction.payment_amount && (
+                      <p className="text-sm text-blue-600">
+                        Payment: {formatCurrency(transaction.payment_amount, transaction.currency)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="text-right">
+                  <p className={`text-lg font-bold ${getTransactionColor(transaction.amount)}`}>
+                    {transaction.amount > 0 ? '+' : ''}{transaction.amount}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Balance: {transaction.balance_after}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {transactions.length === 0 && (
+            <div className="text-center py-12">
+              <span className="text-6xl">📝</span>
+              <h3 className="text-lg font-medium text-gray-900 mt-4">No transactions yet</h3>
+              <p className="text-gray-600">Your transaction history will appear here</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
