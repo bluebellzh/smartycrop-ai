@@ -5,6 +5,7 @@ import { User, PointsTransaction, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 
 interface PointsBalanceProps {
   user: User
@@ -21,6 +22,11 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
   const [purchasing, setPurchasing] = useState<Record<number, boolean>>({})
   const [transactions, setTransactions] = useState<PointsTransaction[]>([])
   const [loadingTransactions, setLoadingTransactions] = useState(true)
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean
+    points: number
+    price: number
+  }>({ open: false, points: 0, price: 0 })
 
   // Fetch recent transactions
   useEffect(() => {
@@ -45,6 +51,11 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
   }
 
   const handlePurchase = async (points: number, price: number) => {
+    setConfirmDialog({ open: true, points, price })
+  }
+
+  const confirmPurchase = async () => {
+    const { points, price } = confirmDialog
     setPurchasing(prev => ({ ...prev, [points]: true }))
     
     try {
@@ -53,29 +64,24 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
       
       // For demo purposes, immediately complete the payment
       // In production, this would integrate with Stripe
-      const confirmed = confirm(
-        `Purchase ${points} points for ${formatCurrency(price)}?\n\n` +
-        `Your balance will be: ${user.points_balance + points} points`
-      )
+      await apiClient.completePayment(paymentIntent.payment_intent_id)
       
-      if (confirmed) {
-        await apiClient.completePayment(paymentIntent.payment_intent_id)
-        
-        // Success! Refresh user data
-        await onUpdate()
-        
-        // Show success message
-        toast.success(`Successfully purchased ${points} points! Your new balance is ${user.points_balance + points} points.`)
-      }
+      // Success! Refresh user data
+      await onUpdate()
+      
+      // Show success message
+      toast.success(`Successfully purchased ${points} points! Your new balance is ${user.points_balance + points} points.`)
     } catch (error: any) {
       console.error('Purchase failed:', error)
       toast.error(`Failed to purchase points: ${error.message}`)
     } finally {
       setPurchasing(prev => ({ ...prev, [points]: false }))
+      setConfirmDialog({ open: false, points: 0, price: 0 })
     }
   }
 
   return (
+    <>
     <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200 shadow-lg">
       <CardHeader>
         <CardTitle className="text-xl text-blue-900 flex items-center gap-2">
@@ -207,5 +213,17 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
         )}
       </CardContent>
     </Card>
+
+    {/* Purchase Confirmation Dialog */}
+    <ConfirmationDialog
+      open={confirmDialog.open}
+      onOpenChange={(open) => !open && setConfirmDialog({ open: false, points: 0, price: 0 })}
+      title="Confirm Purchase"
+      description={`Purchase ${confirmDialog.points} points for ${formatCurrency(confirmDialog.price)}? Your balance will be: ${user.points_balance + confirmDialog.points} points`}
+      confirmText="Purchase"
+      cancelText="Cancel"
+      onConfirm={confirmPurchase}
+    />
+    </>
   )
 }

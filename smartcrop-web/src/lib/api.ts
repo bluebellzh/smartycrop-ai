@@ -105,6 +105,14 @@ export class APIClient {
     }
   }
 
+  refreshTokenFromStorage() {
+    if (typeof window !== 'undefined') {
+      const storedToken = localStorage.getItem('access_token')
+      this.token = storedToken
+      console.log('Token refreshed from storage:', storedToken ? 'present' : 'missing')
+    }
+  }
+
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
@@ -120,12 +128,29 @@ export class APIClient {
       headers['Authorization'] = `Bearer ${this.token}`
     }
 
+    // Debug logging
+    console.log('API Request:', {
+      url,
+      method: options.method || 'GET',
+      hasToken: !!this.token,
+      tokenPreview: this.token ? `${this.token.substring(0, 20)}...` : 'none',
+      headers
+    })
+
     const response = await fetch(url, {
       ...options,
       headers,
     })
 
     if (!response.ok) {
+      // Log detailed error info
+      console.error('API Error Response:', {
+        status: response.status,
+        statusText: response.statusText,
+        url: response.url,
+        headers: Object.fromEntries(response.headers.entries())
+      })
+      
       const error = await response.json().catch(() => ({ detail: 'An error occurred' }))
       throw new Error(error.detail || `HTTP error! status: ${response.status}`)
     }
@@ -434,6 +459,8 @@ export class APIClient {
 
   // Points and Payments
   async purchasePoints(pointsAmount: number, paymentMethod = 'stripe') {
+    // Ensure we have the latest token before payment
+    this.refreshTokenFromStorage()
     return this.request<PaymentIntentResponse>('/users/me/purchase-points', {
       method: 'POST',
       body: JSON.stringify({ points_amount: pointsAmount, payment_method: paymentMethod })
@@ -441,6 +468,8 @@ export class APIClient {
   }
 
   async completePayment(paymentIntentId: string) {
+    // Ensure we have the latest token before payment
+    this.refreshTokenFromStorage()
     return this.request<{ message: string }>(`/users/me/complete-payment/${paymentIntentId}`, {
       method: 'POST'
     })

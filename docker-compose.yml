@@ -12,7 +12,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init-db-v2.sql:/docker-entrypoint-initdb.d/init-db-v2.sql
+      - ./init-db-v3.sql:/docker-entrypoint-initdb.d/01-init-db.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -74,6 +74,9 @@ services:
       FACEBOOK_REDIRECT_URI: http://localhost:3000/auth/facebook/callback
       OAUTH_REDIRECT_URI: http://localhost:3000/auth/callback
       FRONTEND_URL: http://localhost:3000
+      
+      # CORS Settings
+      CORS_ORIGINS: '["http://localhost:3000","http://localhost:3001","http://localhost:3002","*"]'
       
       # Features
       RATE_LIMIT_ENABLED: "true"
