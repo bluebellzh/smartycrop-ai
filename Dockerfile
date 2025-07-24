@@ -35,6 +35,10 @@ RUN pip install --no-cache-dir -r requirements.txt && \
 COPY api/ ./
 COPY perfect-icon-extractor.py ./
 
+# Copy database migrations for reference
+COPY migrations/ ./migrations/
+COPY init-db-v3.sql ./migrations/
+
 # Create directories for data
 RUN mkdir -p /tmp/icon-extractor
 

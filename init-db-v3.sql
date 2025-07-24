@@ -10,7 +10,11 @@ CREATE TYPE auth_provider AS ENUM ('email', 'google', 'facebook', 'apple');
 CREATE TYPE extraction_mode AS ENUM ('icon_extraction', 'portrait_removal', 'object_segmentation');
 CREATE TYPE job_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'cancelled');
 CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'succeeded', 'failed', 'cancelled', 'refunded');
-CREATE TYPE subscription_status AS ENUM ('active', 'cancelled', 'past_due', 'unpaid', 'incomplete');
+DO $$ BEGIN
+    CREATE TYPE subscription_status AS ENUM ('active', 'cancelled', 'past_due', 'unpaid', 'incomplete');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
 CREATE TYPE batch_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'partial');
 CREATE TYPE webhook_status AS ENUM ('pending', 'delivered', 'failed');
 CREATE TYPE processing_step AS ENUM ('UPLOAD', 'VALIDATE', 'EXTRACT', 'ENHANCE', 'STORE', 'COMPLETE');

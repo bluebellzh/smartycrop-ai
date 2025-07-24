@@ -5,6 +5,7 @@ import { User, Subscription, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 
 interface SubscriptionManagementProps {
   user: User
@@ -48,6 +49,13 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
   const [subscribing, setSubscribing] = useState<Record<string, boolean>>({})
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [loadingSubscription, setLoadingSubscription] = useState(true)
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean
+    planId: string
+    plan?: typeof SUBSCRIPTION_PLANS[0]
+  }>({ open: false, planId: '' })
+  
+  const [cancelDialog, setCancelDialog] = useState(false)
 
   useEffect(() => {
     const fetchSubscription = async () => {
@@ -73,51 +81,48 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
   }
 
   const handleSubscribe = async (planId: string) => {
+    const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId)
+    if (!plan) return
+    
+    setConfirmDialog({ open: true, planId, plan })
+  }
+
+  const confirmSubscription = async () => {
+    const { planId, plan } = confirmDialog
+    if (!plan) return
+    
     setSubscribing(prev => ({ ...prev, [planId]: true }))
     
     try {
-      const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId)
-      if (!plan) return
-
-      const confirmed = confirm(
-        `Subscribe to ${plan.name} for ${formatCurrency(plan.price)}/${plan.interval}?\n\n` +
-        `You'll get ${plan.points} points per ${plan.interval}.`
-      )
+      // Create subscription
+      const paymentIntent = await apiClient.subscribe(planId)
       
-      if (confirmed) {
-        // Create subscription
-        const paymentIntent = await apiClient.subscribe(planId)
-        
-        // For demo purposes, immediately complete the payment
-        await apiClient.completePayment(paymentIntent.payment_intent_id)
-        
-        toast.success('Successfully subscribed!')
-        
-        // Fetch updated subscription data
-        const updatedSubscription = await apiClient.getSubscription()
-        setSubscription(updatedSubscription)
-        
-        // Refresh user data
-        onUpdate()
-      }
+      // For demo purposes, immediately complete the payment
+      await apiClient.completePayment(paymentIntent.payment_intent_id)
+      
+      toast.success('Successfully subscribed!')
+      
+      // Fetch updated subscription data
+      const updatedSubscription = await apiClient.getSubscription()
+      setSubscription(updatedSubscription)
+      
+      // Refresh user data
+      onUpdate()
     } catch (error: any) {
       console.error('Subscription failed:', error)
       toast.error(`Failed to subscribe: ${error.message}`)
     } finally {
       setSubscribing(prev => ({ ...prev, [planId]: false }))
+      setConfirmDialog({ open: false, planId: '' })
     }
   }
 
   const handleCancelSubscription = async () => {
     if (!subscription) return
+    setCancelDialog(true)
+  }
 
-    const confirmed = confirm(
-      'Are you sure you want to cancel your subscription?\n\n' +
-      'Your subscription will remain active until the end of the current billing period.'
-    )
-
-    if (!confirmed) return
-
+  const confirmCancellation = async () => {
     try {
       await apiClient.cancelSubscription()
       
@@ -129,6 +134,8 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       onUpdate()
     } catch (error: any) {
       toast.error(`Failed to cancel subscription: ${error.message}`)
+    } finally {
+      setCancelDialog(false)
     }
   }
 
@@ -157,6 +164,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
   }
 
   return (
+    <>
     <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 shadow-lg">
       <CardHeader>
         <CardTitle className="text-xl text-purple-900 flex items-center gap-2">
@@ -165,7 +173,11 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
         {hasSubscription ? (
           <div>
             <p className="text-purple-700">Pro Plan Active</p>
-            <p className="text-sm text-purple-600">Next billing: March 15, 2024</p>
+            <p className="text-sm text-purple-600">Next billing: {new Date(subscription?.current_period_end || '').toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric'
+            })}</p>
           </div>
         ) : (
           <p className="text-purple-700">
@@ -314,5 +326,32 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
         </div>
       </CardContent>
     </Card>
+
+    {/* Subscription Confirmation Dialog */}
+    <ConfirmationDialog
+      open={confirmDialog.open}
+      onOpenChange={(open) => !open && setConfirmDialog({ open: false, planId: '' })}
+      title="Confirm Subscription"
+      description={confirmDialog.plan 
+        ? `Subscribe to ${confirmDialog.plan.name} for ${formatCurrency(confirmDialog.plan.price)}/${confirmDialog.plan.interval}? You'll get ${confirmDialog.plan.points} points per ${confirmDialog.plan.interval}.`
+        : ''
+      }
+      confirmText="Subscribe Now"
+      cancelText="Cancel"
+      onConfirm={confirmSubscription}
+    />
+
+    {/* Cancel Subscription Confirmation Dialog */}
+    <ConfirmationDialog
+      open={cancelDialog}
+      onOpenChange={setCancelDialog}
+      title="Cancel Subscription"
+      description="Are you sure you want to cancel your subscription? Your subscription will remain active until the end of the current billing period."
+      confirmText="Yes, Cancel Subscription"
+      cancelText="Keep Subscription"
+      onConfirm={confirmCancellation}
+      variant="destructive"
+    />
+    </>
   )
 }

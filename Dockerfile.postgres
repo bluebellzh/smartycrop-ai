@@ -1,0 +1,13 @@
+# PostgreSQL with initialization scripts
+FROM postgres:15-alpine
+
+# Copy initialization scripts
+COPY init-db-v3.sql /docker-entrypoint-initdb.d/01-init-db.sql
+COPY migrations/001_add_missing_columns.sql /docker-entrypoint-initdb.d/02-add-missing-columns.sql
+COPY migrations/002_fix_subscriptions_simple.sql /docker-entrypoint-initdb.d/03-fix-subscriptions.sql
+
+# Set permissions
+RUN chmod 644 /docker-entrypoint-initdb.d/*.sql
+
+# The postgres image will automatically run any *.sql files in /docker-entrypoint-initdb.d/
+# in alphabetical order when the database is first initialized
