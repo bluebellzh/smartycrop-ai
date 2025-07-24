@@ -13,7 +13,7 @@ import {
   Sparkles, ArrowLeft, ArrowRight, Download, Grid3X3, 
   Palette, CheckCircle, XCircle, RefreshCw, Loader2,
   Upload, FileImage, Info, RotateCcw, Trash2, Check, Save,
-  Grid2X2, LayoutGrid
+  Grid2X2, LayoutGrid, Package
 } from 'lucide-react'
 
 interface StepPageProps {
@@ -39,11 +39,19 @@ interface JobData {
   }
   results?: {
     extracted_icons?: string[]
-    icons?: Array<string | { download_url: string }>
+    icons?: Array<string | { 
+      download_url?: string
+      downloadUrls?: { png?: string, svg?: string }
+      name?: string
+      position?: { row: number, col: number }
+    }>
     removed_background?: string
     result_url?: string
     final_image_url?: string
     background_applied?: boolean
+    export_urls?: { png?: string, svg?: string, zip?: string }
+    grid_info?: { rows: number, cols: number }
+    job_id?: string
   }
 }
 
@@ -110,6 +118,10 @@ export default function StepPage({ params }: StepPageProps) {
   const [settingsSaved, setSettingsSaved] = useState(false)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  
+  // State for results page - icon selection
+  const [selectedIcons, setSelectedIcons] = useState<Set<number>>(new Set())
+  const [downloadFormat, setDownloadFormat] = useState<'png' | 'svg'>('png')
 
   // Enhanced download function with authentication
   const handleDownload = async (url: string, filename: string) => {
@@ -177,11 +189,15 @@ export default function StepPage({ params }: StepPageProps) {
         apiClient.getExtractionResults(data.jobId)
           .then(results => {
             console.log('Fetched results:', results)
-            // Results are already normalized by the API client
+            // Keep all the data from the API for the results page
             const mappedResults = {
               extracted_icons: results.extracted_icons,
+              icons: results.icons,
               removed_background: results.removed_background,
-              result_url: results.result_url
+              result_url: results.result_url,
+              export_urls: results.export_urls,
+              grid_info: results.grid_info,
+              job_id: results.job_id
             }
             const updatedData = { ...data, results: mappedResults }
             setJobData(updatedData)
@@ -286,11 +302,15 @@ export default function StepPage({ params }: StepPageProps) {
                 console.log('Results:', results)
                 
                 // Map the API response to our expected format
-                // Results are already normalized by the API client
+                // Keep all the data from the API for the results page
                 const mappedResults = {
                   extracted_icons: results.extracted_icons,
+                  icons: results.icons,
                   removed_background: results.removed_background,
-                  result_url: results.result_url
+                  result_url: results.result_url,
+                  export_urls: results.export_urls,
+                  grid_info: results.grid_info,
+                  job_id: results.job_id
                 }
                 
                 const updatedData = { ...jobData, results: mappedResults }
@@ -1419,52 +1439,125 @@ export default function StepPage({ params }: StepPageProps) {
         )
         
       case 'results':
-        return (
-          <Card className="p-8 max-w-4xl mx-auto">
-            <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-              <CheckCircle className="h-6 w-6 text-green-500" />
-              Your Results Are Ready!
-            </h2>
+        const toggleIconSelection = (index: number) => {
+          setSelectedIcons(prev => {
+            const newSet = new Set(prev)
+            if (newSet.has(index)) {
+              newSet.delete(index)
+            } else {
+              newSet.add(index)
+            }
+            return newSet
+          })
+        }
+        
+        const selectAll = () => {
+          const iconCount = (jobData?.results?.icons || jobData?.results?.extracted_icons || []).length
+          if (iconCount > 0) {
+            setSelectedIcons(new Set(Array.from({ length: iconCount }, (_, i) => i)))
+          }
+        }
+        
+        const deselectAll = () => {
+          setSelectedIcons(new Set())
+        }
+        
+        const downloadSelected = async () => {
+          if (selectedIcons.size === 0) {
+            alert('Please select at least one icon to download')
+            return
+          }
+          
+          const selectedArray = Array.from(selectedIcons)
+          const icons = jobData?.results?.icons || jobData?.results?.extracted_icons || []
+          
+          for (let i = 0; i < selectedArray.length; i++) {
+            const idx = selectedArray[i]
+            const icon = icons[idx]
             
-            <div className="space-y-6">
-              {mode === 'icon' && jobData?.results?.extracted_icons && (
-                <div>
-                  <h3 className="font-medium mb-4">Extracted Icons ({jobData.results.extracted_icons.length})</h3>
-                  <div className="grid grid-cols-4 gap-4">
-                    {jobData.results.extracted_icons.slice(0, 8).map((icon, idx) => (
-                      <div key={idx} className="aspect-square bg-gray-100 rounded-lg p-2">
-                        <AuthenticatedImage
-                          src={icon}
-                          alt={`Icon ${idx + 1}`}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            if (icon) {
+              let iconUrl = ''
+              let iconName = `icon_${idx + 1}`
               
-              {(mode === 'portrait' || mode === 'object') && (jobData?.results?.final_image_url || jobData?.results?.result_url) && (
-                <div>
-                  <h3 className="font-medium mb-4">
-                    {jobData?.results?.background_applied ? 'Final Result with Background' : 'Processed Image'}
-                  </h3>
-                  <div className="relative w-full h-96 bg-gray-100 rounded-lg overflow-hidden">
-                    <AuthenticatedImage
-                      src={jobData.results.final_image_url || jobData.results.result_url}
-                      alt="Result"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  {jobData?.results?.background_applied && (
-                    <p className="text-sm text-gray-600 mt-2">
-                      Background applied successfully. Download your final image below.
-                    </p>
-                  )}
-                </div>
-              )}
+              if (typeof icon === 'string') {
+                iconUrl = icon
+              } else if (icon && typeof icon === 'object') {
+                // Get the URL for the selected format
+                if (downloadFormat === 'svg' && icon.downloadUrls?.svg) {
+                  iconUrl = icon.downloadUrls.svg
+                } else {
+                  iconUrl = icon.download_url || icon.downloadUrls?.png || ''
+                }
+                iconName = icon.name || iconName
+              }
               
-              <div className="flex justify-between">
+              if (iconUrl) {
+                await handleDownload(iconUrl, `${iconName}.${downloadFormat}`)
+                if (i < selectedArray.length - 1) {
+                  await new Promise(resolve => setTimeout(resolve, 200))
+                }
+              }
+            }
+          }
+        }
+        
+        const downloadZip = async () => {
+          if (!jobData?.jobId) return
+          
+          // Check if we have a zip URL from the API response
+          if (jobData.results?.export_urls?.zip || jobData.results?.export_urls?.png) {
+            const zipUrl = jobData.results.export_urls.zip || jobData.results.export_urls.png || ''
+            if (zipUrl) {
+              await handleDownload(zipUrl, `icons_${jobData.jobId}.zip`)
+            }
+          } else {
+            // Fallback to the download endpoint
+            const zipUrl = `/api/v1/extractions/${jobData.jobId}/download/png`
+            try {
+              const token = localStorage.getItem('access_token')
+              const headers: Record<string, string> = {}
+              if (token) {
+                headers['Authorization'] = `Bearer ${token}`
+              }
+              
+              const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}${zipUrl}`, { headers })
+              if (!response.ok) throw new Error('Failed to download zip')
+              
+              const blob = await response.blob()
+              const downloadUrl = window.URL.createObjectURL(blob)
+              const link = document.createElement('a')
+              link.href = downloadUrl
+              link.download = `icons_${jobData.jobId}.zip`
+              document.body.appendChild(link)
+              link.click()
+              document.body.removeChild(link)
+              window.URL.revokeObjectURL(downloadUrl)
+            } catch (error) {
+              console.error('Failed to download zip:', error)
+              alert('Failed to download zip file')
+            }
+          }
+        }
+        
+        return (
+          <div className="max-w-7xl mx-auto">
+            {/* Header */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
+                    <CheckCircle className="h-8 w-8 text-green-500" />
+                    Your Results Are Ready!
+                  </h1>
+                  <p className="text-gray-600">
+                    {mode === 'icon' && (jobData?.results?.icons || jobData?.results?.extracted_icons) && (
+                      <>Successfully extracted {(jobData.results.icons || jobData.results.extracted_icons || []).length} icons from your {jobData.results.grid_info?.rows || jobData.gridConfig?.rows || 0}×{jobData.results.grid_info?.cols || jobData.gridConfig?.cols || 0} grid</>
+                    )}
+                    {(mode === 'portrait' || mode === 'object') && (
+                      <>Your {mode} has been processed successfully</>
+                    )}
+                  </p>
+                </div>
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -1472,50 +1565,189 @@ export default function StepPage({ params }: StepPageProps) {
                     router.push(`/extract?mode=${mode}`)
                   }}
                 >
+                  <ArrowLeft className="mr-2 h-4 w-4" />
                   Process Another
                 </Button>
-                <Button
-                  className="bg-gradient-to-r from-indigo-600 to-purple-600"
-                  onClick={async () => {
-                    // Handle download with authentication
-                    if (jobData?.results) {
-                      let urls: string[] = []
+              </div>
+              
+              {/* Quick Actions for Icon Mode */}
+              {mode === 'icon' && (jobData?.results?.icons || jobData?.results?.extracted_icons) && (
+                <div className="flex flex-wrap gap-3">
+                  <Button 
+                    onClick={downloadZip}
+                    className="bg-gradient-to-r from-indigo-600 to-purple-600"
+                  >
+                    <Package className="h-4 w-4 mr-2" />
+                    Download All (ZIP)
+                  </Button>
+                  
+                  {selectedIcons.size > 0 && (
+                    <Button variant="outline" onClick={downloadSelected}>
+                      <Download className="h-4 w-4 mr-2" />
+                      Download Selected ({selectedIcons.size})
+                    </Button>
+                  )}
+                  
+                  <div className="flex items-center gap-2 ml-auto">
+                    <label className="text-sm font-medium">Format:</label>
+                    <select 
+                      value={downloadFormat} 
+                      onChange={(e) => setDownloadFormat(e.target.value as 'png' | 'svg')}
+                      className="px-3 py-1.5 border rounded-lg text-sm"
+                    >
+                      <option value="png">PNG</option>
+                      <option value="svg">SVG</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* Icon Grid for Icon Mode */}
+            {mode === 'icon' && (jobData?.results?.icons || jobData?.results?.extracted_icons) && (
+              <Card>
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="text-lg font-semibold">Extracted Icons ({(jobData.results.icons || jobData.results.extracted_icons || []).length})</h3>
+                      <p className="text-sm text-gray-600">Click to select icons for individual download</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="ghost" size="sm" onClick={selectAll}>
+                        Select All
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={deselectAll}>
+                        Deselect All
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                    {(jobData.results.icons || jobData.results.extracted_icons || []).map((icon, idx) => {
+                      const isSelected = selectedIcons.has(idx)
                       
-                      if (mode === 'icon') {
-                        urls = jobData.results.extracted_icons || []
-                      } else {
-                        // For portrait/object modes, prioritize final image with background
-                        const finalUrl = jobData.results.final_image_url || 
-                                       jobData.results.removed_background || 
-                                       jobData.results.result_url
-                        if (finalUrl) urls = [finalUrl]
-                      }
+                      // Get icon URL and metadata
+                      let iconUrl = ''
+                      let iconName = `icon_${idx + 1}`
+                      let position = { row: 0, col: 0 }
                       
-                      for (let idx = 0; idx < urls.length; idx++) {
-                        const url = urls[idx]
-                        if (url) {
-                          const filename = mode === 'icon' 
-                            ? `icon_${idx + 1}.png`
-                            : jobData.results.background_applied 
-                              ? `${mode}_final_with_background.png`
-                              : `${mode}_result.png`
-                          await handleDownload(url, filename)
-                          
-                          // Add small delay between downloads to avoid overwhelming the server
-                          if (idx < urls.length - 1) {
-                            await new Promise(resolve => setTimeout(resolve, 500))
-                          }
+                      if (typeof icon === 'string') {
+                        iconUrl = icon
+                      } else if (icon && typeof icon === 'object') {
+                        iconUrl = icon.download_url || icon.downloadUrls?.png || ''
+                        iconName = icon.name || iconName
+                        position = icon.position || {
+                          row: Math.floor(idx / (jobData.gridConfig?.cols || 1)),
+                          col: idx % (jobData.gridConfig?.cols || 1)
                         }
                       }
-                    }
-                  }}
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Download All
-                </Button>
-              </div>
-            </div>
-          </Card>
+                      
+                      if (!iconUrl) return null
+                      
+                      return (
+                        <div
+                          key={idx}
+                          className={`group relative rounded-lg border-2 transition-all cursor-pointer ${
+                            isSelected 
+                              ? 'border-indigo-500 bg-indigo-50' 
+                              : 'border-gray-200 hover:border-gray-300'
+                          }`}
+                          onClick={() => toggleIconSelection(idx)}
+                        >
+                          {/* Selection checkbox */}
+                          <div className={`absolute top-2 right-2 w-5 h-5 rounded border-2 transition-all z-10 ${
+                            isSelected 
+                              ? 'bg-indigo-600 border-indigo-600' 
+                              : 'bg-white border-gray-300 group-hover:border-gray-400'
+                          }`}>
+                            {isSelected && (
+                              <Check className="h-3 w-3 text-white absolute top-0.5 left-0.5" />
+                            )}
+                          </div>
+                          
+                          {/* Icon Preview */}
+                          <div className="aspect-square p-4 flex items-center justify-center bg-gray-50">
+                            <AuthenticatedImage
+                              src={iconUrl}
+                              alt={iconName}
+                              className="max-w-full max-h-full object-contain"
+                            />
+                          </div>
+                          
+                          {/* Icon Info */}
+                          <div className="p-3 border-t">
+                            <p className="text-sm font-medium truncate" title={iconName}>{iconName}</p>
+                            <p className="text-xs text-gray-500">Position: {position.row + 1}, {position.col + 1}</p>
+                            
+                            {/* Individual download button */}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="w-full mt-2 h-8 text-xs"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                // Get the URL for the selected format
+                                let downloadUrl = iconUrl
+                                if (downloadFormat === 'svg' && typeof icon === 'object' && icon.downloadUrls?.svg) {
+                                  downloadUrl = icon.downloadUrls.svg
+                                }
+                                handleDownload(downloadUrl, `${iconName}.${downloadFormat}`)
+                              }}
+                            >
+                              <Download className="h-3 w-3 mr-1" />
+                              Download {downloadFormat.toUpperCase()}
+                            </Button>
+                          </div>
+                        </div>
+                      )
+                    }).filter(Boolean)}
+                  </div>
+                </div>
+              </Card>
+            )}
+            
+            {/* Portrait/Object Mode Results */}
+            {(mode === 'portrait' || mode === 'object') && (jobData?.results?.final_image_url || jobData?.results?.result_url) && (
+              <Card>
+                <div className="p-6">
+                  <h3 className="text-lg font-semibold mb-4">
+                    {jobData?.results?.background_applied ? 'Final Result with Background' : 'Processed Image'}
+                  </h3>
+                  <div className="max-w-2xl mx-auto">
+                    <div className="relative w-full bg-gray-100 rounded-lg overflow-hidden mb-4">
+                      <AuthenticatedImage
+                        src={jobData.results.final_image_url || jobData.results.result_url}
+                        alt="Result"
+                        className="w-full h-auto object-contain"
+                      />
+                    </div>
+                    {jobData?.results?.background_applied && (
+                      <p className="text-sm text-gray-600 text-center mb-4">
+                        Background applied successfully. Download your final image below.
+                      </p>
+                    )}
+                    <div className="flex justify-center">
+                      <Button
+                        className="bg-gradient-to-r from-indigo-600 to-purple-600"
+                        onClick={() => {
+                          const url = jobData.results?.final_image_url || jobData.results?.result_url
+                          if (url) {
+                            const filename = jobData.results?.background_applied 
+                              ? `${mode}_final_with_background.png`
+                              : `${mode}_result.png`
+                            handleDownload(url, filename)
+                          }
+                        }}
+                      >
+                        <Download className="mr-2 h-4 w-4" />
+                        Download Result
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            )}
+          </div>
         )
         
       default:
