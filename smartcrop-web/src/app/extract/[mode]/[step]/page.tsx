@@ -996,84 +996,202 @@ export default function StepPage({ params }: StepPageProps) {
               </div>
             </div>
 
-            <Card className="p-8 max-w-2xl mx-auto text-center mt-16">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="mb-6"
-              >
-                {error ? (
-                  <XCircle className="h-16 w-16 text-red-500 mx-auto" />
-                ) : pollStatus?.status?.toLowerCase() === 'completed' ? (
-                  <CheckCircle className="h-16 w-16 text-green-500 mx-auto" />
-                ) : (
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-                  >
-                    <Loader2 className="h-16 w-16 text-indigo-600 mx-auto" />
-                  </motion.div>
-                )}
-              </motion.div>
-              
-              <h2 className="text-2xl font-bold mb-2">
-                {error ? 'Processing Failed' : 
-                 pollStatus?.status?.toLowerCase() === 'completed' ? 'Processing Complete!' :
-                 pollStatus?.status?.toLowerCase() === 'processing' ? 'Processing Your Image...' :
-                 pollStatus?.status?.toLowerCase() === 'pending' ? 'Preparing Your Request...' :
-                 'Processing Your Image...'}
-              </h2>
-              
-              <p className="text-gray-600 mb-2">
-                {error ? error : 
-                 pollStatus?.message ? pollStatus.message :
-                 pollStatus?.status?.toLowerCase() === 'processing' ? 'Our AI is analyzing and extracting from your image' :
-                 pollStatus?.status?.toLowerCase() === 'pending' ? 'Your request is queued and will start shortly' :
-                 'Our AI is working on your image'}
-              </p>
+            <Card className="p-8 max-w-2xl mx-auto mt-16">
+              <div className="text-center mb-6">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="mb-4 inline-block"
+                >
+                  {error ? (
+                    <XCircle className="h-16 w-16 text-red-500" />
+                  ) : pollStatus?.status?.toLowerCase() === 'completed' ? (
+                    <CheckCircle className="h-16 w-16 text-green-500" />
+                  ) : (
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                    >
+                      <Loader2 className="h-16 w-16 text-indigo-600" />
+                    </motion.div>
+                  )}
+                </motion.div>
+                
+                <h2 className="text-2xl font-bold mb-2">
+                  {error ? 'Processing Failed' : 
+                   pollStatus?.status?.toLowerCase() === 'completed' ? 'Processing Complete!' :
+                   'Processing Your Image...'}
+                </h2>
+                
+                <p className="text-gray-600">
+                  {error ? error : 
+                   pollStatus?.status?.toLowerCase() === 'completed' ? 
+                   (mode === 'icon' ? 'All icons have been extracted and are ready for download.' : 'Your image has been processed successfully.') :
+                   'Our AI is analyzing and extracting from your image'}
+                </p>
+              </div>
 
-              {/* Additional Status Info */}
-              {pollStatus && !error && (
-                <div className="space-y-2 mb-6">
-                  <p className="text-sm text-gray-500">
-                    Status: <span className="font-medium capitalize">{pollStatus.status?.toLowerCase()}</span>
-                  </p>
-                  {jobData?.jobId && (
-                    <p className="text-xs text-gray-400">
-                      Job ID: {jobData.jobId}
-                    </p>
-                  )}
+              {/* Processing checklist */}
+              {!error && pollStatus?.status?.toLowerCase() !== 'completed' && (
+                <div className="space-y-4 mb-6">
+                  <div className="space-y-3">
+                    {mode === 'icon' ? (
+                      <>
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.1 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 0 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 0 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Analyzing image structure
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 0 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                        
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.2 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 33 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 33 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Applying grid configuration ({jobData?.gridConfig?.rows || 0}×{jobData?.gridConfig?.cols || 0})
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 33 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                        
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.3 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 66 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 66 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Extracting individual icons
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 66 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                        
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.4 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 90 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 90 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Preparing downloads
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 90 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                      </>
+                    ) : (
+                      <>
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.1 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 0 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 0 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Loading AI model
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 0 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                        
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.2 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 33 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 33 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Detecting {mode} boundaries
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 33 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                        
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.3 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 66 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 66 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Removing background
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 66 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                        
+                        <motion.div 
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 0.4 }}
+                          className="flex items-center gap-3"
+                        >
+                          <div className={`h-2 w-2 rounded-full transition-colors ${
+                            (pollStatus?.progress ?? 0) > 90 ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`} />
+                          <span className={`text-sm transition-colors ${
+                            (pollStatus?.progress ?? 0) > 90 ? 'text-gray-900' : 'text-gray-500'
+                          }`}>
+                            Finalizing result
+                          </span>
+                          {(pollStatus?.progress ?? 0) > 90 && <Check className="h-4 w-4 text-green-500 ml-auto" />}
+                        </motion.div>
+                      </>
+                    )}
+                  </div>
+                  
+                  {/* Progress bar */}
                   {pollStatus?.progress !== undefined && pollStatus?.progress !== null && (
-                    <p className="text-sm text-gray-500">
-                      Progress: {pollStatus.progress}%
-                    </p>
+                    <div className="pt-4">
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${pollStatus.progress}%` }}
+                          className="h-full bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full relative overflow-hidden"
+                        >
+                          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-pulse" />
+                        </motion.div>
+                      </div>
+                    </div>
                   )}
-                </div>
-              )}
-              
-              {pollStatus?.progress !== undefined && pollStatus?.progress !== null ? (
-                <div className="w-full mb-6">
-                  <div className="flex justify-between text-sm text-gray-600 mb-1">
-                    <span>Progress</span>
-                    <span>{pollStatus.progress}%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-3">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${pollStatus.progress}%` }}
-                      className="h-full bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="w-full mb-6">
-                  <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                    <motion.div
-                      animate={{ x: ['-100%', '100%'] }}
-                      transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
-                      className="h-full w-1/3 bg-gradient-to-r from-transparent via-indigo-600 to-transparent"
-                    />
-                  </div>
                 </div>
               )}
               
@@ -1085,13 +1203,6 @@ export default function StepPage({ params }: StepPageProps) {
                   <RefreshCw className="mr-2 h-4 w-4" />
                   Try Again
                 </Button>
-              )}
-
-              {/* Debug Info - Remove in production */}
-              {process.env.NODE_ENV === 'development' && pollStatus && (
-                <div className="mt-4 p-2 bg-gray-100 rounded text-xs text-left">
-                  <pre>{JSON.stringify(pollStatus, null, 2)}</pre>
-                </div>
               )}
             </Card>
           </>
