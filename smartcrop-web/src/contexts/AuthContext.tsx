@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { apiClient, type User } from '@/lib/api'
 
 interface AuthContextType {
@@ -17,9 +18,25 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const router = useRouter()
+
+  // Handle token expiration
+  const handleTokenExpired = () => {
+    console.log('Token expired, logging out and redirecting to home')
+    setUser(null)
+    localStorage.removeItem('access_token')
+    localStorage.removeItem('refresh_token')
+    apiClient.setToken(null)
+    
+    // Redirect to home page
+    router.push('/')
+  }
 
   // Check for existing session on mount
   useEffect(() => {
+    // Set the token expired callback
+    apiClient.setTokenExpiredCallback(handleTokenExpired)
+    
     const checkAuth = async () => {
       const token = localStorage.getItem('access_token')
       if (token) {
@@ -38,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     checkAuth()
-  }, [])
+  }, [router])
 
   const login = async (email: string, password: string) => {
     const response = await apiClient.login(email, password)

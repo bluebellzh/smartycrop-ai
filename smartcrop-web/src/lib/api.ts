@@ -85,6 +85,7 @@ export interface ExtractionJob {
 export class APIClient {
   private baseURL: string
   private token: string | null = null
+  private onTokenExpired?: () => void
 
   constructor() {
     this.baseURL = API_BASE_URL
@@ -103,6 +104,10 @@ export class APIClient {
         localStorage.removeItem('access_token')
       }
     }
+  }
+
+  setTokenExpiredCallback(callback: () => void) {
+    this.onTokenExpired = callback
   }
 
   refreshTokenFromStorage() {
@@ -150,6 +155,23 @@ export class APIClient {
         url: response.url,
         headers: Object.fromEntries(response.headers.entries())
       })
+      
+      // Handle 401 Unauthorized - token expired
+      if (response.status === 401) {
+        // Clear tokens
+        this.setToken(null)
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('access_token')
+          localStorage.removeItem('refresh_token')
+        }
+        
+        // Call the token expired callback if set
+        if (this.onTokenExpired) {
+          this.onTokenExpired()
+        }
+        
+        throw new Error('Invalid or expired token')
+      }
       
       const error = await response.json().catch(() => ({ detail: 'An error occurred' }))
       throw new Error(error.detail || `HTTP error! status: ${response.status}`)
