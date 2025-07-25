@@ -197,18 +197,17 @@ services:
   # Frontend (Development)
   frontend:
     build:
-      context: ./frontend
+      context: ./smartcrop-web
       dockerfile: Dockerfile
       target: development
     ports:
       - "3000:3000"
     environment:
-      - VITE_API_BASE_URL=http://localhost:8000/api/v1
-      - VITE_DISABLE_WEBSOCKET=true
-      - VITE_API_PROXY_TARGET=http://api:8000
+      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
     volumes:
-      - ./frontend:/app
+      - ./smartcrop-web:/app
       - /app/node_modules
+      - /app/.next
     depends_on:
       - api
     restart: unless-stopped

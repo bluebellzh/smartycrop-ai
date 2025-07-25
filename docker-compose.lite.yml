@@ -52,17 +52,21 @@ services:
     depends_on:
       - api
 
-  # Frontend (React/Next.js)
+  # Frontend (Next.js)
   frontend:
     build:
-      context: ./frontend
+      context: ./smartcrop-web
       dockerfile: Dockerfile
+      target: development
     container_name: iconextractor_frontend_lite
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
-      - NEXT_PUBLIC_WS_URL=ws://localhost:8000
+      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+    volumes:
+      - ./smartcrop-web:/app
+      - /app/node_modules
+      - /app/.next
     depends_on:
       - api
 

@@ -1,0 +1,20 @@
+# IconExtractor Cleanup Crontab
+# This file is used when running in Docker without Celery Beat
+
+# Analytics-aware cleanup - runs daily at 3 AM
+0 3 * * * cd /app && python -m worker.tasks.analytics_cleanup cleanup_with_analytics --retention-days=7 >> /var/log/cron.log 2>&1
+
+# Generate daily analytics - runs at 4 AM
+0 4 * * * cd /app && python -m worker.tasks.analytics_cleanup generate_analytics_report --group-by=day >> /var/log/cron.log 2>&1
+
+# Update usage statistics - runs every hour
+0 * * * * cd /app && python -m worker.tasks.cleanup update_usage_stats >> /var/log/cron.log 2>&1
+
+# Weekly analytics summary - runs on Mondays at 9 AM
+0 9 * * 1 cd /app && python -m worker.tasks.analytics_cleanup generate_analytics_report --group-by=week >> /var/log/cron.log 2>&1
+
+# Monthly analytics summary - runs on the 1st of each month at 9 AM
+0 9 1 * * cd /app && python -m worker.tasks.analytics_cleanup generate_analytics_report --group-by=month >> /var/log/cron.log 2>&1
+
+# Keep the log file from growing too large
+0 0 * * 0 echo "Log rotated at $(date)" > /var/log/cron.log

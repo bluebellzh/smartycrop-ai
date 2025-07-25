@@ -306,8 +306,18 @@ Content-Type: application/json
 
 Background Types:
 - color: {"type": "color", "value": "#FFFFFF"}
-- gradient: {"type": "gradient", "value": "linear-gradient(...)"}
-- pattern: {"type": "pattern", "value": "dots"}
+- gradient: {
+    "type": "gradient",
+    "gradientStart": "#FF6B6B",
+    "gradientEnd": "#4ECDC4",
+    "gradientDirection": "vertical" | "horizontal" | "diagonal"
+  }
+- pattern: {
+    "type": "pattern",
+    "patternType": "stripes" | "dots" | "grid",
+    "patternColor": "#E0E0E0",
+    "patternSize": 20
+  }
 - image: {"type": "image", "value": "https://..."}
 ```
 

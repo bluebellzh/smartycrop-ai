@@ -8,6 +8,7 @@ from contextlib import contextmanager
 import asyncio
 
 from app.core.config import get_settings
+from worker.celerybeat_schedule import beat_schedule, task_routes
 
 settings = get_settings()
 logger = structlog.get_logger()
@@ -21,6 +22,7 @@ celery_app = Celery(
         "worker.tasks.extraction",
         "worker.tasks.webhook",
         "worker.tasks.cleanup",
+        "worker.tasks.analytics_cleanup",
     ],
 )
 
@@ -42,22 +44,9 @@ celery_app.conf.update(
     worker_max_tasks_per_child=1000,
     worker_disable_rate_limits=False,
     # Task routing
-    task_routes={
-        "worker.tasks.extraction.*": {"queue": "extraction"},
-        "worker.tasks.webhook.*": {"queue": "webhook"},
-        "worker.tasks.cleanup.*": {"queue": "cleanup"},
-    },
+    task_routes=task_routes,
     # Beat schedule for periodic tasks
-    beat_schedule={
-        "cleanup-expired-jobs": {
-            "task": "worker.tasks.cleanup.cleanup_expired_jobs",
-            "schedule": 3600.0,  # Every hour
-        },
-        "update-usage-stats": {
-            "task": "worker.tasks.cleanup.update_usage_stats",
-            "schedule": 300.0,  # Every 5 minutes
-        },
-    },
+    beat_schedule=beat_schedule,
 )
 
 

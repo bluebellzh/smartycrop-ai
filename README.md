@@ -2,6 +2,8 @@
 
 A production-ready, AI-powered image processing application featuring advanced icon extraction with custom grid support, portrait background removal, and intelligent object segmentation. Built with modern web technologies and scalable architecture for both lite and production deployments.
 
+**Frontend Stack Update**: The application now uses Next.js 15 with React 19 for improved performance and developer experience. The new frontend is located in the `smartcrop-web` directory.
+
 ## ✨ Latest Updates (v2.2.0)
 
 ### 👤 User Management System (NEW)
@@ -155,7 +157,7 @@ curl -H "Authorization: Bearer ik_your_api_key" \
 - ✅ **Points System**: Deduction happens only after successful extraction
 - ✅ **User Registration**: Working with 3 free points for new users
 - ✅ **API Documentation**: Available at http://localhost:8000/docs
-- ✅ **All Services**: PostgreSQL, Redis, Celery, API, Frontend, Flower
+- ✅ **All Services**: PostgreSQL, Redis, Celery, API, Frontend (Next.js), Flower
 
 **Quick Test:**
 ```bash
@@ -323,6 +325,7 @@ S3_SECRET_ACCESS_KEY=your-secret-key
 ### 🤖 **Advanced Background Removal**
 - **Multiple AI Models**: U²-Net, RMBG-1.4, SAM, Ensemble methods
 - **Intelligent Analysis**: Automatic background classification (solid, gradient, pattern, textured, complex)
+- **Custom Gradients**: Create personalized gradients with color pickers and direction controls
 - **4 Quality Levels**: Fast (150ms), Balanced (300ms), High Quality (700ms), Ultra (1500ms)
 - **Smart Edge Refinement**: Guided filtering, alpha matting, morphological operations
 
@@ -400,7 +403,7 @@ iconExtractor/
 │   ├── alembic/                    # Database migrations
 │   └── requirements.txt            # Python dependencies
 ├── 
-├── ⚛️ frontend/                     # React Frontend (AI-Ready)
+├── 🚀 smartcrop-web/                # Next.js 15 Frontend (React 19)
 │   ├── src/components/             # Enhanced UI components
 │   ├── src/hooks/                  # AI-aware API integration
 │   └── package.json                # Node.js dependencies
@@ -409,6 +412,7 @@ iconExtractor/
     ├── AI_FEATURES.md              # AI system documentation
     ├── CUSTOM_GRID.md              # Grid positioning guide
     ├── PERFORMANCE.md              # AI performance benchmarks
+    ├── BACKGROUND_OPTIONS.md       # Background customization guide (NEW)
     └── background-replace-flow-redesign.md # Background replace flow redesign
 ```
 
@@ -1141,7 +1145,7 @@ pip install -r api/requirements.txt
 pip install -r api/requirements-ai.txt  # For AI features
 
 # Install frontend dependencies
-cd frontend
+cd smartcrop-web
 npm install
 ```
 
@@ -1152,7 +1156,7 @@ cd api
 pytest tests/
 
 # Frontend tests
-cd frontend
+cd smartcrop-web
 npm test
 ```
 
@@ -1360,6 +1364,6 @@ docker-compose exec redis redis-cli config set maxmemory-policy allkeys-lru
 
 ---
 
-Built with ❤️ using **FastAPI**, **React**, **PostgreSQL**, **Redis**, **Celery**, and **AI-Powered Processing**.
+Built with ❤️ using **FastAPI**, **Next.js 15**, **React 19**, **PostgreSQL**, **Redis**, **Celery**, and **AI-Powered Processing**.
 
 **🌟 Production-Ready Icon Extraction Suite 🌟**

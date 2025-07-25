@@ -102,7 +102,7 @@ graph TB
 ### Frontend Layer
 
 #### Web Application
-- **Technology**: React 18.2 with TypeScript, Vite, Tailwind CSS
+- **Technology**: Next.js 15 with React 19, TypeScript, Tailwind CSS v4
 - **Purpose**: Interactive UI for comprehensive image processing
 - **Features**:
   - Drag-and-drop image upload
@@ -275,8 +275,11 @@ graph TB
 #### Background Parameters
 - `background_type`: `COLOR` | `GRADIENT` | `PATTERN` | `IMAGE`
 - `color`: Hex color for solid backgrounds
-- `gradient_start` / `gradient_end`: For gradients
-- `pattern_type`: For pattern backgrounds
+- `gradient_start` / `gradient_end`: Hex colors for gradient start/end
+- `gradient_direction`: `vertical` | `horizontal` | `diagonal` (for gradients)
+- `pattern_type`: `stripes` | `dots` | `grid` (for pattern backgrounds)
+- `pattern_color`: Hex color for patterns
+- `pattern_size`: Size in pixels for pattern elements
 - `image_url`: For image backgrounds
 
 #### Batch Processing
