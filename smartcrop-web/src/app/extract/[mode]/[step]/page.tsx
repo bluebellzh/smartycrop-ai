@@ -1280,7 +1280,7 @@ export default function StepPage({ params }: StepPageProps) {
               Choose Background
             </h2>
             
-            <div className="grid lg:grid-cols-2 gap-8">
+            <div className="grid lg:grid-cols-[1fr_1.2fr] gap-8">
               {/* Preview Section */}
               <div>
                 <h3 className="font-medium mb-4">Preview</h3>
@@ -1327,31 +1327,33 @@ export default function StepPage({ params }: StepPageProps) {
               </div>
               
               {/* Options Section */}
-              <div className="space-y-6">
+              <div className="space-y-6 w-full">
                 <h3 className="font-medium">Background Options</h3>
                 
                 {/* Background Type Tabs */}
-                <div className="flex flex-wrap gap-2 border-b">
-                  {[
-                    { value: 'transparent', label: 'Transparent', icon: <Grid3X3 className="h-4 w-4" /> },
-                    { value: 'color', label: 'Color', icon: <Palette className="h-4 w-4" /> },
-                    { value: 'gradient', label: 'Gradient', icon: <Sparkles className="h-4 w-4" /> },
-                    { value: 'pattern', label: 'Pattern', icon: <Grid3X3 className="h-4 w-4" /> },
-                    { value: 'image', label: 'Image', icon: <FileImage className="h-4 w-4" /> }
-                  ].map((tab) => (
-                    <button
-                      key={tab.value}
-                      onClick={() => setBackgroundType(tab.value as BackgroundType)}
-                      className={`px-4 py-2 rounded-t-lg flex items-center gap-2 transition-colors ${
-                        backgroundType === tab.value
-                          ? 'bg-indigo-50 text-indigo-600 border-b-2 border-indigo-600'
-                          : 'text-gray-600 hover:text-gray-900'
-                      }`}
-                    >
-                      {tab.icon}
-                      {tab.label}
-                    </button>
-                  ))}
+                <div className="w-full border-b">
+                  <div className="flex gap-2">
+                    {[
+                      { value: 'transparent', label: 'Transparent', icon: <Grid3X3 className="h-4 w-4" /> },
+                      { value: 'color', label: 'Color', icon: <Palette className="h-4 w-4" /> },
+                      { value: 'gradient', label: 'Gradient', icon: <Sparkles className="h-4 w-4" /> },
+                      { value: 'pattern', label: 'Pattern', icon: <Grid3X3 className="h-4 w-4" /> },
+                      { value: 'image', label: 'Image', icon: <FileImage className="h-4 w-4" /> }
+                    ].map((tab) => (
+                      <button
+                        key={tab.value}
+                        onClick={() => setBackgroundType(tab.value as BackgroundType)}
+                        className={`px-3 py-2 rounded-t-lg flex items-center gap-1.5 transition-colors flex-1 ${
+                          backgroundType === tab.value
+                            ? 'bg-indigo-50 text-indigo-600 border-b-2 border-indigo-600'
+                            : 'text-gray-600 hover:text-gray-900'
+                        }`}
+                      >
+                        {tab.icon}
+                        <span className="hidden sm:inline">{tab.label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 
                 {/* Tab Content */}
@@ -1430,6 +1432,89 @@ export default function StepPage({ params }: StepPageProps) {
                               title={gradient.name}
                             />
                           ))}
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <p className="text-sm text-gray-600 mb-3">Custom Gradient</p>
+                        <div className="space-y-3">
+                          {/* Gradient Direction */}
+                          <div>
+                            <label className="text-xs font-medium text-gray-700 mb-1 block">Direction</label>
+                            <div className="flex gap-2">
+                              {[
+                                { value: 'vertical', label: '↓' },
+                                { value: 'horizontal', label: '→' },
+                                { value: 'diagonal', label: '↘' }
+                              ].map((dir) => (
+                                <button
+                                  key={dir.value}
+                                  onClick={() => setGradientConfig({ ...gradientConfig, direction: dir.value as 'vertical' | 'horizontal' | 'diagonal' })}
+                                  className={`px-4 py-2 rounded-lg border-2 font-bold text-lg transition-all ${
+                                    gradientConfig.direction === dir.value
+                                      ? 'border-indigo-600 bg-indigo-50 text-indigo-600'
+                                      : 'border-gray-300 hover:border-gray-400'
+                                  }`}
+                                  title={dir.value}
+                                >
+                                  {dir.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          
+                          {/* Start Color */}
+                          <div>
+                            <label className="text-xs font-medium text-gray-700 mb-1 block">Start Color</label>
+                            <div className="flex gap-2">
+                              <input
+                                type="color"
+                                value={gradientConfig.start}
+                                onChange={(e) => setGradientConfig({ ...gradientConfig, start: e.target.value })}
+                                className="w-full h-10 rounded cursor-pointer"
+                              />
+                              <input
+                                type="text"
+                                value={gradientConfig.start}
+                                onChange={(e) => setGradientConfig({ ...gradientConfig, start: e.target.value })}
+                                className="px-3 py-2 border rounded-lg w-24 font-mono text-sm"
+                                placeholder="#FF6B6B"
+                              />
+                            </div>
+                          </div>
+                          
+                          {/* End Color */}
+                          <div>
+                            <label className="text-xs font-medium text-gray-700 mb-1 block">End Color</label>
+                            <div className="flex gap-2">
+                              <input
+                                type="color"
+                                value={gradientConfig.end}
+                                onChange={(e) => setGradientConfig({ ...gradientConfig, end: e.target.value })}
+                                className="w-full h-10 rounded cursor-pointer"
+                              />
+                              <input
+                                type="text"
+                                value={gradientConfig.end}
+                                onChange={(e) => setGradientConfig({ ...gradientConfig, end: e.target.value })}
+                                className="px-3 py-2 border rounded-lg w-24 font-mono text-sm"
+                                placeholder="#4ECDC4"
+                              />
+                            </div>
+                          </div>
+                          
+                          {/* Preview of custom gradient */}
+                          <div className="mt-3">
+                            <div 
+                              className="w-full h-20 rounded-lg border-2 border-gray-300"
+                              style={{
+                                background: `linear-gradient(${
+                                  gradientConfig.direction === 'vertical' ? '180deg' : 
+                                  gradientConfig.direction === 'horizontal' ? '90deg' : '45deg'
+                                }, ${gradientConfig.start}, ${gradientConfig.end})`
+                              }}
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
