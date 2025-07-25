@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
-import { Star, ArrowUp, ArrowDown, CreditCard, Gift, BarChart3 } from 'lucide-react'
+import { Star, ArrowUp, ArrowDown, CreditCard, Gift, BarChart3, Coins, Activity } from 'lucide-react'
 
 interface PointsBalanceProps {
   user: User
@@ -86,7 +86,8 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
     <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200 shadow-lg">
       <CardHeader>
         <CardTitle className="text-xl text-blue-900 flex items-center gap-2">
-          💳 Points Balance
+          <Coins className="h-5 w-5" />
+          Points Balance
         </CardTitle>
         <div className="flex items-baseline gap-2">
           <span className="text-4xl font-bold text-blue-700">{user.points_balance}</span>
@@ -107,8 +108,8 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
             {POINTS_PACKAGES.map((pkg) => (
               <div key={pkg.points} className="relative">
                 {pkg.popular && (
-                  <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium">
-                    <Star className="h-3 w-3 mr-1" />
+                  <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium flex items-center">
+                    <Star className="h-3 w-3 mr-1 fill-white" />
                     Popular
                   </span>
                 )}
@@ -162,7 +163,8 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
         {transactions.length > 0 && !loadingTransactions && (
           <div>
             <h5 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
-              📊 Recent Activity
+              <Activity className="h-4 w-4" />
+              Recent Activity
             </h5>
             <div className="space-y-2">
               {transactions.map((transaction) => (

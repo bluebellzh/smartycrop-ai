@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { User, UsageStats as UsageStatsData, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Target, Calendar, Star, Diamond, CheckCircle, Zap, CreditCard, Tag } from 'lucide-react'
+import { Target, Calendar, Star, Diamond, CheckCircle, Zap, CreditCard, Tag, BarChart3, TrendingUp } from 'lucide-react'
 
 interface UsageStatsProps {
   user: User
@@ -64,7 +64,8 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
       <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 shadow-lg">
         <CardHeader>
           <CardTitle className="text-xl text-green-900 flex items-center gap-2">
-            📊 {detailed ? 'Detailed Usage Statistics' : 'Quick Stats'}
+            <BarChart3 className="h-5 w-5" />
+            {detailed ? 'Detailed Usage Statistics' : 'Quick Stats'}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -88,7 +89,8 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
       <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 shadow-lg">
         <CardHeader>
           <CardTitle className="text-xl text-green-900 flex items-center gap-2">
-            📊 {detailed ? 'Detailed Usage Statistics' : 'Quick Stats'}
+            <BarChart3 className="h-5 w-5" />
+            {detailed ? 'Detailed Usage Statistics' : 'Quick Stats'}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -107,7 +109,8 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
       <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 shadow-lg">
         <CardHeader>
           <CardTitle className="text-xl text-green-900 flex items-center gap-2">
-            📊 Quick Stats
+            <BarChart3 className="h-5 w-5" />
+            Quick Stats
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -145,7 +148,8 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
       <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 shadow-lg">
         <CardHeader>
           <CardTitle className="text-2xl text-green-900 flex items-center gap-2">
-            📊 Detailed Usage Statistics
+            <BarChart3 className="h-6 w-6" />
+            Detailed Usage Statistics
           </CardTitle>
           <p className="text-green-700">Your SmartCrop AI usage overview</p>
         </CardHeader>
@@ -207,7 +211,8 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
       <Card>
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            📈 Usage Trends
+            <TrendingUp className="h-5 w-5" />
+            Usage Trends
           </CardTitle>
         </CardHeader>
         <CardContent>

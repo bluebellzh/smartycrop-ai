@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from '@/lib/toast'
-import { User2, Info } from 'lucide-react'
+import { User2, Info, Lock } from 'lucide-react'
 
 interface AccountSettingsProps {
   user: User
@@ -40,36 +40,6 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
     }
   }
 
-  const handleDeleteAccount = async () => {
-    const confirmed = confirm(
-      'Are you sure you want to delete your account?\n\n' +
-      'This action cannot be undone. All your data will be permanently deleted.'
-    )
-    
-    if (!confirmed) return
-
-    const doubleConfirm = confirm(
-      'This is your final warning!\n\n' +
-      'Type DELETE in the next prompt to confirm account deletion.'
-    )
-    
-    if (!doubleConfirm) return
-
-    const deleteConfirmation = prompt('Type DELETE to confirm:')
-    if (deleteConfirmation !== 'DELETE') {
-      toast.info('Account deletion cancelled.')
-      return
-    }
-
-    try {
-      // TODO: Implement API call to delete account
-      toast.info('Account deletion functionality will be implemented with backend API')
-      logout()
-    } catch (error) {
-      console.error('Failed to delete account:', error)
-      toast.error('Failed to delete account. Please try again.')
-    }
-  }
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -238,7 +208,8 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
       <Card>
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            🔒 Privacy & Security
+            <Lock className="h-5 w-5" />
+            Privacy & Security
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -256,32 +227,6 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
               All image processing happens on secure servers with end-to-end encryption. 
               Your data is never shared with third parties.
             </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Danger Zone */}
-      <Card className="border-red-200 bg-red-50">
-        <CardHeader>
-          <CardTitle className="text-xl text-red-800 flex items-center gap-2">
-            ⚠️ Danger Zone
-          </CardTitle>
-          <p className="text-red-700">
-            Irreversible and destructive actions
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="bg-white rounded-lg p-4 border border-red-200">
-            <h4 className="font-medium text-gray-900 mb-2">Delete Account</h4>
-            <p className="text-sm text-gray-600 mb-4">
-              Permanently delete your account and all associated data. This action cannot be undone.
-            </p>
-            <Button
-              onClick={handleDeleteAccount}
-              className="bg-red-600 hover:bg-red-700 text-white"
-            >
-              Delete My Account
-            </Button>
           </div>
         </CardContent>
       </Card>
