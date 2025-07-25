@@ -13,6 +13,7 @@ NC='\033[0m'
 # Parse arguments
 CLEAN_BUILD=false
 SKIP_DB=false
+PRODUCTION=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -24,18 +25,31 @@ while [[ $# -gt 0 ]]; do
             SKIP_DB=true
             shift
             ;;
+        --production)
+            PRODUCTION=true
+            shift
+            ;;
         *)
             echo "Unknown option: $1"
-            echo "Usage: $0 [--clean] [--skip-db]"
+            echo "Usage: $0 [--clean] [--skip-db] [--production]"
             exit 1
             ;;
     esac
 done
 
+# Set compose file based on mode
+if [ "$PRODUCTION" = true ]; then
+    COMPOSE_FILE="docker-compose.production.yml"
+    echo -e "\n${YELLOW}Using production configuration${NC}"
+else
+    COMPOSE_FILE="docker-compose.yml"
+    echo -e "\n${YELLOW}Using development configuration${NC}"
+fi
+
 # Clean build
 if [ "$CLEAN_BUILD" = true ]; then
     echo -e "\n${YELLOW}Performing clean build...${NC}"
-    docker-compose down -v
+    docker-compose -f $COMPOSE_FILE down -v
     docker system prune -f
 fi
 
@@ -54,11 +68,11 @@ docker build -f Dockerfile -t iconextractor-api:latest .
 
 # Use docker-compose to build all services
 echo -e "\n${YELLOW}Building all services with docker-compose...${NC}"
-docker-compose build
+docker-compose -f $COMPOSE_FILE build
 
 # Start services
 echo -e "\n${YELLOW}Starting services...${NC}"
-docker-compose up -d
+docker-compose -f $COMPOSE_FILE up -d
 
 # Wait for services to be healthy
 echo -e "\n${YELLOW}Waiting for services to be healthy...${NC}"
@@ -66,7 +80,7 @@ echo -e "\n${YELLOW}Waiting for services to be healthy...${NC}"
 # Wait for PostgreSQL
 echo -n "Waiting for PostgreSQL... "
 for i in {1..30}; do
-    if docker-compose exec -T postgres pg_isready -U postgres > /dev/null 2>&1; then
+    if docker-compose -f $COMPOSE_FILE exec -T postgres pg_isready -U postgres > /dev/null 2>&1; then
         echo -e "${GREEN}✓${NC}"
         break
     fi
@@ -76,7 +90,7 @@ done
 # Wait for Redis
 echo -n "Waiting for Redis... "
 for i in {1..30}; do
-    if docker-compose exec -T redis redis-cli ping > /dev/null 2>&1; then
+    if docker-compose -f $COMPOSE_FILE exec -T redis redis-cli ping > /dev/null 2>&1; then
         echo -e "${GREEN}✓${NC}"
         break
     fi
@@ -86,7 +100,12 @@ done
 # Wait for API
 echo -n "Waiting for API... "
 for i in {1..30}; do
-    if curl -s http://localhost:8000/api/v1/health > /dev/null 2>&1; then
+    if [ "$PRODUCTION" = true ]; then
+        API_URL="http://localhost/api/v1/health"
+    else
+        API_URL="http://localhost:8000/api/v1/health"
+    fi
+    if curl -s $API_URL > /dev/null 2>&1; then
         echo -e "${GREEN}✓${NC}"
         break
     fi
@@ -98,28 +117,41 @@ if [ "$SKIP_DB" = false ]; then
     echo -e "\n${YELLOW}Initializing database...${NC}"
     # The database should be initialized automatically by the Postgres container
     # But we can verify it's set up correctly
-    docker-compose exec -T postgres psql -U postgres -d iconextractor -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" > /dev/null 2>&1
+    docker-compose -f $COMPOSE_FILE exec -T postgres psql -U postgres -d iconextractor -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';" > /dev/null 2>&1
     echo -e "${GREEN}Database initialized${NC}"
 fi
 
 # Show service status
 echo -e "\n${YELLOW}Service Status:${NC}"
-docker-compose ps
+docker-compose -f $COMPOSE_FILE ps
 
 # Show logs tail
 echo -e "\n${YELLOW}Recent logs:${NC}"
-docker-compose logs --tail=10
+docker-compose -f $COMPOSE_FILE logs --tail=10
 
 echo -e "\n${GREEN}=== Build complete! ===${NC}"
 echo ""
-echo "Services are running at:"
-echo "  - Frontend: http://localhost:3000"
-echo "  - API: http://localhost:8000"
-echo "  - API Docs: http://localhost:8000/api/docs"
-echo "  - PostgreSQL: localhost:5432"
-echo "  - Redis: localhost:6379"
-echo "  - Flower (Celery monitoring): http://localhost:5555"
-echo ""
-echo "To view logs: docker-compose logs -f"
-echo "To stop services: docker-compose down"
-echo "To rebuild: ./build.sh --clean"
+if [ "$PRODUCTION" = true ]; then
+    echo "Services are running at:"
+    echo "  - Frontend: http://localhost"
+    echo "  - API: http://localhost/api"
+    echo "  - API Docs: http://localhost/api/docs"
+    echo "  - PostgreSQL: localhost:5432"
+    echo "  - Redis: localhost:6379"
+    echo "  - Flower (Celery monitoring): http://localhost:5555"
+    echo ""
+    echo "To view logs: docker-compose -f $COMPOSE_FILE logs -f"
+    echo "To stop services: docker-compose -f $COMPOSE_FILE down"
+else
+    echo "Services are running at:"
+    echo "  - Frontend: http://localhost:3000"
+    echo "  - API: http://localhost:8000"
+    echo "  - API Docs: http://localhost:8000/api/docs"
+    echo "  - PostgreSQL: localhost:5432"
+    echo "  - Redis: localhost:6379"
+    echo "  - Flower (Celery monitoring): http://localhost:5555"
+    echo ""
+    echo "To view logs: docker-compose -f $COMPOSE_FILE logs -f"
+    echo "To stop services: docker-compose -f $COMPOSE_FILE down"
+fi
+echo "To rebuild: ./build.sh --clean [--production]"
