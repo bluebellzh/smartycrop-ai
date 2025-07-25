@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useAdmin } from '@/hooks/useAdmin'
 import { AdminDashboard } from './AdminDashboard'
 import { UserManagement } from './UserManagement'
+import { AdminAnalytics } from './AdminAnalytics'
+import { AdminSettings } from './AdminSettings'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { 
@@ -76,21 +78,9 @@ export function AdminPanel() {
       case 'users':
         return <UserManagement />
       case 'stats':
-        return (
-          <Card className="p-8 text-center">
-            <BarChart3 className="h-12 w-12 text-blue-500 mx-auto mb-4" />
-            <h2 className="text-xl font-semibold mb-2">Analytics</h2>
-            <p className="text-gray-600">Detailed analytics view coming soon...</p>
-          </Card>
-        )
+        return <AdminAnalytics />
       case 'settings':
-        return (
-          <Card className="p-8 text-center">
-            <Settings className="h-12 w-12 text-gray-500 mx-auto mb-4" />
-            <h2 className="text-xl font-semibold mb-2">Settings</h2>
-            <p className="text-gray-600">System settings panel coming soon...</p>
-          </Card>
-        )
+        return <AdminSettings />
       default:
         return <AdminDashboard onNavigate={setCurrentView} />
     }
