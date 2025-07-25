@@ -45,6 +45,44 @@ class ProcessingStep(enum.Enum):
     SINGLE = "SINGLE"  # For backward compatibility
 
 
+class AuthProvider(enum.Enum):
+    """Authentication provider enumeration"""
+    
+    EMAIL = "email"
+    GOOGLE = "google"
+    FACEBOOK = "facebook"
+    APPLE = "apple"
+
+
+class UserStatus(enum.Enum):
+    """User status enumeration"""
+    
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+    INACTIVE = "inactive"
+
+
+class PaymentStatus(enum.Enum):
+    """Payment status enumeration"""
+    
+    PENDING = "pending"
+    PROCESSING = "processing"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    REFUNDED = "refunded"
+
+
+class SubscriptionStatus(enum.Enum):
+    """Subscription status enumeration"""
+    
+    ACTIVE = "active"
+    CANCELLED = "cancelled"
+    PAST_DUE = "past_due"
+    UNPAID = "unpaid"
+    INCOMPLETE = "incomplete"
+
+
 class ExtractionJob(Base):
     """Icon extraction job model"""
 
@@ -55,7 +93,7 @@ class ExtractionJob(Base):
 
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)  # Not in database yet
     started_at = Column(DateTime)
     completed_at = Column(DateTime)
 
@@ -207,11 +245,11 @@ class User(Base):
     password_hash = Column(String(255), nullable=True)  # NULL for OAuth users
     full_name = Column(String(255), nullable=True)
     avatar_url = Column(Text, nullable=True)
-    auth_provider = Column(String(50), nullable=False)  # 'email', 'google', 'apple', 'facebook'
+    auth_provider = Column(Enum(AuthProvider, name="auth_provider", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=AuthProvider.EMAIL)
     auth_provider_id = Column(String(255), nullable=True)  # OAuth provider user ID
     
     # User status
-    status = Column(String(20), default='active', nullable=False)  # active, suspended, deleted
+    status = Column(Enum(UserStatus, name="user_status", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), default=UserStatus.ACTIVE, nullable=False)
     role = Column(String(20), default='user', nullable=False)  # user, admin
     
     # Points and subscription
@@ -256,7 +294,7 @@ class Subscription(Base):
     
     # Subscription details
     plan_id = Column(String(50), nullable=False)  # 'monthly_40', 'annual_400'
-    status = Column(String(20), nullable=False)  # 'active', 'cancelled', 'expired', 'past_due'
+    status = Column(Enum(SubscriptionStatus, name="subscription_status", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=SubscriptionStatus.ACTIVE)
     
     # Billing
     stripe_subscription_id = Column(String(255), unique=True, nullable=True)
@@ -330,19 +368,19 @@ class Payment(Base):
     type = Column(String(20), nullable=False)  # 'points', 'subscription'
     amount = Column(Numeric(10, 2), nullable=False)
     currency = Column(String(3), default='USD', nullable=True)
-    status = Column(String(20), nullable=False)  # 'pending', 'completed', 'failed', 'refunded'
+    status = Column(Enum(PaymentStatus, name="payment_status", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=PaymentStatus.PENDING)
     
     # Stripe
     stripe_payment_intent_id = Column(String(255), unique=True, nullable=True)
     stripe_payment_method_id = Column(String(255), nullable=True)
     
     # What was purchased
-    product_type = Column(String(50), nullable=False)  # 'points_10', 'subscription_monthly'
-    product_quantity = Column(Integer, default=1, nullable=True)
+    product_type = Column(String(50), nullable=True)  # 'points_10', 'subscription_monthly'
+    product_details = Column(JSON, default=dict, nullable=True)  # Changed from product_quantity
     
-    # Metadata
-    payment_metadata = Column(JSON, default=dict)
-    error_message = Column(Text, nullable=True)
+    # Metadata - Not in database yet
+    # payment_metadata = Column(JSON, default=dict)
+    # error_message = Column(Text, nullable=True)
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     completed_at = Column(DateTime, nullable=True)

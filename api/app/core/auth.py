@@ -282,6 +282,32 @@ async def get_current_user_optional(
     return result.scalar_one_or_none()
 
 
+async def require_admin_role(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Dependency to require admin role - raises 403 if not admin"""
+    if current_user.role != "admin":
+        logger.warning(
+            "Admin access denied", 
+            user_id=str(current_user.id), 
+            role=current_user.role
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+    
+    logger.info("Admin access granted", user_id=str(current_user.id))
+    return current_user
+
+
+async def get_current_admin_user(
+    current_user: User = Depends(require_admin_role),
+) -> User:
+    """Convenience dependency to get current admin user"""
+    return current_user
+
+
 async def check_rate_limit(api_key: ApiKey, redis_client) -> bool:
     """Check if API key has exceeded rate limit"""
     from app.core.redis import cache
@@ -353,7 +379,7 @@ async def create_user(
     db: AsyncSession = None
 ) -> User:
     """Create a new user"""
-    from app.models.database import User
+    from app.models.database import User, AuthProvider, UserStatus
     
     # Check if user already exists
     stmt = select(User).where(User.email == email)
@@ -363,14 +389,25 @@ async def create_user(
     if existing_user:
         raise ValueError("User with this email already exists")
     
+    # Convert auth_provider string to enum
+    auth_provider_enum = AuthProvider.EMAIL
+    if auth_provider == "google":
+        auth_provider_enum = AuthProvider.GOOGLE
+    elif auth_provider == "facebook":
+        auth_provider_enum = AuthProvider.FACEBOOK
+    elif auth_provider == "apple":
+        auth_provider_enum = AuthProvider.APPLE
+    
     # Create new user
     user_data = {
         "email": email,
         "full_name": full_name,
-        "auth_provider": auth_provider,
+        "auth_provider": auth_provider_enum,
         "auth_provider_id": auth_provider_id,
         "email_verified": auth_provider != "email",  # OAuth users are pre-verified
         "points_balance": 3,  # Initial bonus points
+        "status": UserStatus.ACTIVE,
+        "role": "user"
     }
     
     if auth_provider == "email":

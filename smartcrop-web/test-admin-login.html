@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Login Test</title>
+</head>
+<body>
+    <h1>Admin Login Test</h1>
+    <button onclick="testLogin()">Test Login & Dashboard</button>
+    <pre id="output"></pre>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8000/api/v1';
+        const output = document.getElementById('output');
+
+        function log(message) {
+            output.textContent += message + '\n';
+        }
+
+        async function testLogin() {
+            try {
+                // 1. Login
+                log('1. Logging in as admin...');
+                const loginResponse = await fetch(`${API_BASE_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'ddd@gmail.com',
+                        password: 'TestPassword123!'
+                    })
+                });
+
+                const loginData = await loginResponse.json();
+                log(`Login status: ${loginResponse.status}`);
+                log(`User role: ${loginData.user.role}`);
+                log(`Token: ${loginData.access_token.substring(0, 50)}...`);
+
+                // Store token
+                localStorage.setItem('access_token', loginData.access_token);
+
+                // 2. Access dashboard
+                log('\n2. Accessing admin dashboard...');
+                const dashboardResponse = await fetch(`${API_BASE_URL}/admin/dashboard`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${loginData.access_token}`,
+                        'Content-Type': 'application/json',
+                    }
+                });
+
+                log(`Dashboard status: ${dashboardResponse.status}`);
+                
+                if (dashboardResponse.ok) {
+                    const dashboardData = await dashboardResponse.json();
+                    log('Dashboard data:');
+                    log(JSON.stringify(dashboardData, null, 2));
+                } else {
+                    log(`Dashboard error: ${dashboardResponse.statusText}`);
+                }
+
+            } catch (error) {
+                log(`Error: ${error.message}`);
+                console.error(error);
+            }
+        }
+    </script>
+</body>
+</html>

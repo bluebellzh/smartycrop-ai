@@ -87,6 +87,12 @@ class Settings(BaseSettings):
     job_retention_days: int = 7
     webhook_retry_attempts: int = 3
     webhook_retry_delay: int = 60  # seconds
+    
+    # Cleanup and Analytics
+    cleanup_enabled: bool = True
+    analytics_retention_days: int = 365  # Keep analytics for 1 year
+    cleanup_batch_size: int = 1000  # Process this many jobs at once
+    analytics_aggregation_interval: int = 3600  # 1 hour in seconds
 
     # Monitoring
     prometheus_enabled: bool = True

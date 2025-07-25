@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { User, CreditCard, LogOut, Settings, Sparkles } from 'lucide-react'
+import { User, CreditCard, LogOut, Settings, Sparkles, Shield } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 
 export function UserMenu() {
@@ -104,7 +104,7 @@ export function UserMenu() {
           </div>
         </DropdownMenuItem>
         
-        <DropdownMenuItem onClick={() => router.push('/dashboard/settings')} className="rounded-xl mb-2 hover:bg-gray-50 focus:bg-gray-50 transition-colors">
+        <DropdownMenuItem onClick={() => router.push('/dashboard/settings')} className="rounded-xl mb-1 hover:bg-gray-50 focus:bg-gray-50 transition-colors">
           <div className="flex items-center gap-3 w-full py-1">
             <div className="h-8 w-8 rounded-lg bg-gray-100 flex items-center justify-center">
               <Settings className="h-4 w-4 text-gray-600" />
@@ -112,6 +112,17 @@ export function UserMenu() {
             <span className="font-medium">Settings</span>
           </div>
         </DropdownMenuItem>
+        
+        {user.role === 'admin' && (
+          <DropdownMenuItem onClick={() => router.push('/admin')} className="rounded-xl mb-2 hover:bg-red-50 focus:bg-red-50 transition-colors">
+            <div className="flex items-center gap-3 w-full py-1">
+              <div className="h-8 w-8 rounded-lg bg-red-100 flex items-center justify-center">
+                <Shield className="h-4 w-4 text-red-600" />
+              </div>
+              <span className="font-medium text-red-600">Admin Panel</span>
+            </div>
+          </DropdownMenuItem>
+        )}
         
         <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent mb-2"></div>
         

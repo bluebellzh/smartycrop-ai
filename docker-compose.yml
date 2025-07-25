@@ -12,7 +12,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init-db-v3.sql:/docker-entrypoint-initdb.d/01-init-db.sql
+      - ./init-db-v6.sql:/docker-entrypoint-initdb.d/01-init-db.sql
+      - ./migrations/001_fix_password_column.sql:/docker-entrypoint-initdb.d/02-fix-password-column.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -81,6 +82,10 @@ services:
       # Features
       RATE_LIMIT_ENABLED: "true"
       PROMETHEUS_ENABLED: "true"
+      
+      # Cleanup Configuration
+      JOB_RETENTION_DAYS: "7"
+      CLEANUP_ENABLED: "true"
     volumes:
       - ./api:/app
       - ./perfect-icon-extractor.py:/app/perfect-icon-extractor.py
@@ -118,6 +123,10 @@ services:
       SECRET_KEY: dev-secret-key-change-in-production
       LOG_LEVEL: INFO
       LOG_FORMAT: text
+      
+      # Cleanup Configuration
+      JOB_RETENTION_DAYS: "7"
+      CLEANUP_ENABLED: "true"
     volumes:
       - ./api:/app
       - ./perfect-icon-extractor.py:/app/perfect-icon-extractor.py
@@ -156,6 +165,10 @@ services:
       DEBUG: "true"
       SECRET_KEY: dev-secret-key-change-in-production
       LOG_LEVEL: INFO
+      
+      # Cleanup Configuration
+      JOB_RETENTION_DAYS: "7"
+      CLEANUP_ENABLED: "true"
     volumes:
       - ./api:/app
       - celery_beat_data:/app/celerybeat
@@ -207,7 +220,6 @@ services:
     volumes:
       - ./smartcrop-web:/app
       - /app/node_modules
-      - /app/.next
     depends_on:
       - api
     restart: unless-stopped

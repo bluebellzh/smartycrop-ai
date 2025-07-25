@@ -82,6 +82,112 @@ export interface ExtractionJob {
   message?: string
 }
 
+// Admin Types
+export interface AdminUserListResponse {
+  id: string
+  email: string
+  full_name?: string
+  role: 'user' | 'admin'
+  status: 'active' | 'suspended' | 'deleted'
+  auth_provider: string
+  points_balance: number
+  created_at: string
+  last_login_at?: string
+  total_extractions: number
+  total_points_used: number
+}
+
+export interface AdminUserDetailsResponse extends AdminUserListResponse {
+  subscription?: Subscription
+  recent_extractions: Array<{
+    id: string
+    status: string
+    created_at: string
+    processing_time?: number
+    is_watermarked: boolean
+  }>
+  recent_transactions: Array<{
+    id: string
+    type: string
+    amount: number
+    balance_after: number
+    created_at: string
+    description?: string
+  }>
+  api_keys_count: number
+}
+
+export interface AdminUserUpdateRequest {
+  role?: 'user' | 'admin'
+  status?: 'active' | 'suspended' | 'deleted'
+  points_balance?: number
+  full_name?: string
+}
+
+export interface AdminUserSearchParams {
+  query?: string
+  role?: 'user' | 'admin'
+  status?: 'active' | 'suspended' | 'deleted'
+  auth_provider?: string
+  page?: number
+  size?: number
+}
+
+export interface AdminSystemStatsResponse {
+  total_users: number
+  active_users: number
+  admin_users: number
+  total_extractions: number
+  extractions_today: number
+  total_points_used: number
+  points_used_today: number
+  revenue_total: number
+  revenue_this_month: number
+  active_subscriptions: number
+  api_keys_active: number
+  users_growth_7d: number
+  extractions_growth_7d: number
+  revenue_growth_7d: number
+}
+
+export interface AdminDashboardResponse {
+  stats: AdminSystemStatsResponse
+  recent_users: AdminUserListResponse[]
+  recent_extractions: Array<{
+    id: string
+    user_email: string
+    status: string
+    created_at: string
+    processing_time?: number
+    is_watermarked: boolean
+  }>
+  recent_payments: Payment[]
+  system_health: {
+    database: string
+    redis: string
+    storage: string
+    last_check: string
+  }
+}
+
+export interface AdminBulkActionRequest {
+  user_ids: string[]
+  action: 'suspend' | 'activate' | 'delete' | 'adjust_points'
+  parameters?: { [key: string]: any }
+}
+
+export interface AdminBulkActionResponse {
+  success_count: number
+  failure_count: number
+  results: Array<{
+    user_id: string
+    success: boolean
+    action?: string
+    error?: string
+    new_balance?: number
+  }>
+}
+
 export class APIClient {
   private baseURL: string
   private token: string | null = null
@@ -538,6 +644,46 @@ export class APIClient {
     return this.request<User>('/users/me', {
       method: 'PATCH',
       body: JSON.stringify(data)
+    })
+  }
+
+  // Admin API Methods
+  async getAdminDashboard() {
+    return this.request<AdminDashboardResponse>('/admin/dashboard')
+  }
+
+  async getSystemStats() {
+    return this.request<AdminSystemStatsResponse>('/admin/stats')
+  }
+
+  async getAdminUsers(params?: AdminUserSearchParams) {
+    const searchParams = new URLSearchParams()
+    if (params?.query) searchParams.append('query', params.query)
+    if (params?.role) searchParams.append('role', params.role)
+    if (params?.status) searchParams.append('status', params.status)
+    if (params?.auth_provider) searchParams.append('auth_provider', params.auth_provider)
+    if (params?.page) searchParams.append('page', params.page.toString())
+    if (params?.size) searchParams.append('size', params.size.toString())
+    
+    const queryString = searchParams.toString()
+    return this.request<AdminUserListResponse[]>(`/admin/users${queryString ? `?${queryString}` : ''}`)
+  }
+
+  async getAdminUserDetails(userId: string) {
+    return this.request<AdminUserDetailsResponse>(`/admin/users/${userId}`)
+  }
+
+  async updateAdminUser(userId: string, data: AdminUserUpdateRequest) {
+    return this.request<AdminUserDetailsResponse>(`/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data)
+    })
+  }
+
+  async bulkUserAction(action: AdminBulkActionRequest) {
+    return this.request<AdminBulkActionResponse>('/admin/users/bulk-action', {
+      method: 'POST',
+      body: JSON.stringify(action)
     })
   }
 }

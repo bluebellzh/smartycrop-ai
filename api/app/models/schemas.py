@@ -766,6 +766,112 @@ class RateLimitError(BaseModel):
     limit_info: RateLimitInfo
 
 
+# Admin Management Schemas
+
+class AdminUserListResponse(BaseModel):
+    """Admin user list item"""
+    id: str
+    email: str
+    full_name: Optional[str]
+    role: UserRole
+    status: UserStatus
+    auth_provider: str
+    points_balance: int
+    created_at: datetime
+    last_login_at: Optional[datetime]
+    total_extractions: int
+    total_points_used: int
+    
+    class Config:
+        from_attributes = True
+
+
+class AdminUserDetailsResponse(AdminUserListResponse):
+    """Extended user details for admin"""
+    subscription: Optional[SubscriptionResponse] = None
+    recent_extractions: List[Dict[str, Any]] = []
+    recent_transactions: List[Dict[str, Any]] = []
+    api_keys_count: int = 0
+
+
+class AdminUserUpdateRequest(BaseModel):
+    """Admin user update request"""
+    role: Optional[UserRole] = None
+    status: Optional[UserStatus] = None
+    points_balance: Optional[int] = Field(None, ge=0)
+    full_name: Optional[str] = None
+
+
+class AdminUserSearchRequest(BaseModel):
+    """User search request"""
+    query: Optional[str] = Field(None, description="Search by email or name")
+    role: Optional[UserRole] = None
+    status: Optional[UserStatus] = None
+    auth_provider: Optional[str] = None
+    created_after: Optional[datetime] = None
+    created_before: Optional[datetime] = None
+    page: int = Field(1, ge=1)
+    size: int = Field(20, ge=1, le=100)
+
+
+class AdminSystemStatsResponse(BaseModel):
+    """System statistics for admin dashboard"""
+    total_users: int
+    active_users: int
+    admin_users: int
+    total_extractions: int
+    extractions_today: int
+    total_points_used: int
+    points_used_today: int
+    revenue_total: Decimal
+    revenue_this_month: Decimal
+    active_subscriptions: int
+    api_keys_active: int
+    
+    # Growth metrics
+    users_growth_7d: int
+    extractions_growth_7d: int
+    revenue_growth_7d: Decimal
+
+
+class AdminDashboardResponse(BaseModel):
+    """Complete admin dashboard data"""
+    stats: AdminSystemStatsResponse
+    recent_users: List[AdminUserListResponse]
+    recent_extractions: List[Dict[str, Any]]
+    recent_payments: List[PaymentResponse]
+    system_health: Dict[str, Any]
+
+
+class AdminActionLogResponse(BaseModel):
+    """Admin action log entry"""
+    id: str
+    admin_user_id: str
+    admin_user_email: str
+    action: str
+    target_type: str  # 'user', 'system', 'config'
+    target_id: Optional[str]
+    details: Dict[str, Any]
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class AdminBulkActionRequest(BaseModel):
+    """Bulk action request"""
+    user_ids: List[str] = Field(..., min_length=1, max_length=100)
+    action: str = Field(..., pattern="^(suspend|activate|delete|adjust_points)$")
+    parameters: Optional[Dict[str, Any]] = None
+
+
+class AdminBulkActionResponse(BaseModel):
+    """Bulk action response"""
+    success_count: int
+    failure_count: int
+    results: List[Dict[str, Any]]
+
+
 # Rebuild models to resolve forward references
 ExtractionRequest.model_rebuild()
 AuthTokenResponse.model_rebuild()

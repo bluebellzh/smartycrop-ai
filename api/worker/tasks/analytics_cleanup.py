@@ -85,13 +85,11 @@ def cleanup_with_analytics(
             # Aggregate analytics data before deletion
             analytics_result = _aggregate_analytics_data(session, cutoff_date)
             
-            # Get list of files to delete before removing database records
-            files_to_delete = _get_files_to_delete(session, cutoff_date)
-            
-            # Execute the cleanup function
+            # Execute the cleanup function (which now collects files internally)
             cleanup_result = _execute_cleanup(session, retention_days)
             
-            # Clean up storage files asynchronously
+            # Clean up storage files using the list from database cleanup
+            files_to_delete = cleanup_result.get("files_to_delete", [])
             files_deleted = _cleanup_storage_files(files_to_delete)
             
             result = {
@@ -186,57 +184,14 @@ def _aggregate_analytics_data(session: Session, cutoff_date: datetime) -> Dict[s
     return {"analytics_rows_created": result or 0}
 
 
-def _get_files_to_delete(session: Session, cutoff_date: datetime) -> list:
-    """Get list of storage keys for files to delete"""
-    
-    files_to_delete = []
-    
-    # Query jobs that will be deleted
-    jobs = session.query(ExtractionJob).filter(
-        ExtractionJob.created_at < cutoff_date
-    ).all()
-    
-    for job in jobs:
-        try:
-            # Extract file keys from result_data
-            if job.result_data and job.result_data.get("storage"):
-                storage_data = job.result_data["storage"]
-                
-                # Icon files
-                if storage_data.get("icons"):
-                    files_to_delete.extend(storage_data["icons"].values())
-                
-                # Showcase file
-                if storage_data.get("showcase"):
-                    files_to_delete.append(storage_data["showcase"])
-                
-                # Metadata file
-                if storage_data.get("metadata"):
-                    files_to_delete.append(storage_data["metadata"])
-            
-            # Background removal intermediate results
-            if job.intermediate_result and job.intermediate_result.get("storage_key"):
-                files_to_delete.append(job.intermediate_result["storage_key"])
-            
-            # Final background application results
-            if hasattr(job, 'result') and job.result and job.result.get("storage_key"):
-                files_to_delete.append(job.result["storage_key"])
-                
-        except Exception as e:
-            logger.warning(
-                "Error extracting file keys from job",
-                job_id=str(job.id),
-                error=str(e)
-            )
-    
-    return files_to_delete
+# _get_files_to_delete function removed - now handled by database function
 
 
-def _execute_cleanup(session: Session, retention_days: int) -> Dict[str, int]:
-    """Execute the database cleanup"""
+def _execute_cleanup(session: Session, retention_days: int) -> Dict[str, Any]:
+    """Execute the database cleanup with file collection"""
     
     result = session.execute(
-        text("SELECT * FROM cleanup_old_extraction_jobs(:retention_days)"),
+        text("SELECT * FROM cleanup_old_extraction_jobs_with_files(:retention_days)"),
         {"retention_days": retention_days}
     ).fetchone()
     
@@ -246,7 +201,8 @@ def _execute_cleanup(session: Session, retention_days: int) -> Dict[str, int]:
         "jobs_deleted": result[0] if result else 0,
         "webhooks_deleted": result[1] if result else 0,
         "batch_items_deleted": result[2] if result else 0,
-        "analytics_rows_created": result[3] if result else 0
+        "analytics_rows_created": result[3] if result else 0,
+        "files_to_delete": result[4] if result and len(result) > 4 else []
     }
 
 

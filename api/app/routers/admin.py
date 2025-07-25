@@ -1,0 +1,610 @@
+"""
+Admin management endpoints
+"""
+from datetime import datetime, timedelta
+from typing import List, Dict, Any, Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, update, delete, func, and_, or_, text
+from sqlalchemy.orm import selectinload
+import structlog
+
+from app.core.auth import get_current_admin_user, require_admin_role
+from app.core.dependencies import get_db
+from app.models.database import (
+    User, ApiKey, ExtractionJob, PointsTransaction, 
+    Payment, Subscription, UserApiKey, PaymentStatus, SubscriptionStatus
+)
+from app.models.schemas import (
+    AdminUserListResponse, AdminUserDetailsResponse, AdminUserUpdateRequest,
+    AdminUserSearchRequest, AdminSystemStatsResponse, AdminDashboardResponse,
+    AdminActionLogResponse, AdminBulkActionRequest, AdminBulkActionResponse,
+    UserRole, UserStatus
+)
+
+logger = structlog.get_logger()
+router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
+
+
+@router.get("/dashboard", response_model=AdminDashboardResponse)
+async def get_admin_dashboard(
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get complete admin dashboard data"""
+    
+    # Get system statistics
+    stats = await get_system_stats(db)
+    
+    # Get recent users (last 10)
+    recent_users_stmt = (
+        select(User)
+        .where(User.status == UserStatus.ACTIVE)
+        .order_by(User.created_at.desc())
+        .limit(10)
+    )
+    recent_users_result = await db.execute(recent_users_stmt)
+    recent_users = recent_users_result.scalars().all()
+    
+    # Get recent extractions (last 20)
+    recent_extractions_stmt = (
+        select(ExtractionJob)
+        .options(selectinload(ExtractionJob.user))
+        .order_by(ExtractionJob.created_at.desc())
+        .limit(20)
+    )
+    recent_extractions_result = await db.execute(recent_extractions_stmt)
+    recent_extractions = [
+        {
+            "id": str(job.id),
+            "user_email": job.user.email if job.user else "anonymous",
+            "status": job.status,
+            "created_at": job.created_at,
+            "processing_time": job.processing_time,
+            "is_watermarked": job.is_watermarked
+        }
+        for job in recent_extractions_result.scalars().all()
+    ]
+    
+    # Get recent payments (last 10)
+    recent_payments_stmt = (
+        select(Payment)
+        .where(Payment.status == PaymentStatus.SUCCEEDED)
+        .order_by(Payment.created_at.desc())
+        .limit(10)
+    )
+    recent_payments_result = await db.execute(recent_payments_stmt)
+    recent_payments = recent_payments_result.scalars().all()
+    
+    # System health placeholder
+    system_health = {
+        "database": "healthy",
+        "redis": "healthy",
+        "storage": "healthy",
+        "last_check": datetime.utcnow()
+    }
+    
+    # Convert users to response format
+    users_list = []
+    for user in recent_users:
+        # Get user stats
+        extractions_count = await db.scalar(
+            select(func.count(ExtractionJob.id)).where(ExtractionJob.user_id == user.id)
+        ) or 0
+        
+        points_used = await db.scalar(
+            select(func.sum(PointsTransaction.amount)).where(
+                and_(
+                    PointsTransaction.user_id == user.id,
+                    PointsTransaction.amount < 0
+                )
+            )
+        ) or 0
+        
+        users_list.append(AdminUserListResponse(
+            id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            status=user.status,
+            auth_provider=user.auth_provider,
+            points_balance=user.points_balance,
+            created_at=user.created_at,
+            last_login_at=user.last_login_at,
+            total_extractions=extractions_count,
+            total_points_used=abs(points_used)
+        ))
+    
+    logger.info("Admin dashboard accessed", admin_user_id=str(admin_user.id))
+    
+    return AdminDashboardResponse(
+        stats=stats,
+        recent_users=users_list,
+        recent_extractions=recent_extractions,
+        recent_payments=recent_payments,
+        system_health=system_health
+    )
+
+
+@router.get("/stats", response_model=AdminSystemStatsResponse)
+async def get_system_statistics(
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get detailed system statistics"""
+    stats = await get_system_stats(db)
+    logger.info("System stats accessed", admin_user_id=str(admin_user.id))
+    return stats
+
+
+@router.get("/users", response_model=List[AdminUserListResponse])  
+async def list_users(
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db),
+    query: Optional[str] = Query(None, description="Search by email or name"),
+    role: Optional[UserRole] = Query(None),
+    status: Optional[UserStatus] = Query(None),
+    auth_provider: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100)
+):
+    """List and search users"""
+    
+    # Build query
+    stmt = select(User)
+    
+    # Apply filters
+    if query:
+        stmt = stmt.where(
+            or_(
+                User.email.ilike(f"%{query}%"),
+                User.full_name.ilike(f"%{query}%") if query else False
+            )
+        )
+    
+    if role:
+        stmt = stmt.where(User.role == role)
+        
+    if status:
+        stmt = stmt.where(User.status == status)
+        
+    if auth_provider:
+        stmt = stmt.where(User.auth_provider == auth_provider)
+    
+    # Order and paginate
+    stmt = stmt.order_by(User.created_at.desc())
+    offset = (page - 1) * size
+    stmt = stmt.offset(offset).limit(size)
+    
+    result = await db.execute(stmt)
+    users = result.scalars().all()
+    
+    # Get additional stats for each user
+    users_list = []
+    for user in users:
+        # Get extraction count
+        extractions_count = await db.scalar(
+            select(func.count(ExtractionJob.id)).where(ExtractionJob.user_id == user.id)
+        ) or 0
+        
+        # Get total points used (negative transactions)
+        points_used = await db.scalar(
+            select(func.sum(PointsTransaction.amount)).where(
+                and_(
+                    PointsTransaction.user_id == user.id,
+                    PointsTransaction.amount < 0
+                )
+            )
+        ) or 0
+        
+        users_list.append(AdminUserListResponse(
+            id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            status=user.status,
+            auth_provider=user.auth_provider,
+            points_balance=user.points_balance,
+            created_at=user.created_at,
+            last_login_at=user.last_login_at,
+            total_extractions=extractions_count,
+            total_points_used=abs(points_used)
+        ))
+    
+    logger.info(
+        "Users list accessed", 
+        admin_user_id=str(admin_user.id),
+        filters={"query": query, "role": role, "status": status},
+        result_count=len(users_list)
+    )
+    
+    return users_list
+
+
+@router.get("/users/{user_id}", response_model=AdminUserDetailsResponse)
+async def get_user_details(
+    user_id: str,
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get detailed user information"""
+    
+    # Get user with subscription
+    user_stmt = (
+        select(User)
+        .options(selectinload(User.subscription))
+        .where(User.id == user_id)
+    )
+    result = await db.execute(user_stmt)
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    
+    # Get additional stats
+    extractions_count = await db.scalar(
+        select(func.count(ExtractionJob.id)).where(ExtractionJob.user_id == user.id)
+    ) or 0
+    
+    points_used = await db.scalar(
+        select(func.sum(PointsTransaction.amount)).where(
+            and_(
+                PointsTransaction.user_id == user.id,
+                PointsTransaction.amount < 0
+            )
+        )
+    ) or 0
+    
+    # Get recent extractions
+    recent_extractions_stmt = (
+        select(ExtractionJob)
+        .where(ExtractionJob.user_id == user.id)
+        .order_by(ExtractionJob.created_at.desc())
+        .limit(10)
+    )
+    recent_extractions_result = await db.execute(recent_extractions_stmt)
+    recent_extractions = [
+        {
+            "id": str(job.id),
+            "status": job.status,
+            "created_at": job.created_at,
+            "processing_time": job.processing_time,
+            "is_watermarked": job.is_watermarked
+        }
+        for job in recent_extractions_result.scalars().all()
+    ]
+    
+    # Get recent transactions  
+    recent_transactions_stmt = (
+        select(PointsTransaction)
+        .where(PointsTransaction.user_id == user.id)
+        .order_by(PointsTransaction.created_at.desc())
+        .limit(10)
+    )
+    recent_transactions_result = await db.execute(recent_transactions_stmt)
+    recent_transactions = [
+        {
+            "id": str(tx.id),
+            "type": tx.type,
+            "amount": tx.amount,
+            "balance_after": tx.balance_after,
+            "created_at": tx.created_at,
+            "description": tx.description
+        }
+        for tx in recent_transactions_result.scalars().all()
+    ]
+    
+    # Get API keys count
+    api_keys_count = await db.scalar(
+        select(func.count(UserApiKey.api_key_id)).where(UserApiKey.user_id == user.id)
+    ) or 0
+    
+    logger.info("User details accessed", admin_user_id=str(admin_user.id), target_user_id=user_id)
+    
+    return AdminUserDetailsResponse(
+        id=str(user.id),
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role,
+        status=user.status,
+        auth_provider=user.auth_provider,
+        points_balance=user.points_balance,
+        created_at=user.created_at,
+        last_login_at=user.last_login_at,
+        total_extractions=extractions_count,
+        total_points_used=abs(points_used),
+        subscription=user.subscription,
+        recent_extractions=recent_extractions,
+        recent_transactions=recent_transactions,
+        api_keys_count=api_keys_count
+    )
+
+
+@router.patch("/users/{user_id}", response_model=AdminUserDetailsResponse)
+async def update_user(
+    user_id: str,
+    update_data: AdminUserUpdateRequest,
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db)
+):
+    """Update user information"""
+    
+    # Get user
+    user_stmt = select(User).where(User.id == user_id)
+    result = await db.execute(user_stmt)
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    
+    # Prepare update data
+    update_values = {}
+    changes = []
+    
+    if update_data.role is not None and update_data.role != user.role:
+        update_values["role"] = update_data.role
+        changes.append(f"role: {user.role} -> {update_data.role}")
+    
+    if update_data.status is not None and update_data.status != user.status:
+        update_values["status"] = update_data.status
+        changes.append(f"status: {user.status} -> {update_data.status}")
+    
+    if update_data.points_balance is not None and update_data.points_balance != user.points_balance:
+        old_balance = user.points_balance
+        update_values["points_balance"] = update_data.points_balance
+        changes.append(f"points_balance: {old_balance} -> {update_data.points_balance}")
+        
+        # Create points transaction for audit trail
+        if update_data.points_balance != old_balance:
+            amount = update_data.points_balance - old_balance
+            transaction = PointsTransaction(
+                user_id=user.id,
+                type="admin_adjustment",
+                amount=amount,
+                balance_after=update_data.points_balance,
+                description=f"Admin adjustment by {admin_user.email}",
+                reference_type="admin_action",
+                reference_id=str(admin_user.id)
+            )
+            db.add(transaction)
+    
+    if update_data.full_name is not None and update_data.full_name != user.full_name:
+        update_values["full_name"] = update_data.full_name
+        changes.append(f"full_name: {user.full_name} -> {update_data.full_name}")
+    
+    if not update_values:
+        # No changes to make
+        return await get_user_details(user_id, admin_user, db)
+    
+    # Update user
+    update_stmt = (
+        update(User)
+        .where(User.id == user_id)
+        .values(**update_values)
+    )
+    await db.execute(update_stmt)
+    await db.commit()
+    
+    logger.info(
+        "User updated by admin",
+        admin_user_id=str(admin_user.id),
+        target_user_id=user_id,
+        changes=changes
+    )
+    
+    # Return updated user details
+    return await get_user_details(user_id, admin_user, db)
+
+
+@router.post("/users/bulk-action", response_model=AdminBulkActionResponse)
+async def bulk_user_action(
+    action_request: AdminBulkActionRequest,
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db)
+):
+    """Perform bulk actions on users"""
+    
+    results = []
+    success_count = 0
+    failure_count = 0
+    
+    for user_id in action_request.user_ids:
+        try:
+            # Get user
+            user_stmt = select(User).where(User.id == user_id)
+            result = await db.execute(user_stmt)
+            user = result.scalar_one_or_none()
+            
+            if not user:
+                results.append({
+                    "user_id": user_id,
+                    "success": False,
+                    "error": "User not found"
+                })
+                failure_count += 1
+                continue
+            
+            # Perform action
+            if action_request.action == "suspend":
+                if user.status != UserStatus.SUSPENDED:
+                    await db.execute(
+                        update(User).where(User.id == user_id).values(status=UserStatus.SUSPENDED)
+                    )
+                    results.append({"user_id": user_id, "success": True, "action": "suspended"})
+                    success_count += 1
+                else:
+                    results.append({"user_id": user_id, "success": True, "action": "already_suspended"})
+                    success_count += 1
+                    
+            elif action_request.action == "activate":
+                if user.status != UserStatus.ACTIVE:
+                    await db.execute(
+                        update(User).where(User.id == user_id).values(status=UserStatus.ACTIVE)
+                    )
+                    results.append({"user_id": user_id, "success": True, "action": "activated"})
+                    success_count += 1
+                else:
+                    results.append({"user_id": user_id, "success": True, "action": "already_active"})
+                    success_count += 1
+                    
+            elif action_request.action == "adjust_points":
+                points_adjustment = action_request.parameters.get("points", 0) if action_request.parameters else 0
+                new_balance = max(0, user.points_balance + points_adjustment)
+                
+                await db.execute(
+                    update(User).where(User.id == user_id).values(points_balance=new_balance)
+                )
+                
+                # Create transaction record
+                transaction = PointsTransaction(
+                    user_id=user.id,
+                    type="admin_adjustment", 
+                    amount=points_adjustment,
+                    balance_after=new_balance,
+                    description=f"Bulk admin adjustment by {admin_user.email}",
+                    reference_type="admin_bulk_action",
+                    reference_id=str(admin_user.id)
+                )
+                db.add(transaction)
+                
+                results.append({
+                    "user_id": user_id, 
+                    "success": True, 
+                    "action": f"points_adjusted_by_{points_adjustment}",
+                    "new_balance": new_balance
+                })
+                success_count += 1
+                
+            else:
+                results.append({
+                    "user_id": user_id,
+                    "success": False,
+                    "error": f"Unknown action: {action_request.action}"
+                })
+                failure_count += 1
+                
+        except Exception as e:
+            results.append({
+                "user_id": user_id,
+                "success": False,
+                "error": str(e)
+            })
+            failure_count += 1
+    
+    await db.commit()
+    
+    logger.info(
+        "Bulk user action performed",
+        admin_user_id=str(admin_user.id),
+        action=action_request.action,
+        user_count=len(action_request.user_ids),
+        success_count=success_count,
+        failure_count=failure_count
+    )
+    
+    return AdminBulkActionResponse(
+        success_count=success_count,
+        failure_count=failure_count,
+        results=results
+    )
+
+
+async def get_system_stats(db: AsyncSession) -> AdminSystemStatsResponse:
+    """Helper function to get system statistics"""
+    
+    # Get date ranges
+    today = datetime.utcnow().date()
+    week_ago = datetime.utcnow() - timedelta(days=7)
+    month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    
+    # User statistics
+    total_users = await db.scalar(select(func.count(User.id))) or 0
+    active_users = await db.scalar(
+        select(func.count(User.id)).where(User.status == UserStatus.ACTIVE)
+    ) or 0
+    admin_users = await db.scalar(
+        select(func.count(User.id)).where(User.role == "admin")
+    ) or 0
+    
+    # Growth metrics
+    users_growth_7d = await db.scalar(
+        select(func.count(User.id)).where(User.created_at >= week_ago)
+    ) or 0
+    
+    # Extraction statistics
+    total_extractions = await db.scalar(select(func.count(ExtractionJob.id))) or 0
+    extractions_today = await db.scalar(
+        select(func.count(ExtractionJob.id)).where(
+            func.date(ExtractionJob.created_at) == today
+        )
+    ) or 0
+    extractions_growth_7d = await db.scalar(
+        select(func.count(ExtractionJob.id)).where(ExtractionJob.created_at >= week_ago)
+    ) or 0
+    
+    # Points statistics
+    total_points_used = await db.scalar(
+        select(func.sum(PointsTransaction.amount)).where(PointsTransaction.amount < 0)
+    ) or 0
+    points_used_today = await db.scalar(
+        select(func.sum(PointsTransaction.amount)).where(
+            and_(
+                PointsTransaction.amount < 0,
+                func.date(PointsTransaction.created_at) == today
+            )
+        )
+    ) or 0
+    
+    # Revenue statistics
+    revenue_total = await db.scalar(
+        select(func.sum(Payment.amount)).where(Payment.status == PaymentStatus.SUCCEEDED)
+    ) or 0
+    revenue_this_month = await db.scalar(
+        select(func.sum(Payment.amount)).where(
+            and_(
+                Payment.status == PaymentStatus.SUCCEEDED,
+                Payment.created_at >= month_start
+            )
+        )
+    ) or 0
+    revenue_growth_7d = await db.scalar(
+        select(func.sum(Payment.amount)).where(
+            and_(
+                Payment.status == PaymentStatus.SUCCEEDED, 
+                Payment.created_at >= week_ago
+            )
+        )
+    ) or 0
+    
+    # Active subscriptions
+    active_subscriptions = await db.scalar(
+        select(func.count(Subscription.id)).where(Subscription.status == SubscriptionStatus.ACTIVE)
+    ) or 0
+    
+    # Active API keys
+    api_keys_active = await db.scalar(
+        select(func.count(ApiKey.id)).where(ApiKey.is_active == True)
+    ) or 0
+    
+    return AdminSystemStatsResponse(
+        total_users=total_users,
+        active_users=active_users,
+        admin_users=admin_users,
+        total_extractions=total_extractions,
+        extractions_today=extractions_today,
+        total_points_used=abs(total_points_used),
+        points_used_today=abs(points_used_today),
+        revenue_total=revenue_total,
+        revenue_this_month=revenue_this_month,
+        active_subscriptions=active_subscriptions,
+        api_keys_active=api_keys_active,
+        users_growth_7d=users_growth_7d,
+        extractions_growth_7d=extractions_growth_7d,
+        revenue_growth_7d=revenue_growth_7d
+    )

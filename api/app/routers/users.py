@@ -19,7 +19,7 @@ from app.core.auth import (
 from app.core.dependencies import get_db
 from app.models.database import (
     User, Subscription, PointsTransaction, Payment, 
-    ApiKey, UserApiKey, ExtractionJob
+    ApiKey, UserApiKey, ExtractionJob, SubscriptionStatus
 )
 from app.models.schemas import (
     UserProfileResponse,
@@ -54,7 +54,7 @@ async def get_user_profile(
     if current_user.subscription_id:
         stmt = select(Subscription).where(
             Subscription.id == current_user.subscription_id,
-            Subscription.status == "active"
+            Subscription.status == SubscriptionStatus.ACTIVE
         )
         result = await db.execute(stmt)
         subscription = result.scalar_one_or_none()
@@ -609,7 +609,7 @@ async def create_subscription(
         .where(
             and_(
                 Subscription.user_id == current_user.id,
-                Subscription.status == "active"
+                Subscription.status == SubscriptionStatus.ACTIVE
             )
         )
     )

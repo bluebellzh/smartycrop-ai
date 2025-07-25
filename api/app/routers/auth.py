@@ -21,7 +21,7 @@ from app.core.auth import (
 )
 from app.core.dependencies import get_db
 from app.core.config import get_settings
-from app.models.database import User, OAuthState
+from app.models.database import User, OAuthState, AuthProvider, UserStatus
 from app.models.schemas import (
     UserRegisterRequest,
     UserLoginRequest,
@@ -326,10 +326,12 @@ async def google_oauth_callback(
             email=user_info["email"],
             full_name=user_info.get("name"),
             avatar_url=user_info.get("picture"),
-            auth_provider="google",
+            auth_provider=AuthProvider.GOOGLE,
             auth_provider_id=user_info["id"],
             email_verified=True,
-            points_balance=3
+            points_balance=3,
+            status=UserStatus.ACTIVE,
+            role="user"
         )
         db.add(user)
         await db.commit()
@@ -467,10 +469,12 @@ async def facebook_oauth_callback(
             email=user_info.get("email") or f"fb_{user_info['id']}@iconextractor.com",
             full_name=user_info.get("name"),
             avatar_url=user_info.get("picture", {}).get("data", {}).get("url"),
-            auth_provider="facebook",
+            auth_provider=AuthProvider.FACEBOOK,
             auth_provider_id=user_info["id"],
             email_verified=True,
-            points_balance=3
+            points_balance=3,
+            status=UserStatus.ACTIVE,
+            role="user"
         )
         db.add(user)
         await db.commit()

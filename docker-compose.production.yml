@@ -12,7 +12,8 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-admin123}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init-db-v2.sql:/docker-entrypoint-initdb.d/init-db-v2.sql
+      - ./init-db-v6.sql:/docker-entrypoint-initdb.d/01-init-db.sql
+      - ./migrations/001_fix_password_column.sql:/docker-entrypoint-initdb.d/02-fix-password-column.sql
     networks:
       - iconextractor_network
     restart: unless-stopped
