@@ -657,6 +657,24 @@ export class APIClient {
       return this.request<AdminSystemStatsResponse>('/admin/stats')
     },
     
+    getSettings: async () => {
+      return this.request<any>('/admin/settings')
+    },
+    
+    updateSettings: async (settings: any) => {
+      return this.request<any>('/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(settings)
+      })
+    },
+    
+    testEmail: async (recipient: string) => {
+      return this.request<any>('/admin/settings/test-email', {
+        method: 'POST',
+        body: JSON.stringify({ recipient })
+      })
+    },
+    
     getUsers: async (params?: AdminUserSearchParams) => {
       const searchParams = new URLSearchParams()
       if (params?.query) searchParams.append('query', params.query)

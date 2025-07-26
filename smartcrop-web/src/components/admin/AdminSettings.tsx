@@ -164,12 +164,63 @@ export function AdminSettings() {
       setSaving(true)
       setMessage(null)
       
-      // TODO: Implement save settings API endpoint
-      await new Promise(resolve => setTimeout(resolve, 1000)) // Simulate API call
+      // Transform component format to backend format
+      const backendSettings = {
+        general: {
+          site_name: settings.general.siteName,
+          site_description: settings.general.siteDescription,
+          admin_email: settings.general.adminEmail,
+          support_email: settings.general.supportEmail,
+          maintenance_mode: settings.general.maintenanceMode
+        },
+        security: {
+          enforce_strong_passwords: settings.security.enforceStrongPasswords,
+          session_timeout: settings.security.sessionTimeout,
+          max_login_attempts: settings.security.maxLoginAttempts,
+          require_email_verification: settings.security.requireEmailVerification,
+          enable_2fa: settings.security.enable2FA
+        },
+        processing: {
+          max_concurrent_jobs: settings.processing.maxConcurrentJobs,
+          job_timeout: settings.processing.jobTimeout,
+          max_file_size: settings.processing.maxFileSize,
+          allowed_formats: settings.processing.allowedFormats,
+          enable_ai_processing: settings.processing.enableAIProcessing
+        },
+        storage: {
+          storage_backend: settings.storage.storageBackend,
+          max_storage_per_user: settings.storage.maxStoragePerUser,
+          auto_cleanup_days: settings.storage.autoCleanupDays,
+          compression_enabled: settings.storage.compressionEnabled
+        },
+        email: {
+          smtp_host: settings.email.smtpHost,
+          smtp_port: settings.email.smtpPort,
+          smtp_user: settings.email.smtpUser,
+          smtp_secure: settings.email.smtpSecure,
+          from_address: settings.email.fromAddress,
+          from_name: settings.email.fromName
+        },
+        api: {
+          rate_limit: settings.api.rateLimit,
+          api_keys_enabled: settings.api.apiKeysEnabled,
+          cors_enabled: settings.api.corsEnabled,
+          allowed_origins: settings.api.allowedOrigins
+        },
+        monitoring: {
+          enable_logging: settings.monitoring.enableLogging,
+          log_level: settings.monitoring.logLevel,
+          enable_metrics: settings.monitoring.enableMetrics,
+          error_reporting: settings.monitoring.errorReporting
+        }
+      }
+      
+      await apiClient.admin.updateSettings(backendSettings)
       
       setMessage({ type: 'success', text: 'Settings saved successfully!' })
       setTimeout(() => setMessage(null), 3000)
     } catch (error) {
+      console.error('Failed to save settings:', error)
       setMessage({ type: 'error', text: 'Failed to save settings' })
     } finally {
       setSaving(false)
@@ -181,12 +232,16 @@ export function AdminSettings() {
       setTestingEmail(true)
       setMessage(null)
       
-      // TODO: Implement test email API endpoint
-      await new Promise(resolve => setTimeout(resolve, 2000)) // Simulate API call
+      const response = await apiClient.admin.testEmail(settings.general.adminEmail)
       
-      setMessage({ type: 'success', text: 'Test email sent successfully!' })
-      setTimeout(() => setMessage(null), 3000)
+      if (response.success) {
+        setMessage({ type: 'success', text: response.message })
+        setTimeout(() => setMessage(null), 5000)
+      } else {
+        setMessage({ type: 'error', text: response.message || 'Failed to send test email' })
+      }
     } catch (error) {
+      console.error('Failed to send test email:', error)
       setMessage({ type: 'error', text: 'Failed to send test email' })
     } finally {
       setTestingEmail(false)

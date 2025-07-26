@@ -21,6 +21,11 @@ from app.models.schemas import (
     AdminActionLogResponse, AdminBulkActionRequest, AdminBulkActionResponse,
     UserRole, UserStatus
 )
+from app.models.settings import (
+    SystemSettingsResponse, SystemSettingsUpdate, 
+    TestEmailRequest, TestEmailResponse
+)
+from app.services.settings_service import settings_service
 
 logger = structlog.get_logger()
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
@@ -608,3 +613,49 @@ async def get_system_stats(db: AsyncSession) -> AdminSystemStatsResponse:
         extractions_growth_7d=extractions_growth_7d,
         revenue_growth_7d=revenue_growth_7d
     )
+
+
+@router.get("/settings", response_model=SystemSettingsResponse)
+async def get_system_settings(
+    admin_user: User = Depends(require_admin_role)
+):
+    """Get current system settings"""
+    logger.info("Admin retrieving system settings", admin_id=admin_user.id)
+    return await settings_service.get_settings_response()
+
+
+@router.put("/settings", response_model=SystemSettingsResponse)
+async def update_system_settings(
+    settings_update: SystemSettingsUpdate,
+    admin_user: User = Depends(require_admin_role)
+):
+    """Update system settings"""
+    logger.info(
+        "Admin updating system settings", 
+        admin_id=admin_user.id,
+        updated_categories=list(settings_update.dict(exclude_unset=True).keys())
+    )
+    
+    # Update settings
+    updated_settings = await settings_service.update_settings(settings_update)
+    
+    # Apply settings to running application
+    settings_service.apply_settings_to_app()
+    
+    # Return response (without sensitive fields)
+    return await settings_service.get_settings_response()
+
+
+@router.post("/settings/test-email", response_model=TestEmailResponse)
+async def test_email_configuration(
+    request: TestEmailRequest,
+    admin_user: User = Depends(require_admin_role)
+):
+    """Test email configuration by sending a test email"""
+    logger.info(
+        "Admin testing email configuration",
+        admin_id=admin_user.id,
+        recipient=request.recipient
+    )
+    
+    return await settings_service.test_email_configuration(request.recipient)

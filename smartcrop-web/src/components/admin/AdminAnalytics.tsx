@@ -156,6 +156,7 @@ export function AdminAnalytics() {
         }
       }
       setAnalytics(mockData)
+      }
     } catch (error) {
       console.error('Failed to fetch analytics:', error)
     } finally {
