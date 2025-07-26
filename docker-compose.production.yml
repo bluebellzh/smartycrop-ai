@@ -147,7 +147,7 @@ services:
   flower:
     build:
       context: ./api
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.production
     container_name: iconextractor_flower
     command: celery -A worker.celery_app flower --port=5555 --basic_auth=admin:admin
     env_file:

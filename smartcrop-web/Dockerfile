@@ -26,6 +26,9 @@ COPY package*.json ./
 # Install only production dependencies
 RUN npm ci --only=production
 
+# Install TypeScript for Next.js runtime
+RUN npm install --save typescript
+
 # Copy built application
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
