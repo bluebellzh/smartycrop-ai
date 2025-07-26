@@ -6,7 +6,6 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Optional, List
 import structlog
-from jinja2 import Template
 
 logger = structlog.get_logger()
 

@@ -13,7 +13,7 @@ from app.models.settings import (
     SystemSettings, SystemSettingsUpdate, SystemSettingsResponse,
     EmailSettings, TestEmailResponse
 )
-from app.core.config import settings as app_settings
+from app.core.config import get_settings
 from app.services.email_service import EmailService
 
 logger = structlog.get_logger()
@@ -23,6 +23,7 @@ class SettingsService:
     """Service for managing system settings"""
     
     def __init__(self):
+        app_settings = get_settings()
         self.settings_file = Path(app_settings.data_dir) / "system_settings.json"
         self.settings_file.parent.mkdir(parents=True, exist_ok=True)
         self._settings_cache: Optional[SystemSettings] = None
