@@ -31,7 +31,7 @@ export function useAdminDashboard() {
     try {
       setLoading(true)
       setError(null)
-      const response = await apiClient.getAdminDashboard()
+      const response = await apiClient.admin.getDashboard()
       setData(response)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch dashboard data')
@@ -73,7 +73,7 @@ export function useAdminUsers() {
     try {
       setLoading(true)
       setError(null)
-      const response = await apiClient.getAdminUsers(params)
+      const response = await apiClient.admin.getUsers(params)
       setUsers(response)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch users')
@@ -93,7 +93,7 @@ export function useAdminUsers() {
     }
 
     try {
-      await apiClient.updateAdminUser(userId, updates)
+      await apiClient.admin.updateUser(userId, updates)
       // Refresh the users list
       await fetchUsers()
     } catch (err) {
@@ -107,7 +107,7 @@ export function useAdminUsers() {
     }
 
     try {
-      const response = await apiClient.bulkUserAction({
+      const response = await apiClient.admin.bulkUserAction({
         user_ids: userIds,
         action,
         parameters
@@ -145,7 +145,7 @@ export function useAdminUserDetails(userId: string | null) {
     try {
       setLoading(true)
       setError(null)
-      const response = await apiClient.getAdminUserDetails(userId)
+      const response = await apiClient.admin.getUserDetails(userId)
       setUser(response)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch user details')
@@ -183,7 +183,7 @@ export function useSystemStats() {
     try {
       setLoading(true)
       setError(null)
-      const response = await apiClient.getSystemStats()
+      const response = await apiClient.admin.getSystemStats()
       setStats(response)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch system stats')

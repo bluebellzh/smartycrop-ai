@@ -582,6 +582,12 @@ class SubscriptionPlan(BaseModel):
     interval: str  # 'month' or 'year'
     points_per_period: int
     features: List[str]
+    
+    class Config:
+        # Serialize Decimal as float for JSON
+        json_encoders = {
+            Decimal: float
+        }
 
 
 class SubscriptionResponse(BaseModel):
@@ -618,6 +624,12 @@ class PointsPackage(BaseModel):
     price: Decimal
     currency: str
     discount_percentage: Optional[int] = None
+    
+    class Config:
+        # Serialize Decimal as float for JSON
+        json_encoders = {
+            Decimal: float
+        }
 
 
 class PaymentProductsResponse(BaseModel):
@@ -659,6 +671,10 @@ class PaymentResponse(BaseModel):
     
     class Config:
         from_attributes = True
+        # Serialize Decimal as float for JSON
+        json_encoders = {
+            Decimal: float
+        }
 
 
 class PaymentHistoryResponse(BaseModel):
@@ -666,6 +682,12 @@ class PaymentHistoryResponse(BaseModel):
     payments: List[PaymentResponse]
     total_spent: Decimal
     currency: str
+    
+    class Config:
+        # Serialize Decimal as float for JSON
+        json_encoders = {
+            Decimal: float
+        }
 
 
 # Payment Creation Schemas
@@ -687,6 +709,12 @@ class PaymentIntentResponse(BaseModel):
     amount: Decimal
     currency: str
     status: str
+    
+    class Config:
+        # Serialize Decimal as float for JSON
+        json_encoders = {
+            Decimal: float
+        }
 
 
 # API Key Management Schemas
@@ -733,6 +761,10 @@ class WatermarkConfigResponse(BaseModel):
     
     class Config:
         from_attributes = True
+        # Serialize Decimal as float for JSON
+        json_encoders = {
+            Decimal: float
+        }
 
 
 # Enhanced Extraction Schemas with User Context
@@ -832,6 +864,12 @@ class AdminSystemStatsResponse(BaseModel):
     users_growth_7d: int
     extractions_growth_7d: int
     revenue_growth_7d: Decimal
+    
+    class Config:
+        # Serialize Decimal as float for JSON
+        json_encoders = {
+            Decimal: float
+        }
 
 
 class AdminDashboardResponse(BaseModel):

@@ -47,7 +47,7 @@ export function UserDetailsModal({ userId, isOpen, onClose, onUserUpdated }: Use
     
     setSaving(true)
     try {
-      await apiClient.updateAdminUser(user.id, editForm)
+      await apiClient.admin.updateUser(user.id, editForm)
       setIsEditing(false)
       onUserUpdated()
     } catch (error) {
@@ -86,6 +86,9 @@ export function UserDetailsModal({ userId, isOpen, onClose, onUserUpdated }: Use
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Loading User Details...</DialogTitle>
+          </DialogHeader>
           <div className="space-y-4">
             <div className="animate-pulse">
               <div className="h-8 bg-gray-200 rounded mb-4"></div>
@@ -104,6 +107,9 @@ export function UserDetailsModal({ userId, isOpen, onClose, onUserUpdated }: Use
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Error</DialogTitle>
+          </DialogHeader>
           <div className="text-center py-8">
             <p className="text-red-600 mb-4">{error || 'User not found'}</p>
             <Button onClick={onClose}>Close</Button>

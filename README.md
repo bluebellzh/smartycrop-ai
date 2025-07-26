@@ -1,8 +1,14 @@
-# 🎯 Icon Extractor Pro - AI-Powered Image Processing Suite
+# 🎯 SmartCrop AI - Professional AI-Powered Image Processing Platform
 
-A production-ready, AI-powered image processing application featuring advanced icon extraction with custom grid support, portrait background removal, and intelligent object segmentation. Built with modern web technologies and scalable architecture for both lite and production deployments.
+A production-ready, AI-powered image processing platform featuring advanced icon extraction with custom grid support, portrait background removal, and intelligent object segmentation. Built with modern web technologies and scalable architecture for both development and production deployments.
 
-**Frontend Stack Update**: The application now uses Next.js 15 with React 19 for improved performance and developer experience. The new frontend is located in the `smartcrop-web` directory.
+**Frontend Stack**: Next.js 15 with React 19 for improved performance and developer experience. The frontend is located in the `smartcrop-web` directory.
+
+## 🚀 Live Demo
+
+- **Application**: https://app.smartcrop.ai
+- **API Documentation**: https://api.smartcrop.ai/docs
+- **Admin Panel**: https://app.smartcrop.ai/admin (requires admin role)
 
 ## ✨ Latest Updates (v2.3.0)
 
@@ -1420,3 +1426,161 @@ docker-compose exec redis redis-cli config set maxmemory-policy allkeys-lru
 Built with ❤️ using **FastAPI**, **Next.js 15**, **React 19**, **PostgreSQL**, **Redis**, **Celery**, and **AI-Powered Processing**.
 
 **🌟 Production-Ready Icon Extraction Suite 🌟**
+## 🚀 Production Deployment
+
+### Prerequisites
+- Docker and Docker Compose installed
+- Domain names configured (app.smartcrop.ai, api.smartcrop.ai)
+- SSL certificates (Let's Encrypt recommended)
+- S3-compatible storage (AWS S3, DigitalOcean Spaces, etc.)
+- PostgreSQL backup strategy
+
+### Quick Production Setup
+
+1. **Clone and prepare environment:**
+```bash
+git clone https://github.com/YOUR_USERNAME/smartcrop-ai.git
+cd smartcrop-ai
+
+# Copy production environment template
+cp .env.production.template .env.production
+
+# Edit with your production values
+nano .env.production
+```
+
+2. **Required environment variables:**
+```bash
+# Security (generate strong random values)
+SECRET_KEY=your-very-long-random-secret-key
+DB_PASSWORD=your-secure-database-password
+REDIS_PASSWORD=your-redis-password
+
+# Storage (S3)
+S3_ACCESS_KEY_ID=your-s3-key
+S3_SECRET_ACCESS_KEY=your-s3-secret
+S3_BUCKET_NAME=your-bucket-name
+
+# Domains
+API_BASE_URL=https://api.smartcrop.ai
+FRONTEND_URL=https://app.smartcrop.ai
+```
+
+3. **Deploy with Docker Compose:**
+```bash
+# Pull latest changes
+git pull origin main
+
+# Build and start services
+docker-compose -f docker-compose.prod.yml up -d
+
+# Check logs
+docker-compose -f docker-compose.prod.yml logs -f
+
+# Run database migrations
+docker-compose -f docker-compose.prod.yml exec api alembic upgrade head
+```
+
+4. **SSL Setup with Certbot:**
+```bash
+# Install certbot
+docker run -it --rm --name certbot \
+  -v /etc/letsencrypt:/etc/letsencrypt \
+  -v /var/lib/letsencrypt:/var/lib/letsencrypt \
+  certbot/certbot certonly \
+  --webroot -w /var/www/certbot \
+  -d smartcrop.ai -d www.smartcrop.ai \
+  -d api.smartcrop.ai -d app.smartcrop.ai
+
+# Copy certificates to nginx volume
+cp /etc/letsencrypt/live/smartcrop.ai/* ./ssl/
+```
+
+### Production Checklist
+
+- [ ] Environment variables configured
+- [ ] SSL certificates installed
+- [ ] Database backups configured
+- [ ] S3 bucket created and configured
+- [ ] Redis password set
+- [ ] Monitoring configured (Prometheus/Grafana)
+- [ ] Log aggregation setup
+- [ ] Rate limiting configured
+- [ ] CORS origins updated
+- [ ] Admin user created
+
+### Monitoring & Maintenance
+
+1. **Health Checks:**
+```bash
+# API health
+curl https://api.smartcrop.ai/health
+
+# Check all services
+docker-compose -f docker-compose.prod.yml ps
+
+# View logs
+docker-compose -f docker-compose.prod.yml logs -f api
+```
+
+2. **Database Backup:**
+```bash
+# Backup database
+docker-compose -f docker-compose.prod.yml exec postgres \
+  pg_dump -U postgres smartcrop > backup-$(date +%Y%m%d).sql
+
+# Restore database
+docker-compose -f docker-compose.prod.yml exec -T postgres \
+  psql -U postgres smartcrop < backup.sql
+```
+
+3. **Scaling:**
+```bash
+# Scale workers
+docker-compose -f docker-compose.prod.yml up -d --scale worker=4
+
+# Monitor worker performance
+docker-compose -f docker-compose.prod.yml exec flower \
+  celery -A app.tasks.celery_app inspect stats
+```
+
+### Security Recommendations
+
+1. **Use strong passwords** for all services
+2. **Enable firewall** - only expose ports 80, 443
+3. **Regular updates** - keep Docker images updated
+4. **Monitor logs** for suspicious activity
+5. **Implement backup strategy** for database and S3
+6. **Use secret management** (HashiCorp Vault, AWS Secrets Manager)
+7. **Enable audit logging** for admin actions
+
+### Troubleshooting
+
+**API not starting:**
+```bash
+# Check logs
+docker-compose -f docker-compose.prod.yml logs api
+
+# Verify database connection
+docker-compose -f docker-compose.prod.yml exec api python -c "from app.core.database import engine; print('DB OK')"
+```
+
+**Frontend not accessible:**
+```bash
+# Check nginx
+docker-compose -f docker-compose.prod.yml logs nginx
+
+# Verify frontend build
+docker-compose -f docker-compose.prod.yml exec frontend npm run build
+```
+
+**Workers not processing:**
+```bash
+# Check worker logs
+docker-compose -f docker-compose.prod.yml logs worker
+
+# Monitor queue
+docker-compose -f docker-compose.prod.yml exec api python -c "from app.tasks.celery_app import celery; print(celery.control.inspect().stats())"
+```
+
+EOF < /dev/null
