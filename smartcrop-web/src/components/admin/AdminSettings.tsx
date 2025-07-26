@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -82,10 +82,10 @@ interface SystemSettings {
 export function AdminSettings() {
   const [settings, setSettings] = useState<SystemSettings>({
     general: {
-      siteName: 'IconExtractor Pro',
-      siteDescription: 'Professional icon extraction service',
-      adminEmail: 'admin@iconextractor.com',
-      supportEmail: 'support@iconextractor.com',
+      siteName: 'SmartCrop AI',
+      siteDescription: 'Professional AI-powered image processing service',
+      adminEmail: 'admin@smartcrop.ai',
+      supportEmail: 'support@smartcrop.ai',
       maintenanceMode: false
     },
     security: {
@@ -113,14 +113,14 @@ export function AdminSettings() {
       smtpPort: 587,
       smtpUser: '',
       smtpSecure: true,
-      fromAddress: 'noreply@iconextractor.com',
-      fromName: 'IconExtractor'
+      fromAddress: 'noreply@smartcrop.ai',
+      fromName: 'SmartCrop AI'
     },
     api: {
       rateLimit: 100, // requests per minute
       apiKeysEnabled: true,
       corsEnabled: true,
-      allowedOrigins: ['http://localhost:3000', 'https://iconextractor.com']
+      allowedOrigins: ['http://localhost:3000', 'https://smartcrop.ai']
     },
     monitoring: {
       enableLogging: true,
@@ -133,8 +133,31 @@ export function AdminSettings() {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testingEmail, setTestingEmail] = useState(false)
-  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
+  const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info', text: string } | null>(null)
   const [activeTab, setActiveTab] = useState('general')
+  
+  // Load settings on mount
+  useEffect(() => {
+    loadSettings()
+  }, [])
+  
+  const loadSettings = async () => {
+    try {
+      setLoading(true)
+      // TODO: When backend endpoints are ready, fetch real settings
+      // const response = await apiClient.admin.getSettings()
+      // setSettings(response)
+      
+      // For now, we're using default values
+      setMessage({ type: 'info', text: 'Settings API endpoints are being implemented. Using default values.' })
+      setTimeout(() => setMessage(null), 5000)
+    } catch (error) {
+      console.error('Failed to load settings:', error)
+      setMessage({ type: 'error', text: 'Failed to load settings' })
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleSave = async () => {
     try {

@@ -648,43 +648,45 @@ export class APIClient {
   }
 
   // Admin API Methods
-  async getAdminDashboard() {
-    return this.request<AdminDashboardResponse>('/admin/dashboard')
-  }
-
-  async getSystemStats() {
-    return this.request<AdminSystemStatsResponse>('/admin/stats')
-  }
-
-  async getAdminUsers(params?: AdminUserSearchParams) {
-    const searchParams = new URLSearchParams()
-    if (params?.query) searchParams.append('query', params.query)
-    if (params?.role) searchParams.append('role', params.role)
-    if (params?.status) searchParams.append('status', params.status)
-    if (params?.auth_provider) searchParams.append('auth_provider', params.auth_provider)
-    if (params?.page) searchParams.append('page', params.page.toString())
-    if (params?.size) searchParams.append('size', params.size.toString())
+  admin = {
+    getDashboard: async () => {
+      return this.request<AdminDashboardResponse>('/admin/dashboard')
+    },
     
-    const queryString = searchParams.toString()
-    return this.request<AdminUserListResponse[]>(`/admin/users${queryString ? `?${queryString}` : ''}`)
-  }
-
-  async getAdminUserDetails(userId: string) {
-    return this.request<AdminUserDetailsResponse>(`/admin/users/${userId}`)
-  }
-
-  async updateAdminUser(userId: string, data: AdminUserUpdateRequest) {
-    return this.request<AdminUserDetailsResponse>(`/admin/users/${userId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(data)
-    })
-  }
-
-  async bulkUserAction(action: AdminBulkActionRequest) {
-    return this.request<AdminBulkActionResponse>('/admin/users/bulk-action', {
-      method: 'POST',
-      body: JSON.stringify(action)
-    })
+    getSystemStats: async () => {
+      return this.request<AdminSystemStatsResponse>('/admin/stats')
+    },
+    
+    getUsers: async (params?: AdminUserSearchParams) => {
+      const searchParams = new URLSearchParams()
+      if (params?.query) searchParams.append('query', params.query)
+      if (params?.role) searchParams.append('role', params.role)
+      if (params?.status) searchParams.append('status', params.status)
+      if (params?.auth_provider) searchParams.append('auth_provider', params.auth_provider)
+      if (params?.page) searchParams.append('page', params.page.toString())
+      if (params?.size) searchParams.append('size', params.size.toString())
+      
+      const queryString = searchParams.toString()
+      return this.request<AdminUserListResponse[]>(`/admin/users${queryString ? `?${queryString}` : ''}`)
+    },
+    
+    getUserDetails: async (userId: string) => {
+      return this.request<AdminUserDetailsResponse>(`/admin/users/${userId}`)
+    },
+    
+    updateUser: async (userId: string, data: AdminUserUpdateRequest) => {
+      return this.request<AdminUserDetailsResponse>(`/admin/users/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data)
+      })
+    },
+    
+    bulkAction: async (action: AdminBulkActionRequest) => {
+      return this.request<AdminBulkActionResponse>('/admin/users/bulk-action', {
+        method: 'POST',
+        body: JSON.stringify(action)
+      })
+    }
   }
 }
 
