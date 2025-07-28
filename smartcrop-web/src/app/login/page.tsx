@@ -1,4 +1,4 @@
-import { LoginPage } from '@/components/auth/LoginPage'
+import { ProfessionalLoginPage } from '@/components/auth/ProfessionalLoginPage'
 
 export const metadata = {
   title: 'Sign In - SmartCrop AI',
@@ -6,5 +6,5 @@ export const metadata = {
 }
 
 export default function Login() {
-  return <LoginPage />
+  return <ProfessionalLoginPage />
 }

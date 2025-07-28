@@ -1,6 +1,7 @@
 """
 Authentication endpoints
 """
+import json
 import secrets
 from datetime import datetime, timedelta
 from typing import Optional
@@ -391,6 +392,161 @@ async def facebook_oauth_initiate(
     )
 
 
+@router.post("/oauth/apple", response_model=AuthTokenResponse)
+async def apple_oauth_authenticate(
+    request: AppleIDAuthRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """Authenticate with Apple ID token"""
+    import jwt
+    import requests
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.backends import default_backend
+    
+    try:
+        # Decode the ID token without verification first to get the header
+        unverified_header = jwt.get_unverified_header(request.id_token)
+        
+        # Get Apple's public keys
+        apple_keys_response = requests.get("https://appleid.apple.com/auth/keys")
+        apple_keys = apple_keys_response.json()
+        
+        # Find the key that matches the kid in the token header
+        key_data = None
+        for key in apple_keys['keys']:
+            if key['kid'] == unverified_header['kid']:
+                key_data = key
+                break
+        
+        if not key_data:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid token key"
+            )
+        
+        # Decode and verify the token
+        try:
+            # Convert JWK to PEM for verification
+            from jwt.algorithms import RSAAlgorithm
+            public_key = RSAAlgorithm.from_jwk(json.dumps(key_data))
+            
+            # Verify and decode the token
+            decoded_token = jwt.decode(
+                request.id_token,
+                public_key,
+                algorithms=['RS256'],
+                audience=settings.apple_client_id,
+                issuer='https://appleid.apple.com'
+            )
+        except jwt.ExpiredSignatureError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has expired"
+            )
+        except jwt.InvalidTokenError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid token: {str(e)}"
+            )
+        
+        # Extract user info from token
+        apple_user_id = decoded_token.get('sub')
+        email = decoded_token.get('email')
+        email_verified = decoded_token.get('email_verified', False)
+        
+        # Apple might not provide email in subsequent logins
+        if not email and not apple_user_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No user identifier provided"
+            )
+        
+        # Find or create user
+        stmt = select(User)
+        if email:
+            stmt = stmt.where(
+                or_(
+                    User.email == email,
+                    and_(
+                        User.auth_provider == AuthProvider.APPLE,
+                        User.auth_provider_id == apple_user_id
+                    )
+                )
+            )
+        else:
+            stmt = stmt.where(
+                and_(
+                    User.auth_provider == AuthProvider.APPLE,
+                    User.auth_provider_id == apple_user_id
+                )
+            )
+        
+        result = await db.execute(stmt)
+        user = result.scalar_one_or_none()
+        
+        if not user:
+            if not email:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Email required for new users"
+                )
+            
+            # Create new user
+            user = User(
+                email=email,
+                auth_provider=AuthProvider.APPLE,
+                auth_provider_id=apple_user_id,
+                email_verified=email_verified,
+                points_balance=3,
+                status=UserStatus.ACTIVE,
+                role="user"
+            )
+            db.add(user)
+            await db.commit()
+            await db.refresh(user)
+        else:
+            # Update last login
+            user.last_login_at = datetime.utcnow()
+            if email and not user.email:
+                user.email = email
+            await db.commit()
+        
+        # Create tokens
+        tokens = create_user_tokens(user)
+        
+        # Convert user to response format
+        user_dict = {
+            "id": str(user.id),
+            "email": user.email,
+            "full_name": user.full_name,
+            "avatar_url": user.avatar_url,
+            "email_verified": user.email_verified,
+            "auth_provider": user.auth_provider.value if hasattr(user.auth_provider, 'value') else user.auth_provider,
+            "status": user.status.value if hasattr(user.status, 'value') else user.status,
+            "role": user.role,
+            "points_balance": user.points_balance,
+            "created_at": user.created_at.isoformat(),
+            "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None
+        }
+        
+        return AuthTokenResponse(
+            access_token=tokens["access_token"],
+            refresh_token=tokens["refresh_token"],
+            token_type="bearer",
+            expires_in=tokens["expires_in"],
+            user=user_dict
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Apple OAuth error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Authentication failed"
+        )
+
+
 @router.get("/oauth/facebook/callback")
 async def facebook_oauth_callback(
     code: str,
@@ -498,20 +654,6 @@ async def facebook_oauth_callback(
     )
 
 
-@router.post("/oauth/apple")
-async def apple_oauth_authenticate(
-    request: AppleIDAuthRequest,
-    db: AsyncSession = Depends(get_db)
-):
-    """Apple ID authentication"""
-    # TODO: Implement Apple ID validation
-    # This requires validating the id_token with Apple's public keys
-    # For now, this is a placeholder
-    
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Apple ID authentication not yet implemented"
-    )
 
 
 @router.post("/verify-email")

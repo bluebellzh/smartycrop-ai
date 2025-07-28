@@ -311,6 +311,19 @@ export class APIClient {
     return response
   }
 
+  async authenticateWithApple(idToken: string, authorizationCode?: string) {
+    const response = await this.request<AuthResponse>('/auth/oauth/apple', {
+      method: 'POST',
+      body: JSON.stringify({
+        id_token: idToken,
+        authorization_code: authorizationCode
+      }),
+    })
+    
+    this.setToken(response.access_token)
+    return response
+  }
+
   async logout() {
     this.setToken(null)
   }

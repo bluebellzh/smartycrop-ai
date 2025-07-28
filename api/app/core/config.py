@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     facebook_app_id: Optional[str] = None
     facebook_app_secret: Optional[str] = None
     facebook_redirect_uri: Optional[str] = None
+    apple_client_id: Optional[str] = None
+    apple_team_id: Optional[str] = None
+    apple_key_id: Optional[str] = None
+    apple_private_key_path: Optional[str] = None
     oauth_redirect_uri: Optional[str] = None
     frontend_url: str = "http://localhost:3000"
 

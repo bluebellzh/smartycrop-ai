@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apple Sign In Test - SmartCrop AI</title>
+    <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1e1b4b 0%, #7c3aed 50%, #1e1b4b 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 90%;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        .test-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-left: 10px;
+        }
+        .status.success {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+        }
+        .status.error {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+        .status.pending {
+            background: rgba(250, 204, 21, 0.2);
+            color: #facc15;
+        }
+        .apple-signin-button {
+            width: 100%;
+            height: 50px;
+            margin: 20px 0;
+        }
+        .log {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        .config-info {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .config-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        button {
+            background: linear-gradient(135deg, #7c3aed, #ec4899);
+            border: none;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍎 Apple Sign In Test</h1>
+        
+        <div class="config-info">
+            <h3>Configuration Status</h3>
+            <div class="config-item">
+                <span>Apple Client ID:</span>
+                <span id="clientId" class="status pending">Not configured</span>
+            </div>
+            <div class="config-item">
+                <span>SDK Loaded:</span>
+                <span id="sdkStatus" class="status pending">Checking...</span>
+            </div>
+            <div class="config-item">
+                <span>API Endpoint:</span>
+                <span id="apiStatus" class="status pending">Not tested</span>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>1. Initialize Apple Sign In</h3>
+            <button onclick="initializeAppleSignIn()">Initialize SDK</button>
+            <div id="initLog" class="log" style="display: none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>2. Sign In with Apple</h3>
+            <div id="appleid-signin-button"></div>
+            <div id="signInLog" class="log" style="display: none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>3. Test Backend Integration</h3>
+            <button onclick="testBackendEndpoint()">Test API Endpoint</button>
+            <div id="backendLog" class="log" style="display: none;"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Test Results Summary</h3>
+            <div id="summary"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - Update this with your actual Apple Client ID
+        const APPLE_CLIENT_ID = 'YOUR_APPLE_CLIENT_ID'; // Replace with actual ID
+        const API_URL = 'http://localhost:8000/api/v1';
+        
+        // Check if client ID is configured
+        if (APPLE_CLIENT_ID && APPLE_CLIENT_ID !== 'YOUR_APPLE_CLIENT_ID') {
+            document.getElementById('clientId').textContent = 'Configured';
+            document.getElementById('clientId').className = 'status success';
+        } else {
+            document.getElementById('clientId').textContent = 'Not configured';
+            document.getElementById('clientId').className = 'status error';
+        }
+
+        // Check if SDK is loaded
+        window.addEventListener('load', () => {
+            if (window.AppleID) {
+                document.getElementById('sdkStatus').textContent = 'Loaded';
+                document.getElementById('sdkStatus').className = 'status success';
+            } else {
+                document.getElementById('sdkStatus').textContent = 'Failed to load';
+                document.getElementById('sdkStatus').className = 'status error';
+            }
+        });
+
+        function log(elementId, message) {
+            const logElement = document.getElementById(elementId);
+            logElement.style.display = 'block';
+            const timestamp = new Date().toLocaleTimeString();
+            logElement.innerHTML += `[${timestamp}] ${message}<br>`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+        function initializeAppleSignIn() {
+            log('initLog', 'Initializing Apple Sign In...');
+            
+            try {
+                if (!window.AppleID) {
+                    throw new Error('Apple Sign In SDK not loaded');
+                }
+
+                AppleID.auth.init({
+                    clientId: APPLE_CLIENT_ID,
+                    scope: 'name email',
+                    redirectURI: window.location.origin + '/auth/apple/callback',
+                    usePopup: true
+                });
+
+                log('initLog', '✅ Successfully initialized with client ID: ' + APPLE_CLIENT_ID);
+                
+                // Render the sign in button
+                document.getElementById('appleid-signin-button').innerHTML = '';
+                document.getElementById('appleid-signin-button').innerHTML = 
+                    '<div id="appleid-signin" data-color="black" data-border="true" data-type="sign in"></div>';
+                
+                // Re-render the button
+                if (window.AppleID && window.AppleID.auth) {
+                    window.AppleID.auth.renderButton();
+                }
+                
+                log('initLog', '✅ Sign In button rendered');
+            } catch (error) {
+                log('initLog', '❌ Error: ' + error.message);
+            }
+        }
+
+        // Listen for Apple Sign In events
+        document.addEventListener('AppleIDSignInOnSuccess', async (event) => {
+            log('signInLog', '✅ Sign In successful!');
+            log('signInLog', 'Authorization data received');
+            
+            const data = event.detail.authorization;
+            log('signInLog', 'ID Token: ' + (data.id_token ? 'Present' : 'Missing'));
+            log('signInLog', 'Authorization Code: ' + (data.code ? 'Present' : 'Missing'));
+            
+            // Test backend integration
+            await sendToBackend(data);
+        });
+
+        document.addEventListener('AppleIDSignInOnFailure', (event) => {
+            log('signInLog', '❌ Sign In failed: ' + JSON.stringify(event.detail.error));
+        });
+
+        async function sendToBackend(authData) {
+            log('signInLog', 'Sending authentication data to backend...');
+            
+            try {
+                const response = await fetch(`${API_URL}/auth/oauth/apple`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        id_token: authData.id_token,
+                        authorization_code: authData.code
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    log('signInLog', '✅ Backend authentication successful!');
+                    log('signInLog', 'Access token received: ' + (result.access_token ? 'Yes' : 'No'));
+                    log('signInLog', 'User data: ' + JSON.stringify(result.user, null, 2));
+                    
+                    document.getElementById('apiStatus').textContent = 'Working';
+                    document.getElementById('apiStatus').className = 'status success';
+                } else {
+                    log('signInLog', '❌ Backend error: ' + JSON.stringify(result));
+                    document.getElementById('apiStatus').textContent = 'Error';
+                    document.getElementById('apiStatus').className = 'status error';
+                }
+            } catch (error) {
+                log('signInLog', '❌ Network error: ' + error.message);
+                document.getElementById('apiStatus').textContent = 'Network error';
+                document.getElementById('apiStatus').className = 'status error';
+            }
+        }
+
+        async function testBackendEndpoint() {
+            log('backendLog', 'Testing backend Apple OAuth endpoint...');
+            
+            try {
+                const response = await fetch(`${API_URL}/auth/oauth/apple`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        id_token: 'test_token',
+                        authorization_code: 'test_code'
+                    })
+                });
+
+                log('backendLog', `Response status: ${response.status}`);
+                
+                const result = await response.json();
+                log('backendLog', 'Response: ' + JSON.stringify(result, null, 2));
+                
+                if (response.status === 400 || response.status === 401) {
+                    log('backendLog', '✅ Endpoint is reachable (invalid token expected)');
+                    document.getElementById('apiStatus').textContent = 'Endpoint exists';
+                    document.getElementById('apiStatus').className = 'status success';
+                } else {
+                    log('backendLog', '⚠️ Unexpected response status');
+                }
+            } catch (error) {
+                log('backendLog', '❌ Error: ' + error.message);
+                document.getElementById('apiStatus').textContent = 'Unreachable';
+                document.getElementById('apiStatus').className = 'status error';
+            }
+        }
+
+        // Update summary
+        function updateSummary() {
+            const summary = document.getElementById('summary');
+            const statuses = document.querySelectorAll('.status');
+            let successCount = 0;
+            let totalCount = 0;
+            
+            statuses.forEach(status => {
+                totalCount++;
+                if (status.classList.contains('success')) {
+                    successCount++;
+                }
+            });
+            
+            summary.innerHTML = `
+                <p><strong>Test Progress:</strong> ${successCount}/${totalCount} checks passed</p>
+                ${successCount === totalCount ? 
+                    '<p style="color: #22c55e;">✅ All tests passed!</p>' : 
+                    '<p style="color: #facc15;">⚠️ Some tests pending or failed</p>'}
+            `;
+        }
+
+        // Update summary periodically
+        setInterval(updateSummary, 1000);
+    </script>
+</body>
+</html>

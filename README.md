@@ -138,9 +138,90 @@ curl -X POST http://localhost:8000/api/v1/auth/login \
 ```
 
 ### OAuth Authentication
+
+###***REMOVED*** Setup
+1. **Go to Google Cloud Console**: https://console.cloud.google.com/
+2. **Create or select a project**
+3. **Enable Google+ API**:
+   - Go to "APIs & Services" → "Library"
+   - Search for "Google+ API" and enable it
+4. **Create OAuth 2.0 credentials**:
+   - Go to "APIs & Services" → "Credentials"
+   - Click "Create Credentials" → "OAuth client ID"
+   - Choose "Web application"
+   - Add authorized redirect URIs:
+     - Development: `http://localhost:8000/api/v1/auth/oauth/google/callback`
+     - Production: `https://api.smartcrop.ai/api/v1/auth/oauth/google/callback`
+5. **Copy credentials**:
+   - Save your `Client ID` and `Client Secret`
+   - Add to `.env` file:
+     ```
+     GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+     GOOGLE_CLIENT_SECRET=your-client-secret
+     ```
+
+#### Facebook OAuth Setup
+1. **Go to Facebook Developers**: https://developers.facebook.com/
+2. **Create a new app**:
+   - Click "My Apps" → "Create App"
+   - Choose "Consumer" as the app type
+   - Fill in app details
+3. **Add Facebook Login**:
+   - In your app dashboard, click "Add Product"
+   - Set up "Facebook Login"
+   - Add Valid OAuth Redirect URIs:
+     - Development: `http://localhost:8000/api/v1/auth/oauth/facebook/callback`
+     - Production: `https://api.smartcrop.ai/api/v1/auth/oauth/facebook/callback`
+4. **Get credentials**:
+   - Go to "Settings" → "Basic"
+   - Copy your `App ID` and `App Secret`
+   - Add to `.env` file:
+     ```
+     FACEBOOK_CLIENT_ID=your-app-id
+     FACEBOOK_CLIENT_SECRET=your-app-secret
+     ```
+5. **Configure permissions**:
+   - Go to "Facebook Login" → "Settings"
+   - Add required permissions: `email`, `public_profile`
+
+#### Apple OAuth Setup
+1. **Enroll in Apple Developer Program**: https://developer.apple.com/
+2. **Create an App ID**:
+   - Go to "Certificates, Identifiers & Profiles"
+   - Click "Identifiers" → "+"
+   - Choose "App IDs" and continue
+   - Enable "Sign In with Apple" capability
+3. **Create a Service ID**:
+   - In "Identifiers", click "+"
+   - Choose "Services IDs"
+   - Configure your service:
+     - Add domains: `smartcrop.ai`, `api.smartcrop.ai`
+     - Add return URLs:
+       - Development: `http://localhost:8000/api/v1/auth/oauth/apple/callback`
+       - Production: `https://api.smartcrop.ai/api/v1/auth/oauth/apple/callback`
+4. **Create a Key**:
+   - Go to "Keys" → "+"
+   - Enable "Sign in with Apple"
+   - Download the `.p8` key file (save it securely!)
+5. **Configure in your app**:
+   - Add to `.env` file:
+     ```
+     APPLE_CLIENT_ID=your-service-id
+     APPLE_TEAM_ID=your-team-id
+     APPLE_KEY_ID=your-key-id
+     APPLE_PRIVATE_KEY_PATH=/path/to/your/key.p8
+     ```
+
+#### OAuth Implementation
 - **Google**: Redirect users to `/api/v1/auth/oauth/google`
 - **Facebook**: Redirect users to `/api/v1/auth/oauth/facebook`
-- **Apple**: Coming soon
+- **Apple**: Redirect users to `/api/v1/auth/oauth/apple`
+
+**Important Notes**:
+- All redirect URIs must be exact matches (including protocol and trailing slashes)
+- For production, ensure all URLs use HTTPS
+- Test OAuth flows in development before deploying to production
+- Keep your client secrets secure and never commit them to version control
 
 ### Points System
 - **Free Tier**: Anonymous users get watermarked extractions
