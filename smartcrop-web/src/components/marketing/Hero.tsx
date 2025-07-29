@@ -92,7 +92,7 @@ export function Hero({ headline, subheadline, primaryCTA, secondaryCTA }: HeroPr
               className="flex items-center justify-center lg:justify-start gap-2 mb-6"
             >
               <Sparkles className="h-8 w-8 text-indigo-600" />
-              <span className="text-lg font-semibold text-indigo-600">SmartCrop AI</span>
+              <span className="text-lg font-semibold text-indigo-600">SmartyCrop</span>
             </motion.div>
 
             <motion.h1

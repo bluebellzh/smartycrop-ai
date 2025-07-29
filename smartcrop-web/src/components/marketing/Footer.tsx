@@ -45,7 +45,7 @@ const footerSections = [
 const socialLinks = [
   { name: "Twitter", href: "#", icon: Twitter },
   { name: "GitHub", href: "#", icon: Github },
-  { name: "Email", href: "mailto:hello@smartcrop.ai", icon: Mail },
+  { name: "Email", href: "mailto:hello@smartycrop.com", icon: Mail },
 ]
 
 export function Footer() {
@@ -65,7 +65,7 @@ export function Footer() {
               <div className="p-2 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg">
                 <Sparkles className="h-5 w-5 text-white" />
               </div>
-              <span className="text-xl font-bold">SmartCrop AI</span>
+              <span className="text-xl font-bold">SmartyCrop</span>
             </div>
             <p className="text-gray-400 mb-6 max-w-sm">
               Professional AI-powered image processing. Remove backgrounds, extract icons, 
@@ -125,7 +125,7 @@ export function Footer() {
           className="border-t border-gray-800 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center"
         >
           <p className="text-gray-400 text-sm">
-            © 2024 SmartCrop AI. All rights reserved.
+            © 2024 SmartyCrop. All rights reserved.
           </p>
           <div className="flex items-center gap-6 mt-4 md:mt-0">
             <div className="flex items-center gap-2 text-sm text-gray-400">

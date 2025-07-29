@@ -115,7 +115,7 @@ if (status === 'completed') {
 
 ### 1. Update Environment Configuration
 
-Add new AI model settings to `.env.production`:
+Add new AI model settings to your `.env` file:
 
 ```bash
 # AI Models Configuration (NEW)

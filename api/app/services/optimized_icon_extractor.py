@@ -1,5 +1,5 @@
 """
-Optimized Icon Extractor with AI Model Selection and Parallel Processing
+Optimized SmartyCrop with AI Model Selection and Parallel Processing
 ========================================================================
 High-performance icon extraction using memory-conscious AI models.
 """

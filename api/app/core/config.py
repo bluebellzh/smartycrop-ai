@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     # Application
-    app_name: str = "Icon Extractor API"
+    app_name: str = "SmartyCrop API"
     app_version: str = "1.0.0"
     debug: bool = False
 
@@ -57,9 +57,9 @@ class Settings(BaseSettings):
     s3_presigned_url_expires: int = 3600  # 1 hour
 
     # Local storage (fallback)
-    local_storage_path: str = "/tmp/icon-extractor"
-    temp_dir: str = "/tmp/iconextractor/temp"
-    data_dir: str = "/tmp/iconextractor/data"
+    local_storage_path: str = "/tmp/smartycrop"
+    temp_dir: str = "/tmp/smartycrop/temp"
+    data_dir: str = "/tmp/smartycrop/data"
 
     # Security
     secret_key: str = "your-secret-key-change-this"
@@ -113,10 +113,19 @@ class Settings(BaseSettings):
 
     # AI Models Configuration
     enable_ai_models: bool = True
-    ai_models_path: str = "/tmp/iconextractor/models"
+    ai_models_path: str = "/tmp/smartycrop/models"
     rembg_model: str = "u2net"
     portrait_model: str = "u2netp"
     enable_modnet: bool = True
+    
+    # Email Configuration
+    smtp_host: str = "mail"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_address: str = "noreply@smartycrop.com"
+    smtp_from_name: str = "SmartyCrop"
+    smtp_use_tls: bool = True
 
 
 @lru_cache()

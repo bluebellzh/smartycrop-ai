@@ -60,12 +60,14 @@ git clone https://github.com/YOUR_USERNAME/iconExtractor.git
 cd iconExtractor
 ```
 
-2. **Create production environment file**:
+2. **Configure environment file**:
 ```bash
-cp .env.example .env.production
+# The .env file contains all configuration
+# with comments indicating which values to change for production
+vim .env
 ```
 
-3. **Configure environment** (edit `.env.production`):
+3. **Set production values in `.env`**:
 ```bash
 # Database
 DB_NAME=iconextractor

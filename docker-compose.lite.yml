@@ -6,13 +6,13 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
-    container_name: iconextractor_api_lite
+    container_name: smartycrop_api_lite
     ports:
       - "8000:8000"
     environment:
       - STORAGE_BACKEND=local
       - LOCAL_STORAGE_PATH=/app/storage
-      - DATABASE_URL=sqlite+aiosqlite:///./data/iconextractor.db
+      - DATABASE_URL=sqlite+aiosqlite:///./data/smartycrop.db
       - CELERY_BROKER_URL=filesystem://
       - CELERY_RESULT_BACKEND=file:///tmp/celery_results
       - RATE_LIMIT_ENABLED=false
@@ -37,11 +37,11 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
-    container_name: iconextractor_worker_lite
+    container_name: smartycrop_worker_lite
     environment:
       - STORAGE_BACKEND=local
       - LOCAL_STORAGE_PATH=/app/storage
-      - DATABASE_URL=sqlite+aiosqlite:///./data/iconextractor.db
+      - DATABASE_URL=sqlite+aiosqlite:///./data/smartycrop.db
       - CELERY_BROKER_URL=filesystem://
       - CELERY_RESULT_BACKEND=file:///tmp/celery_results
       - SECRET_KEY=${SECRET_KEY:-change-this-secret-key}
@@ -58,7 +58,7 @@ services:
       context: ./smartcrop-web
       dockerfile: Dockerfile
       target: development
-    container_name: iconextractor_frontend_lite
+    container_name: smartycrop_frontend_lite
     ports:
       - "3000:3000"
     environment:
@@ -73,7 +73,7 @@ services:
   # Optional: Simple Redis for caching (can be removed for truly minimal setup)
   redis:
     image: redis:7-alpine
-    container_name: iconextractor_redis_lite
+    container_name: smartycrop_redis_lite
     ports:
       - "6379:6379"
     volumes:

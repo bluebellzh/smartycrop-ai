@@ -27,14 +27,14 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     """Application lifespan manager"""
     # Startup
-    logger.info("Starting Icon Extractor API", version=settings.app_version)
+    logger.info("Starting SmartyCrop API", version=settings.app_version)
     await init_db()
     await init_redis()
 
     yield
 
     # Shutdown
-    logger.info("Shutting down Icon Extractor API")
+    logger.info("Shutting down SmartyCrop API")
     await close_db()
     await close_redis()
 

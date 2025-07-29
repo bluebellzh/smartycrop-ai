@@ -255,7 +255,7 @@ storage_service = get_storage_service()
 
 ### Environment Variables
 
-Update your `.env.production`:
+Update your `.env` file:
 ```bash
 # Frontend
 VITE_MODE_COUNT=3

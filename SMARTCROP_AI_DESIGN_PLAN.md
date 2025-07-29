@@ -1,9 +1,9 @@
-# SmartCrop AI - Complete Design & Implementation Plan
+# SmartyCrop - Complete Design & Implementation Plan
 
 ## 1. Brand Identity
 
-### App Name: SmartCrop AI
-**Tagline**: "Intelligent Image Cropping & Background Removal"
+### App Name: SmartyCrop
+**Tagline**: "AI-Powered Image Processing Tool"
 
 ### Brand Colors
 - Primary: #6366F1 (Indigo-500)
@@ -20,8 +20,8 @@
 ## 2. Home Page Design Structure
 
 ### Hero Section
-- **Headline**: "SmartCrop AI - Professional Image Processing Made Simple"
-- **Subheadline**: "Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology"
+- **Headline**: "SmartyCrop - Professional AI-Powered Image Processing Made Simple"
+- **Subheadline**: "Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology - An AI-powered image processing tool"
 - **CTA Buttons**: 
   - "Start Free" (Primary)
   - "View Demo" (Secondary)
@@ -92,7 +92,7 @@
 
 ### File Structure
 ```
-smartcrop-web/
+smartycrop-web/
 ├── app/
 │   ├── (marketing)/
 │   │   ├── page.tsx          # Home page
@@ -170,11 +170,11 @@ interface ModeShowcaseProps {
 3. **Meta Tags Structure**
 ```typescript
 export const metadata = {
-  title: 'SmartCrop AI - Professional AI-Powered Image Processing',
-  description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI. Free online tool for designers and developers.',
+  title: 'SmartyCrop - Professional AI-Powered Image Processing Tool',
+  description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI. Free online AI-powered image processing tool for designers and developers.',
   keywords: 'AI background remover, icon extractor, object segmentation, image processing',
   openGraph: {
-    title: 'SmartCrop AI',
+    title: 'SmartyCrop',
     description: 'Professional AI-Powered Image Processing',
     images: ['/og-image.jpg'],
   },

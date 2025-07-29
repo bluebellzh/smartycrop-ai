@@ -30,7 +30,7 @@ export function Navigation() {
             <div className="p-2 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg">
               <Sparkles className="h-5 w-5 text-white" />
             </div>
-            <span className="text-xl font-bold text-gray-900">SmartCrop AI</span>
+            <span className="text-xl font-bold text-gray-900">SmartyCrop</span>
           </motion.div>
 
           {/* Desktop Navigation */}
@@ -110,6 +110,7 @@ export function Navigation() {
             <Button 
               variant="ghost" 
               className="w-full justify-start text-gray-700 hover:text-indigo-600"
+              onClick={() => window.location.href = '/login'}
             >
               Sign In
             </Button>

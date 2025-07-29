@@ -1,11 +1,9 @@
-version: '3.8'
-
 services:
   # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
     environment:
-      POSTGRES_DB: iconextractor
+      POSTGRES_DB: smartycrop
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
@@ -14,6 +12,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./init-db-v6.sql:/docker-entrypoint-initdb.d/01-init-db.sql
       - ./migrations/001_fix_password_column.sql:/docker-entrypoint-initdb.d/02-fix-password-column.sql
+      - ./migrations/002_add_email_logs.sql:/docker-entrypoint-initdb.d/03-add-email-logs.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -43,7 +42,7 @@ services:
       - "8000:8000"
     environment:
       # Database
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/iconextractor
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/smartycrop
       
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -86,6 +85,14 @@ services:
       # Cleanup Configuration
       JOB_RETENTION_DAYS: "7"
       CLEANUP_ENABLED: "true"
+      
+      # Email Configuration
+      SMTP_HOST: ${SMTP_HOST:-mail}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-noreply@smartycrop.com}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-SmartyCrop AI}
     volumes:
       - ./api:/app
       - ./perfect-icon-extractor.py:/app/perfect-icon-extractor.py
@@ -106,7 +113,7 @@ services:
       dockerfile: Dockerfile
     environment:
       # Database
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/iconextractor
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/smartycrop
       
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -154,7 +161,7 @@ services:
       dockerfile: Dockerfile
     environment:
       # Database
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/iconextractor
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/smartycrop
       
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -224,15 +231,80 @@ services:
       - api
     restart: unless-stopped
 
+  # Postfix Mail Server
+  mail:
+    image: boky/postfix:latest
+    container_name: smartycrop_mail
+    hostname: mail.smartycrop.com
+    ports:
+      - "25:25"
+      - "587:587"
+    environment:
+      # Basic configuration
+      ALLOWED_SENDER_DOMAINS: smartycrop.com
+      POSTFIX_myhostname: mail.smartycrop.com
+      POSTFIX_mydomain: smartycrop.com
+      POSTFIX_myorigin: /etc/mailname
+      
+      # Security settings
+      POSTFIX_smtpd_tls_cert_file: /etc/ssl/certs/ssl-cert-snakeoil.pem
+      POSTFIX_smtpd_tls_key_file: /etc/ssl/private/ssl-cert-snakeoil.key
+      POSTFIX_smtpd_use_tls: "yes"
+      POSTFIX_smtp_tls_security_level: may
+      POSTFIX_smtpd_tls_security_level: may
+      
+      # Performance settings
+      POSTFIX_message_size_limit: "10485760"  # 10MB
+      POSTFIX_mailbox_size_limit: "0"
+      
+      # Rate limiting
+      POSTFIX_anvil_rate_time_unit: 60s
+      POSTFIX_smtpd_client_message_rate_limit: 100
+      
+      # DKIM configuration
+      DKIM_SELECTOR: mail
+      DKIM_DOMAIN: smartycrop.com
+      
+      # Logging
+      POSTFIX_maillog_file: /var/log/postfix.log
+      POSTFIX_maillog_file_rotate_suffix: "%Y%m%d-%H%M%S"
+    volumes:
+      - mail_spool:/var/spool/postfix
+      - mail_dkim:/etc/opendkim/keys
+      - mail_logs:/var/log
+    healthcheck:
+      test: ["CMD", "postfix", "status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - default
+
 volumes:
   postgres_data:
+    external: true
+    name: smartycrop_postgres_data
   redis_data:
+    external: true
+    name: smartycrop_redis_data
   storage_data:
+    external: true
+    name: smartycrop_storage_data
   celery_beat_data:
+    external: true
+    name: smartycrop_celery_beat_data
+  mail_spool:
+  mail_dkim:
+    external: true
+    name: smartycrop_mail_dkim
+  mail_logs:
+    external: true
+    name: smartycrop_mail_logs
   ai_models:
     external: true
-    name: iconextractor_ai_models
+    name: smartycrop_ai_models
 
 networks:
   default:
-    name: iconextractor_network
+    name: smartycrop_network

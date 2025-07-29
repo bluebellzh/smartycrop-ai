@@ -5,7 +5,7 @@ from typing import Optional, Dict, Any
 
 
 class IconExtractorError(Exception):
-    """Base exception for Icon Extractor"""
+    """Base exception for SmartyCrop"""
 
     def __init__(
         self,

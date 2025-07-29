@@ -1,4 +1,4 @@
--- Icon Extractor Database Schema v4
+-- SmartyCrop Database Schema v4
 -- This version includes all required columns for the application
 -- AND the cleanup/analytics system for automated log management
 
@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS watermark_configs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(100) NOT NULL,
     is_default BOOLEAN DEFAULT FALSE,
-    text VARCHAR(255) NOT NULL DEFAULT 'SmartCrop AI',
+    text VARCHAR(255) NOT NULL DEFAULT 'SmartyCrop',
     font_family VARCHAR(100) DEFAULT 'Arial',
     font_size_percentage INTEGER DEFAULT 5,
     font_color VARCHAR(9) DEFAULT '#FFFFFF80',

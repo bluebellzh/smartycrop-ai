@@ -120,13 +120,13 @@ class SettingsService:
             )
             
             # Send test email
-            subject = "SmartCrop AI - Test Email"
+            subject = "SmartyCrop - Test Email"
             body = """
-            <h2>Test Email from SmartCrop AI</h2>
+            <h2>Test Email from SmartyCrop</h2>
             <p>This is a test email to verify your email configuration is working correctly.</p>
             <p>If you received this email, your SMTP settings are properly configured!</p>
             <hr>
-            <p><small>Sent from SmartCrop AI Admin Panel</small></p>
+            <p><small>Sent from SmartyCrop Admin Panel</small></p>
             """
             
             await email_service.send_email(

@@ -1,7 +1,7 @@
-# SmartCrop AI - Next.js Implementation Plan
+# SmartyCrop - Next.js Implementation Plan
 
 ## 🎯 Overview
-Transform the existing React app into a professional marketing website with Next.js, maintaining the current processing functionality while adding a compelling home page experience.
+Transform the existing React app into a professional marketing website with Next.js, maintaining the current AI-powered image processing functionality while adding a compelling home page experience.
 
 **Status: ✅ COMPLETED** - All major features implemented and working!
 
@@ -77,7 +77,7 @@ Transform the existing React app into a professional marketing website with Next
 ## 📁 Project Structure
 
 ```
-smartcrop-ai/
+smartycrop/
 ├── app/
 │   ├── (marketing)/           # Marketing routes
 │   │   ├── page.tsx          # Home page
@@ -147,7 +147,7 @@ interface ModeShowcaseProps {
 ### Step 1: Initialize Next.js Project
 ```bash
 # Create new Next.js project
-npx create-next-app@latest smartcrop-ai --typescript --tailwind --eslint --app
+npx create-next-app@latest smartycrop --typescript --tailwind --eslint --app
 
 # Install additional dependencies
 npm install framer-motion lucide-react class-variance-authority clsx tailwind-merge

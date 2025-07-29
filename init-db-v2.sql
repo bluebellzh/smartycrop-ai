@@ -1,4 +1,4 @@
--- Icon Extractor Pro Database Schema v2
+-- SmartyCrop Pro Database Schema v2
 -- This file initializes all tables including user management
 
 -- Create custom types

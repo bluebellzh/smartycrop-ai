@@ -87,7 +87,7 @@ async def create_admin_user(email: str, password: str, full_name: str = "Admin U
     await engine.dispose()
 
 if __name__ == "__main__":
-    print("SmartCrop AI - Admin Password Reset Tool")
+    print("SmartyCrop - Admin Password Reset Tool")
     print("========================================")
     print("1. Reset password for existing user")
     print("2. Create new admin user")

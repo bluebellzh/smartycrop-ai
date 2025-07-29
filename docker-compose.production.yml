@@ -3,11 +3,11 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
-    container_name: iconextractor_postgres
+    container_name: smartycrop_postgres
     env_file:
       - .env.production
     environment:
-      POSTGRES_DB: ${DB_NAME:-iconextractor}
+      POSTGRES_DB: ${DB_NAME:-smartycrop}
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-admin123}
     volumes:
@@ -15,7 +15,7 @@ services:
       - ./init-db-v6.sql:/docker-entrypoint-initdb.d/01-init-db.sql
       - ./migrations/001_fix_password_column.sql:/docker-entrypoint-initdb.d/02-fix-password-column.sql
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
@@ -26,14 +26,14 @@ services:
   # Redis
   redis:
     image: redis:7-alpine
-    container_name: iconextractor_redis
+    container_name: smartycrop_redis
     env_file:
       - .env.production
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --maxmemory ${REDIS_MAX_MEMORY:-2gb} --maxmemory-policy allkeys-lru
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -46,19 +46,19 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile.production
-    container_name: iconextractor_api
+    container_name: smartycrop_api
     env_file:
       - .env.production
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/iconextractor
+      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/smartycrop
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
       - ENABLE_AI_MODELS=true
       - STORAGE_BACKEND=local
       - STORAGE_MODE=stateless
-      - TEMP_DIR=/tmp/iconextractor
-      - LOCAL_STORAGE_PATH=/tmp/iconextractor
+      - TEMP_DIR=/tmp/smartycrop
+      - LOCAL_STORAGE_PATH=/tmp/smartycrop
       - SECRET_KEY=change_this_secret_key_for_production
       - LOG_LEVEL=INFO
       - PROMETHEUS_ENABLED=true
@@ -67,7 +67,7 @@ services:
     volumes:
       - ./api:/app
       - ./.env.production:/app/.env.production:ro
-      - temp_storage:/tmp/iconextractor
+      - temp_storage:/tmp/smartycrop
       - ai_models:/root/.u2net
     depends_on:
       postgres:
@@ -75,7 +75,7 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
@@ -94,26 +94,26 @@ services:
     env_file:
       - .env.production
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/iconextractor
+      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/smartycrop
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
       - ENABLE_AI_MODELS=true
       - STORAGE_BACKEND=local
       - STORAGE_MODE=stateless
-      - TEMP_DIR=/tmp/iconextractor
-      - LOCAL_STORAGE_PATH=/tmp/iconextractor
+      - TEMP_DIR=/tmp/smartycrop
+      - LOCAL_STORAGE_PATH=/tmp/smartycrop
       - C_FORCE_ROOT=true
     volumes:
       - ./api:/app
       - ./.env.production:/app/.env.production:ro
-      - temp_storage:/tmp/iconextractor
+      - temp_storage:/tmp/smartycrop
       - ai_models:/root/.u2net
     depends_on:
       - postgres
       - redis
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
     cpus: ${WORKER_CPU_LIMIT:-1}
     mem_limit: ${WORKER_MEMORY_LIMIT:-2G}
@@ -123,12 +123,12 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
-    container_name: iconextractor_beat
+    container_name: smartycrop_beat
     command: celery -A worker.celery_app beat --loglevel=info
     env_file:
       - .env.production
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/iconextractor
+      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/smartycrop
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -140,7 +140,7 @@ services:
       - postgres
       - redis
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
 
   # Flower (Celery monitoring)
@@ -148,7 +148,7 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile.production
-    container_name: iconextractor_flower
+    container_name: smartycrop_flower
     command: celery -A worker.celery_app flower --port=5555 --basic_auth=admin:admin
     env_file:
       - .env.production
@@ -159,13 +159,13 @@ services:
     depends_on:
       - redis
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
 
   # Nginx Reverse Proxy
   nginx:
     image: nginx:alpine
-    container_name: iconextractor_nginx
+    container_name: smartycrop_nginx
     env_file:
       - .env.production
     ports:
@@ -178,7 +178,7 @@ services:
     depends_on:
       - api
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
@@ -192,7 +192,7 @@ services:
       context: ./smartcrop-web
       dockerfile: Dockerfile
       target: production
-    container_name: iconextractor_frontend
+    container_name: smartycrop_frontend
     env_file:
       - .env.production
     environment:
@@ -202,7 +202,7 @@ services:
     depends_on:
       - api
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/"]
@@ -215,18 +215,18 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
-    container_name: iconextractor_cleanup
+    container_name: smartycrop_cleanup
     command: python -m app.services.cleanup_service
     env_file:
       - .env.production
     environment:
-      - TEMP_DIR=/tmp/iconextractor
+      - TEMP_DIR=/tmp/smartycrop
       - CLEANUP_INTERVAL=3600
       - FILE_MAX_AGE=3600
     volumes:
-      - temp_storage:/tmp/iconextractor
+      - temp_storage:/tmp/smartycrop
     networks:
-      - iconextractor_network
+      - smartycrop_network
     restart: unless-stopped
 
 volumes:
@@ -237,5 +237,5 @@ volumes:
   ai_models:
 
 networks:
-  iconextractor_network:
+  smartycrop_network:
     driver: bridge

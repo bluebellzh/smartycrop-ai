@@ -56,7 +56,7 @@ This guide documents the production deployment of iconExtractor with full AI bac
 
 ### Environment Variables
 
-All configuration is stored in `.env.production`:
+All configuration is stored in a single `.env` file:
 
 ```bash
 # Database Configuration
@@ -142,9 +142,9 @@ This architecture ensures:
 git clone https://github.com/yourusername/iconExtractor.git
 cd iconExtractor
 
-# Create production environment file
-cp .env.example .env.production
-# Edit .env.production with your settings
+# Configure .env with your production settings
+# The file contains comments indicating which values to change
+vim .env
 ```
 
 ### 2. Build and Start Services
@@ -451,7 +451,7 @@ command: redis-server --maxmemory 4gb --maxmemory-policy allkeys-lru
 
 ## 🎯 Production Checklist
 
-- [ ] Change default passwords in .env.production
+- [ ] Change default passwords in .env file
 - [ ] Configure SSL certificates for HTTPS
 - [ ] Set up regular database backups
 - [ ] Configure monitoring and alerting

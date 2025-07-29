@@ -1,4 +1,4 @@
-# 🎯 SmartCrop AI - Professional AI-Powered Image Processing Platform
+# 🎯 SmartyCrop - Professional AI-Powered Image Processing Platform
 
 A production-ready, AI-powered image processing platform featuring advanced icon extraction with custom grid support, portrait background removal, and intelligent object segmentation. Built with modern web technologies and scalable architecture for both development and production deployments.
 
@@ -223,6 +223,156 @@ curl -X POST http://localhost:8000/api/v1/auth/login \
 - Test OAuth flows in development before deploying to production
 - Keep your client secrets secure and never commit them to version control
 
+### Stripe Payment Setup
+
+#### Prerequisites
+- A Stripe account (sign up at https://stripe.com)
+- SSL/HTTPS enabled for production (required for PCI compliance)
+
+#### 1. Create Stripe Account
+1. **Sign up at Stripe**: https://dashboard.stripe.com/register
+2. **Complete account verification**:
+   - Business information
+   - Bank account details
+   - Tax information
+
+#### 2. Get API Keys
+1. **Access Dashboard**: https://dashboard.stripe.com
+2. **Find API Keys**:
+   - Click on "Developers" → "API keys"
+   - You'll see two sets of keys:
+     - **Test mode**: For development (starts with `sk_test_` and `pk_test_`)
+     - **Live mode**: For production (starts with `sk_live_` and `pk_live_`)
+3. **Copy keys to `.env`**:
+   ```bash
+   # Add to .env file
+   # For development, use test keys (sk_test_*, pk_test_*)
+   # For production, use live keys (sk_live_*, pk_live_*)
+   STRIPE_SECRET_KEY=sk_test_your_test_secret_key  # Change to sk_live_* for production
+   STRIPE_PUBLISHABLE_KEY=pk_test_your_test_publishable_key  # Change to pk_live_* for production
+   ```
+
+#### 3. Configure Products and Prices
+1. **Create Products** (in Stripe Dashboard):
+   - Go to "Products" → "Add product"
+   - Create point packages:
+     - **10 Points**: $1.99
+     - **50 Points**: $8.99
+     - **100 Points**: $14.99
+   - Create subscription:
+     - **Pro Monthly**: $6.99/month for 100 points
+
+2. **Get Price IDs**:
+   - Click on each product
+   - Copy the Price ID (starts with `price_`)
+   - Add to `.env`:
+   ```bash
+   # Point Packages
+   STRIPE_PRICE_10_POINTS=price_your_10_points_price_id
+   STRIPE_PRICE_50_POINTS=price_your_50_points_price_id
+   STRIPE_PRICE_100_POINTS=price_your_100_points_price_id
+   
+   # Subscriptions
+   STRIPE_PRICE_PRO_MONTHLY=price_your_pro_monthly_price_id
+   ```
+
+#### 4. Configure Webhooks
+1. **Add Webhook Endpoint**:
+   - Go to "Developers" → "Webhooks"
+   - Click "Add endpoint"
+   - Endpoint URL:
+     - Development: `http://localhost:8000/api/v1/payments/stripe/webhook`
+     - Production: `https://api.smartcrop.ai/api/v1/payments/stripe/webhook`
+2. **Select Events**:
+   - `checkout.session.completed`
+   - `payment_intent.succeeded`
+   - `payment_intent.failed`
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+   - `invoice.payment_succeeded`
+   - `invoice.payment_failed`
+3. **Copy Webhook Secret**:
+   - After creating, click on the webhook
+   - Copy the "Signing secret" (starts with `whsec_`)
+   - Add to `.env`:
+   ```bash
+   STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
+   ```
+
+#### 5. Test Integration
+1. **Use Stripe CLI** for local testing:
+   ```bash
+   # Install Stripe CLI
+   brew install stripe/stripe-cli/stripe
+   
+   # Login to Stripe
+   stripe login
+   
+   # Forward webhooks to local server
+   stripe listen --forward-to localhost:8000/api/v1/payments/stripe/webhook
+   
+   # Test a payment
+   stripe trigger checkout.session.completed
+   ```
+
+2. **Test Cards** (for development):
+   - Success: `4242 4242 4242 4242`
+   - Decline: `4000 0000 0000 0002`
+   - 3D Secure: `4000 0000 0000 3220`
+   - Use any future date for expiry, any 3 digits for CVC
+
+#### 6. Frontend Integration
+```javascript
+// Initialize Stripe
+const stripe = Stripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+
+// Create checkout session
+const response = await fetch('/api/v1/payments/create-checkout-session', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  },
+  body: JSON.stringify({
+    price_id: 'price_your_price_id',
+    success_url: 'https://app.smartcrop.ai/dashboard?payment=success',
+    cancel_url: 'https://app.smartcrop.ai/dashboard?payment=cancelled'
+  })
+});
+
+const { session_id } = await response.json();
+
+// Redirect to Stripe Checkout
+const { error } = await stripe.redirectToCheckout({ sessionId: session_id });
+```
+
+#### 7. Production Checklist
+- [ ] Switch to live API keys
+- [ ] Update webhook URLs to production domain
+- [ ] Enable HTTPS (required by Stripe)
+- [ ] Set up proper error handling
+- [ ] Configure receipt emails in Stripe Dashboard
+- [ ] Set up tax collection if required
+- [ ] Enable Stripe Radar for fraud protection
+- [ ] Configure payment method settings
+- [ ] Test live payments with small amount
+- [ ] Set up monitoring and alerts
+
+#### 8. Security Best Practices
+- **Never expose secret keys** in frontend code
+- **Always verify webhooks** using the signature
+- **Use HTTPS** for all payment pages
+- **Store minimal payment data** - let Stripe handle PCI compliance
+- **Implement idempotency** for payment operations
+- **Log all payment events** for audit trail
+
+#### 9. Common Issues
+- **Webhook failures**: Check endpoint URL and secret
+- **3D Secure issues**: Ensure proper handling of authentication
+- **Currency mismatch**: Verify all amounts are in cents (USD)
+- **Subscription timing**: Understand billing cycles and proration
+
 ### Points System
 - **Free Tier**: Anonymous users get watermarked extractions
 - **Registered Users**: 3 bonus points on signup
@@ -409,14 +559,17 @@ python lite_api_ai.py  # Visit http://localhost:8000/docs
 - Ports available: 80, 3000, 5432, 6379, 8000, 5555
 
 ### Environment Configuration
-Copy and customize the environment file:
-```bash
-# Copy the example file
-cp .env.example .env.production
 
-# Edit with your values
-vim .env.production
+The project uses a single `.env` file for all environments. This file contains all configuration options with comments indicating which values should be changed for development vs production deployments.
+
+```bash
+# Configure the .env file
+# The .env file contains all configuration with comments indicating
+# which values to change for different environments
+vim .env
 ```
+
+**Note**: Unlike many projects that use separate `.env.development`, `.env.production`, etc., we use a single `.env` file to simplify configuration management. The file includes clear comments about which values to use for each environment.
 
 **Key variables to update:**
 ```bash
@@ -760,7 +913,7 @@ curl -H "Authorization: Bearer YOUR_API_KEY" http://localhost/api/v1/extractions
 
 #### **Production Configuration:**
 - Database: PostgreSQL with username `postgres` and password `admin123`
-- All configuration in `.env.production`
+- All configuration in `.env` file
 - AI models automatically downloaded on first use
 - Supports both icon extraction and background removal workflows
 
@@ -1524,10 +1677,9 @@ git clone https://github.com/YOUR_USERNAME/smartcrop-ai.git
 cd smartcrop-ai
 
 # Copy production environment template
-cp .env.production.template .env.production
-
-# Edit with your production values
-nano .env.production
+# Configure .env file with your production values
+# The file contains comments indicating which values to change
+nano .env
 ```
 
 2. **Required environment variables:**

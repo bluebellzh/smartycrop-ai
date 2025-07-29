@@ -96,7 +96,7 @@ export function AdminPanel() {
               <Shield className="h-8 w-8 text-red-600 mr-3" />
               <div>
                 <h1 className="text-xl font-bold text-gray-900">Admin Panel</h1>
-                <p className="text-sm text-gray-500">SmartCrop AI Management</p>
+                <p className="text-sm text-gray-500">SmartyCrop Management</p>
               </div>
             </div>
             <div className="flex items-center gap-4">

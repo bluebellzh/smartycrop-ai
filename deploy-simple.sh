@@ -16,7 +16,7 @@ else
     export DATABASE_URL=postgresql://postgres:admin123@postgres:5432/iconextractor
     export REDIS_URL=redis://redis:6379/0
     export STORAGE_MODE=stateless
-    export TEMP_DIR=/tmp/iconextractor
+    export TEMP_DIR=/tmp/smartycrop
     export PROMETHEUS_ENABLED=true
     export LOG_LEVEL=INFO
     export SECRET_KEY=change_this_secret_key_for_production

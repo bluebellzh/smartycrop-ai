@@ -17,7 +17,7 @@ services:
       - '--web.console.templates=/usr/share/prometheus/consoles'
       - '--web.enable-lifecycle'
     networks:
-      - iconextractor_network
+      - smartycrop_network
     depends_on:
       - node-exporter
       - redis-exporter
@@ -38,7 +38,7 @@ services:
       - ./grafana-datasources.yml:/etc/grafana/provisioning/datasources/prometheus.yml
       - ./grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml
     networks:
-      - iconextractor_network
+      - smartycrop_network
     depends_on:
       - prometheus
 
@@ -56,7 +56,7 @@ services:
       - '--path.sysfs=/host/sys'
       - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
     networks:
-      - iconextractor_network
+      - smartycrop_network
 
   # Redis Exporter
   redis-exporter:
@@ -66,7 +66,7 @@ services:
     environment:
       REDIS_ADDR: "redis:6379"
     networks:
-      - iconextractor_network
+      - smartycrop_network
     depends_on:
       - redis
 
@@ -76,9 +76,9 @@ services:
     ports:
       - "9187:9187"
     environment:
-      DATA_SOURCE_NAME: "postgresql://postgres:postgres@postgres:5432/iconextractor?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://postgres:postgres@postgres:5432/smartycrop?sslmode=disable"
     networks:
-      - iconextractor_network
+      - smartycrop_network
     depends_on:
       - postgres
 
@@ -94,7 +94,7 @@ services:
       - '--config.file=/etc/alertmanager/alertmanager.yml'
       - '--storage.path=/alertmanager'
     networks:
-      - iconextractor_network
+      - smartycrop_network
 
 volumes:
   prometheus_data:
@@ -102,5 +102,5 @@ volumes:
   alertmanager_data:
 
 networks:
-  iconextractor_network:
+  smartycrop_network:
     external: true

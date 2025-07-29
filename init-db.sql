@@ -1,4 +1,4 @@
--- Initialize database for Icon Extractor API
+-- Initialize database for SmartyCrop API
 -- Creates all necessary tables from scratch
 
 -- Create extension for UUID support if not exists

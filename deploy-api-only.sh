@@ -55,11 +55,11 @@ docker run -d \
   -e ENABLE_AI_MODELS=true \
   -e STORAGE_BACKEND=local \
   -e STORAGE_MODE=stateless \
-  -e TEMP_DIR=/tmp/iconextractor \
-  -e LOCAL_STORAGE_PATH=/tmp/iconextractor \
+  -e TEMP_DIR=/tmp/smartycrop \
+  -e LOCAL_STORAGE_PATH=/tmp/smartycrop \
   -e SECRET_KEY=change_this_secret_key_for_production \
   -e LOG_LEVEL=INFO \
-  -v iconextractor_temp_storage:/tmp/iconextractor \
+  -v iconextractor_temp_storage:/tmp/smartycrop \
   -v iconextractor_ai_models:/root/.u2net \
   --restart unless-stopped \
   iconextractor-api-optimized
@@ -76,10 +76,10 @@ docker run -d \
   -e ENABLE_AI_MODELS=true \
   -e STORAGE_BACKEND=local \
   -e STORAGE_MODE=stateless \
-  -e TEMP_DIR=/tmp/iconextractor \
-  -e LOCAL_STORAGE_PATH=/tmp/iconextractor \
+  -e TEMP_DIR=/tmp/smartycrop \
+  -e LOCAL_STORAGE_PATH=/tmp/smartycrop \
   -e C_FORCE_ROOT=true \
-  -v iconextractor_temp_storage:/tmp/iconextractor \
+  -v iconextractor_temp_storage:/tmp/smartycrop \
   -v iconextractor_ai_models:/root/.u2net \
   --restart unless-stopped \
   iconextractor-api-optimized \

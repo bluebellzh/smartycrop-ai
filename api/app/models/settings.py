@@ -20,10 +20,10 @@ class LogLevel(str, Enum):
 
 
 class GeneralSettings(BaseModel):
-    site_name: str = Field(default="SmartCrop AI")
+    site_name: str = Field(default="SmartyCrop")
     site_description: str = Field(default="Professional AI-powered image processing service")
-    admin_email: EmailStr = Field(default="admin@smartcrop.ai")
-    support_email: EmailStr = Field(default="support@smartcrop.ai")
+    admin_email: EmailStr = Field(default="admin@smartycrop.com")
+    support_email: EmailStr = Field(default="support@smartycrop.com")
     maintenance_mode: bool = Field(default=False)
 
 
@@ -56,15 +56,15 @@ class EmailSettings(BaseModel):
     smtp_user: str = Field(default="")
     smtp_password: str = Field(default="", description="SMTP password (write-only)")
     smtp_secure: bool = Field(default=True)
-    from_address: EmailStr = Field(default="noreply@smartcrop.ai")
-    from_name: str = Field(default="SmartCrop AI")
+    from_address: EmailStr = Field(default="noreply@smartycrop.com")
+    from_name: str = Field(default="SmartyCrop")
 
 
 class APISettings(BaseModel):
     rate_limit: int = Field(default=100, description="Rate limit per minute")
     api_keys_enabled: bool = Field(default=True)
     cors_enabled: bool = Field(default=True)
-    allowed_origins: List[str] = Field(default=["http://localhost:3000", "https://smartcrop.ai"])
+    allowed_origins: List[str] = Field(default=["http://localhost:3000", "https://smartycrop.com"])
 
 
 class MonitoringSettings(BaseModel):
@@ -91,10 +91,10 @@ class SystemSettingsResponse(SystemSettings):
         schema_extra = {
             "example": {
                 "general": {
-                    "site_name": "SmartCrop AI",
+                    "site_name": "SmartyCrop",
                     "site_description": "Professional AI-powered image processing service",
-                    "admin_email": "admin@smartcrop.ai",
-                    "support_email": "support@smartcrop.ai",
+                    "admin_email": "admin@smartycrop.com",
+                    "support_email": "support@smartycrop.com",
                     "maintenance_mode": False
                 },
                 "security": {

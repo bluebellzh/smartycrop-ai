@@ -1,6 +1,6 @@
 # Apple Sign In Setup Guide
 
-This guide explains how to configure Apple Sign In for SmartCrop AI.
+This guide explains how to configure Apple Sign In for SmartyCrop.
 
 ## Prerequisites
 
@@ -20,8 +20,8 @@ This guide explains how to configure Apple Sign In for SmartCrop AI.
    - Select "App IDs" and continue
    - Select "App" as the type
    - Fill in:
-     - Description: SmartCrop AI
-     - Bundle ID: com.yourcompany.smartcropai (reverse domain format)
+     - Description: SmartyCrop
+     - Bundle ID: com.yourcompany.smartycrop (reverse domain format)
    - Enable "Sign In with Apple" capability
    - Click Continue and Register
 
@@ -30,8 +30,8 @@ This guide explains how to configure Apple Sign In for SmartCrop AI.
    - Click the + button
    - Select "Services IDs" and continue
    - Fill in:
-     - Description: SmartCrop AI Web
-     - Identifier: com.yourcompany.smartcropai.web (this will be your CLIENT_ID)
+     - Description: SmartyCrop Web
+     - Identifier: com.yourcompany.smartycrop.web (this will be your CLIENT_ID)
    - Click Continue and Register
 
 4. **Configure the Service ID**:
@@ -50,7 +50,7 @@ This guide explains how to configure Apple Sign In for SmartCrop AI.
 5. **Create a Private Key**:
    - Go to Certificates, Identifiers & Profiles → Keys
    - Click the + button
-   - Key Name: SmartCrop AI Sign In Key
+   - Key Name: SmartyCrop Sign In Key
    - Check "Sign In with Apple"
    - Click Configure and select your Primary App ID
    - Click Continue, then Register
@@ -62,22 +62,22 @@ This guide explains how to configure Apple Sign In for SmartCrop AI.
 1. **Store the private key** securely on your server
    ```bash
    # Create a secure directory
-   mkdir -p /etc/smartcrop/keys
+   mkdir -p /etc/smartycrop/keys
    
    # Copy the key file (rename for clarity)
-   cp ~/Downloads/AuthKey_XXXXXXXXXX.p8 /etc/smartcrop/keys/apple_signin_key.p8
+   cp ~/Downloads/AuthKey_XXXXXXXXXX.p8 /etc/smartycrop/keys/apple_signin_key.p8
    
    # Set appropriate permissions
-   chmod 600 /etc/smartcrop/keys/apple_signin_key.p8
+   chmod 600 /etc/smartycrop/keys/apple_signin_key.p8
    ```
 
 2. **Update environment variables** in your `.env` file:
    ```env
    # Apple Sign In Configuration
-   APPLE_CLIENT_ID=com.yourcompany.smartcropai.web
+   APPLE_CLIENT_ID=com.yourcompany.smartycrop.web
    APPLE_TEAM_ID=XXXXXXXXXX  # Your 10-character Team ID
    APPLE_KEY_ID=XXXXXXXXXX   # The Key ID from step 5
-   APPLE_PRIVATE_KEY_PATH=/etc/smartcrop/keys/apple_signin_key.p8
+   APPLE_PRIVATE_KEY_PATH=/etc/smartycrop/keys/apple_signin_key.p8
    ```
 
 3. **For Docker deployments**, mount the key file:
@@ -85,14 +85,14 @@ This guide explains how to configure Apple Sign In for SmartCrop AI.
    # In docker-compose.yml
    api:
      volumes:
-       - /etc/smartcrop/keys:/etc/smartcrop/keys:ro
+       - /etc/smartycrop/keys:/etc/smartycrop/keys:ro
    ```
 
 ### 3. Frontend Configuration
 
 1. **Update `.env.local`**:
    ```env
-   NEXT_PUBLIC_APPLE_CLIENT_ID=com.yourcompany.smartcropai.web
+   NEXT_PUBLIC_APPLE_CLIENT_ID=com.yourcompany.smartycrop.web
    ```
 
 2. **Ensure the Apple SDK is loaded** (already implemented in ProfessionalLoginPage.tsx)
@@ -151,7 +151,7 @@ This guide explains how to configure Apple Sign In for SmartCrop AI.
 2. **Key File Not Found**:
    ```bash
    # Verify file exists and permissions
-   ls -la /etc/smartcrop/keys/apple_signin_key.p8
+   ls -la /etc/smartycrop/keys/apple_signin_key.p8
    ```
 
 ### Frontend Issues

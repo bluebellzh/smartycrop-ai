@@ -25,7 +25,7 @@ except ImportError as e:
 
 # Create FastAPI app
 app = FastAPI(
-    title="Optimized Icon Extractor API",
+    title="Optimized SmartyCrop API",
     version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -84,7 +84,7 @@ async def shutdown_event():
 async def root():
     """Root endpoint"""
     return {
-        "message": "Optimized Icon Extractor API",
+        "message": "Optimized SmartyCrop API",
         "version": "2.0.0",
         "status": "ready",
         "features": [

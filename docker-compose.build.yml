@@ -7,7 +7,7 @@ services:
       context: .
       dockerfile: Dockerfile.postgres
     environment:
-      POSTGRES_DB: iconextractor
+      POSTGRES_DB: smartycrop
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
@@ -45,7 +45,7 @@ services:
       - "${API_PORT:-8000}:8000"
     environment:
       # Database
-      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres/iconextractor
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres/smartycrop
       
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -102,7 +102,7 @@ services:
       dockerfile: Dockerfile
     environment:
       # Same environment as API
-      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres/iconextractor
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres/smartycrop
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2

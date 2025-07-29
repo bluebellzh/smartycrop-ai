@@ -151,7 +151,7 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
             <BarChart3 className="h-6 w-6" />
             Detailed Usage Statistics
           </CardTitle>
-          <p className="text-green-700">Your SmartCrop AI usage overview</p>
+          <p className="text-green-700">Your SmartyCrop usage overview</p>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

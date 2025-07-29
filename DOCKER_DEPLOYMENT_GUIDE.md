@@ -8,7 +8,7 @@ This guide covers deploying the enhanced icon extraction system with improved qu
 
 - Docker and Docker Compose installed
 - Access to the iconExtractor repository
-- For production: `.env.production` file configured
+- For production: `.env` file configured with production values
 
 ## 🚀 Quick Deployment
 

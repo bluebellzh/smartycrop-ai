@@ -43,7 +43,7 @@ RUN python -c "from rembg import new_session; \
 COPY . .
 
 # Create necessary directories
-RUN mkdir -p /tmp/iconextractor
+RUN mkdir -p /tmp/smartycrop
 
 # Expose port
 EXPOSE 8000

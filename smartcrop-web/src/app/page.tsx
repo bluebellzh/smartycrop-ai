@@ -5,11 +5,11 @@ import { HowItWorks } from "@/components/marketing/HowItWorks"
 import { Footer } from "@/components/marketing/Footer"
 
 export const metadata = {
-  title: 'SmartCrop AI - Professional AI-Powered Image Processing',
+  title: 'SmartyCrop - Professional AI-Powered Image Processing',
   description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology. Free online tool for designers and developers.',
   keywords: 'AI background remover, icon extractor, object segmentation, image processing',
   openGraph: {
-    title: 'SmartCrop AI',
+    title: 'SmartyCrop',
     description: 'Professional AI-Powered Image Processing',
     type: 'website',
     url: 'https://smartcrop.ai',
@@ -18,13 +18,13 @@ export const metadata = {
         url: '/og-image.jpg',
         width: 1200,
         height: 630,
-        alt: 'SmartCrop AI - AI-Powered Image Processing',
+        alt: 'SmartyCrop - AI-Powered Image Processing',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SmartCrop AI - Professional AI-Powered Image Processing',
+    title: 'SmartyCrop - Professional AI-Powered Image Processing',
     description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology',
     images: ['/og-image.jpg'],
   },

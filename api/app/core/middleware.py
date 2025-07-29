@@ -1,5 +1,5 @@
 """
-Custom middleware for the Icon Extractor API
+Custom middleware for the SmartyCrop API
 """
 import time
 import uuid

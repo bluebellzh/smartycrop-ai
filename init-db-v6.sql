@@ -1,4 +1,4 @@
--- Icon Extractor Database Schema v6
+-- SmartyCrop Database Schema v6
 -- This version includes:
 -- - Fixed password column naming (password_hash instead of hashed_password)
 -- - Added missing user columns (auth_provider_id, subscription_id, settings, preferences, deleted_at)
@@ -256,7 +256,7 @@ CREATE TABLE IF NOT EXISTS watermark_configs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(100) NOT NULL,
     is_default BOOLEAN DEFAULT FALSE,
-    text VARCHAR(255) NOT NULL DEFAULT 'SmartCrop AI',
+    text VARCHAR(255) NOT NULL DEFAULT 'SmartyCrop',
     font_family VARCHAR(100) DEFAULT 'Arial',
     font_size_percentage INTEGER DEFAULT 5,
     font_color VARCHAR(9) DEFAULT '#FFFFFF80',

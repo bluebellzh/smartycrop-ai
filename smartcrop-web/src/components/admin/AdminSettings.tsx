@@ -82,10 +82,10 @@ interface SystemSettings {
 export function AdminSettings() {
   const [settings, setSettings] = useState<SystemSettings>({
     general: {
-      siteName: 'SmartCrop AI',
+      siteName: 'SmartyCrop',
       siteDescription: 'Professional AI-powered image processing service',
-      adminEmail: 'admin@smartcrop.ai',
-      supportEmail: 'support@smartcrop.ai',
+      adminEmail: 'admin@smartycrop.com',
+      supportEmail: 'support@smartycrop.com',
       maintenanceMode: false
     },
     security: {
@@ -113,14 +113,14 @@ export function AdminSettings() {
       smtpPort: 587,
       smtpUser: '',
       smtpSecure: true,
-      fromAddress: 'noreply@smartcrop.ai',
-      fromName: 'SmartCrop AI'
+      fromAddress: 'noreply@smartycrop.com',
+      fromName: 'SmartyCrop'
     },
     api: {
       rateLimit: 100, // requests per minute
       apiKeysEnabled: true,
       corsEnabled: true,
-      allowedOrigins: ['http://localhost:3000', 'https://smartcrop.ai']
+      allowedOrigins: ['http://localhost:3000', 'https://smartycrop.com']
     },
     monitoring: {
       enableLogging: true,

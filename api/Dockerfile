@@ -41,7 +41,7 @@ COPY init_alembic.py /app/init_alembic.py
 RUN chmod +x /app/entrypoint.sh
 
 # Create necessary directories
-RUN mkdir -p /tmp/iconextractor
+RUN mkdir -p /tmp/smartycrop
 
 # Expose port
 EXPOSE 8000

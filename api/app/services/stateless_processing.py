@@ -1,5 +1,5 @@
 """
-Optimized Stateless processing service for Icon Extractor
+Optimized Stateless processing service for SmartyCrop
 Handles processing without persistent storage using memory-conscious AI models
 """
 import os

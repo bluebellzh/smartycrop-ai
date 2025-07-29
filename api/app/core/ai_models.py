@@ -1,5 +1,5 @@
 """
-AI Model Management for Icon Extractor
+AI Model Management for SmartyCrop
 Handles loading and managing AI models for background removal
 """
 import os

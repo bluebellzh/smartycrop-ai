@@ -1948,7 +1948,7 @@ export default function StepPage({ params }: StepPageProps) {
           
           <div className="flex items-center gap-3 mb-2">
             <Sparkles className="h-8 w-8 text-indigo-600" />
-            <h1 className="text-3xl font-bold text-gray-900">SmartCrop AI</h1>
+            <h1 className="text-3xl font-bold text-gray-900">SmartyCrop</h1>
           </div>
         </motion.div>
 

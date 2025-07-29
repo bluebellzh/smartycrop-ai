@@ -10,7 +10,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "SmartCrop AI - Professional AI-Powered Image Processing",
+  title: "SmartyCrop - Professional AI-Powered Image Processing",
   description: "Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology. Free online tool for designers and developers.",
 };
 

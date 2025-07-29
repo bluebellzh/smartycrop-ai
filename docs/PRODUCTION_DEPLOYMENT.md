@@ -1,6 +1,6 @@
-# SmartCrop AI - Production Deployment Guide
+# SmartyCrop - Production Deployment Guide
 
-This guide covers deploying SmartCrop AI to production environments.
+This guide covers deploying SmartyCrop to production environments.
 
 ## Table of Contents
 - [Architecture Overview](#architecture-overview)
@@ -16,7 +16,7 @@ This guide covers deploying SmartCrop AI to production environments.
 
 ## Architecture Overview
 
-SmartCrop AI consists of:
+SmartyCrop consists of:
 - **Frontend**: Next.js 15 application
 - **API**: FastAPI backend with async support
 - **Database**: PostgreSQL 15
@@ -38,14 +38,18 @@ SmartCrop AI consists of:
 
 1. **Clone the repository:**
 ```bash
-git clone https://github.com/YOUR_USERNAME/smartcrop-ai.git
-cd smartcrop-ai
+git clone https://github.com/YOUR_USERNAME/smartycrop.git
+cd smartycrop
 ```
 
-2. **Create production environment file:**
+2. **Configure environment file:**
 ```bash
-cp .env.production.template .env.production
+# The .env file contains all configuration
+# with comments indicating which values to change for production
+vim .env
 ```
+
+**Note**: This project uses a single `.env` file for all environments rather than separate `.env.development`, `.env.production` files. The `.env` file includes detailed comments indicating which values should be changed for production deployment.
 
 3. **Configure environment variables:**
 
@@ -53,7 +57,7 @@ cp .env.production.template .env.production
 
 ```bash
 # Database
-DB_NAME=smartcrop
+DB_NAME=smartycrop
 DB_USER=postgres
 DB_PASSWORD=your-secure-password-here
 
@@ -65,15 +69,15 @@ SECRET_KEY=your-very-long-random-secret-key-here
 JWT_SECRET_KEY=your-jwt-secret-key-here
 
 # Domains
-API_BASE_URL=https://api.smartcrop.ai
-FRONTEND_URL=https://app.smartcrop.ai
-NEXT_PUBLIC_API_URL=https://api.smartcrop.ai
+API_BASE_URL=https://api.smartycrop.ai
+FRONTEND_URL=https://app.smartycrop.ai
+NEXT_PUBLIC_API_URL=https://api.smartycrop.ai
 
 # Storage (S3)
 STORAGE_BACKEND=s3
 S3_ACCESS_KEY_ID=your-s3-access-key
 S3_SECRET_ACCESS_KEY=your-s3-secret-key
-S3_BUCKET_NAME=smartcrop-storage
+S3_BUCKET_NAME=smartycrop-storage
 S3_REGION=us-east-1
 
 # Email
@@ -130,7 +134,7 @@ async def create_admin():
     async with AsyncSessionLocal() as db:
         user = await user_service.create_user(
             db,
-            email="admin@smartcrop.ai",
+            email="admin@smartycrop.ai",
             password="your-admin-password",
             full_name="Admin User",
             role="admin"
@@ -153,11 +157,11 @@ docker run -it --rm --name certbot \
   -v /var/www/certbot:/var/www/certbot \
   certbot/certbot certonly \
   --webroot -w /var/www/certbot \
-  -d smartcrop.ai \
-  -d www.smartcrop.ai \
-  -d api.smartcrop.ai \
-  -d app.smartcrop.ai \
-  --email admin@smartcrop.ai \
+  -d smartycrop.ai \
+  -d www.smartycrop.ai \
+  -d api.smartycrop.ai \
+  -d app.smartycrop.ai \
+  --email admin@smartycrop.ai \
   --agree-tos \
   --no-eff-email
 ```
@@ -165,8 +169,8 @@ docker run -it --rm --name certbot \
 2. **Copy certificates:**
 ```bash
 mkdir -p ./ssl
-cp /etc/letsencrypt/live/smartcrop.ai/fullchain.pem ./ssl/
-cp /etc/letsencrypt/live/smartcrop.ai/privkey.pem ./ssl/
+cp /etc/letsencrypt/live/smartycrop.ai/fullchain.pem ./ssl/
+cp /etc/letsencrypt/live/smartycrop.ai/privkey.pem ./ssl/
 ```
 
 3. **Auto-renewal:**
@@ -221,7 +225,7 @@ docker-compose -f docker-compose.prod.yml exec redis redis-cli CONFIG SET maxmem
 
 1. **API health:**
 ```bash
-curl https://api.smartcrop.ai/health
+curl https://api.smartycrop.ai/health
 ```
 
 2. **Service monitoring:**
@@ -246,7 +250,7 @@ prometheus:
     - '--config.file=/etc/prometheus/prometheus.yml'
     - '--storage.tsdb.path=/prometheus'
   networks:
-    - smartcrop-network
+    - smartycrop-network
 
 grafana:
   image: grafana/grafana:latest
@@ -257,7 +261,7 @@ grafana:
   ports:
     - "3000:3000"
   networks:
-    - smartcrop-network
+    - smartycrop-network
 ```
 
 2. **Configure prometheus.yml:**
@@ -280,7 +284,7 @@ scrape_configs:
 ```bash
 # Create backup
 docker-compose -f docker-compose.prod.yml exec postgres \
-  pg_dump -U postgres smartcrop > backup-$(date +%Y%m%d-%H%M%S).sql
+  pg_dump -U postgres smartycrop > backup-$(date +%Y%m%d-%H%M%S).sql
 
 # Compress backup
 gzip backup-*.sql
@@ -291,12 +295,12 @@ gzip backup-*.sql
 #!/bin/bash
 # backup.sh
 BACKUP_DIR="/backups/postgres"
-BACKUP_NAME="smartcrop-$(date +%Y%m%d-%H%M%S).sql"
+BACKUP_NAME="smartycrop-$(date +%Y%m%d-%H%M%S).sql"
 
 mkdir -p $BACKUP_DIR
 
 docker-compose -f docker-compose.prod.yml exec -T postgres \
-  pg_dump -U postgres smartcrop > $BACKUP_DIR/$BACKUP_NAME
+  pg_dump -U postgres smartycrop > $BACKUP_DIR/$BACKUP_NAME
 
 gzip $BACKUP_DIR/$BACKUP_NAME
 
@@ -313,7 +317,7 @@ find $BACKUP_DIR -name "*.gz" -mtime +7 -delete
 
 ```bash
 # Sync S3 bucket to backup location
-aws s3 sync s3://smartcrop-storage /backups/s3/ --delete
+aws s3 sync s3://smartycrop-storage /backups/s3/ --delete
 ```
 
 ### Recovery
@@ -326,7 +330,7 @@ docker-compose -f docker-compose.prod.yml stop api worker beat
 # Restore database
 gunzip < backup-20240101-020000.sql.gz | \
   docker-compose -f docker-compose.prod.yml exec -T postgres \
-  psql -U postgres smartcrop
+  psql -U postgres smartycrop
 
 # Start services
 docker-compose -f docker-compose.prod.yml start api worker beat
@@ -408,6 +412,6 @@ docker-compose -f docker-compose.prod.yml logs postgres
 ## Support
 
 For issues and questions:
-- GitHub Issues: https://github.com/YOUR_USERNAME/smartcrop-ai/issues
-- Documentation: https://docs.smartcrop.ai
-- Email: support@smartcrop.ai
+- GitHub Issues: https://github.com/YOUR_USERNAME/smartycrop/issues
+- Documentation: https://docs.smartycrop.ai
+- Email: support@smartycrop.ai

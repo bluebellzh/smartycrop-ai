@@ -1,11 +1,11 @@
-# SmartCrop AI - Home Page Visual Design
+# SmartyCrop - Home Page Visual Design
 
 ## 🎨 Visual Mockup Structure
 
 ### 1. Navigation Bar
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│ SmartCrop AI 🎯          Home  Features  Pricing  Docs  |  Login │
+│ SmartyCrop 🎯          Home  Features  Pricing  Docs  |  Login │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -192,7 +192,7 @@
 
 ### H1 Structure
 ```html
-<h1>SmartCrop AI - Professional AI-Powered Image Processing Tool</h1>
+<h1>SmartyCrop - Professional AI-Powered Image Processing Tool</h1>
 ```
 
 ### Schema Markup
@@ -200,7 +200,7 @@
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "SmartCrop AI",
+  "name": "SmartyCrop",
   "applicationCategory": "DesignApplication",
   "offers": {
     "@type": "Offer",

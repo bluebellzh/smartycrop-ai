@@ -21,7 +21,7 @@ class CleanupService:
     """Service for cleaning up temporary files"""
     
     def __init__(self):
-        self.temp_dir = Path(os.environ.get('TEMP_DIR', '/tmp/iconextractor'))
+        self.temp_dir = Path(os.environ.get('TEMP_DIR', '/tmp/smartycrop'))
         self.cleanup_interval = int(os.environ.get('CLEANUP_INTERVAL', 3600))  # 1 hour
         self.file_max_age = int(os.environ.get('FILE_MAX_AGE', 3600))  # 1 hour
         self.running = True

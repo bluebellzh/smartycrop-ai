@@ -88,7 +88,6 @@ class ExtractionService:
             user_metadata=metadata,
             background_config=background_config,
             created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow(),
         )
 
         db.add(job)
@@ -154,7 +153,7 @@ class ExtractionService:
         stmt = (
             update(ExtractionJob)
             .where(ExtractionJob.id == job_id)
-            .values(status=JobStatusEnum.CANCELLED, updated_at=datetime.utcnow())
+            .values(status=JobStatusEnum.CANCELLED)
         )
         await db.execute(stmt)
         await db.commit()
@@ -433,7 +432,6 @@ class ExtractionService:
             webhook_url=webhook_url,
             user_metadata=metadata or {},
             created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow(),
         )
 
         db.add(job)
@@ -473,7 +471,6 @@ class ExtractionService:
             webhook_url=webhook_url,
             user_metadata=metadata or {},
             created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow(),
         )
 
         db.add(job)
