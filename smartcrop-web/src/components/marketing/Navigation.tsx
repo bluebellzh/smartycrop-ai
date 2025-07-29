@@ -8,9 +8,7 @@ import { UserMenu } from "@/components/shared/UserMenu"
 
 const navigationItems = [
   { name: 'Home', href: '/' },
-  { name: 'Features', href: '#features' },
   { name: 'Pricing', href: '/pricing' },
-  { name: 'Docs', href: '/docs' },
 ]
 
 export function Navigation() {

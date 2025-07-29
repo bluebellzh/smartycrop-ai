@@ -4,20 +4,15 @@ import { useState, useEffect } from 'react'
 import { User, PointsTransaction, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { POINTS_PACKAGES, HOW_POINTS_WORK, formatCurrency } from '@/lib/pricing-config'
 import { toast } from '@/lib/toast'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
-import { Star, ArrowUp, ArrowDown, CreditCard, Gift, BarChart3, Coins, Activity } from 'lucide-react'
+import { Star, ArrowDown, CreditCard, Gift, BarChart3, Coins, Activity } from 'lucide-react'
 
 interface PointsBalanceProps {
   user: User
   onUpdate: () => void
 }
-
-const POINTS_PACKAGES = [
-  { points: 10, price: 1.00, popular: false },
-  { points: 50, price: 5.00, popular: true },
-  { points: 100, price: 9.00, popular: false, savings: '10% off' },
-] as const
 
 export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
   const [purchasing, setPurchasing] = useState<Record<number, boolean>>({})
@@ -44,19 +39,13 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
     fetchTransactions()
   }, [user.points_balance])
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(amount)
-  }
 
   const handlePurchase = async (points: number, price: number) => {
     setConfirmDialog({ open: true, points, price })
   }
 
   const confirmPurchase = async () => {
-    const { points, price } = confirmDialog
+    const { points } = confirmDialog
     setPurchasing(prev => ({ ...prev, [points]: true }))
     
     try {
@@ -72,7 +61,7 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
       
       // Show success message
       toast.success(`Successfully purchased ${points} points! Your new balance is ${user.points_balance + points} points.`)
-    } catch (error: any) {
+    } catch (error) {
       console.error('Purchase failed:', error)
       toast.error(`Failed to purchase points: ${error.message}`)
     } finally {
@@ -134,7 +123,7 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
                   <div className="text-right">
                     <div className="font-bold text-lg">{formatCurrency(pkg.price)}</div>
                     <div className="text-xs opacity-90">
-                      {formatCurrency(pkg.price / pkg.points)}/point
+                      {formatCurrency(pkg.perPoint)}/point
                     </div>
                   </div>
                   {purchasing[pkg.points] && (
@@ -152,10 +141,9 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
         <div className="bg-white/60 rounded-lg p-4 border border-blue-200">
           <h5 className="font-medium text-gray-900 mb-2">How Points Work</h5>
           <ul className="text-sm text-gray-700 space-y-1">
-            <li>• 1 point = 1 watermark-free extraction</li>
-            <li>• Points never expire</li>
-            <li>• Get 3 free points when you sign up</li>
-            <li>• Anonymous users get watermarked results for free</li>
+            {HOW_POINTS_WORK.map((item, index) => (
+              <li key={index}>• {item}</li>
+            ))}
           </ul>
         </div>
 

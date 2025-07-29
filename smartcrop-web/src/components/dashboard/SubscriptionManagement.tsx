@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { User, Subscription, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { SUBSCRIPTION_PLANS, formatCurrency } from '@/lib/pricing-config'
 import { toast } from '@/lib/toast'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 import { Crown, Star, Zap } from 'lucide-react'
@@ -13,40 +14,7 @@ interface SubscriptionManagementProps {
   onUpdate: () => void
 }
 
-const SUBSCRIPTION_PLANS = [
-  {
-    id: 'monthly_40',
-    name: 'Pro Monthly',
-    price: 9.99,
-    points: 40,
-    interval: 'month',
-    popular: true,
-    features: [
-      '40 points per month',
-      'Premium extraction quality',
-      'Priority processing',
-      'Email support',
-    ],
-  },
-  {
-    id: 'annual_400',
-    name: 'Pro Annual',
-    price: 99.99,
-    points: 400,
-    interval: 'year',
-    popular: false,
-    savings: 'Save 17%',
-    features: [
-      '400 points per year',
-      'Premium extraction quality',
-      'Priority processing',
-      'Priority email support',
-      'Early access to new features',
-    ],
-  },
-] as const
-
-export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagementProps) {
+export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps) {
   const [subscribing, setSubscribing] = useState<Record<string, boolean>>({})
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [loadingSubscription, setLoadingSubscription] = useState(true)
@@ -64,7 +32,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       try {
         const data = await apiClient.getSubscription()
         setSubscription(data)
-      } catch (error) {
+      } catch {
         // No subscription is a valid state
         console.log('No active subscription found')
       } finally {
@@ -75,12 +43,6 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
     fetchSubscription()
   }, [])
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(amount)
-  }
 
   const handleSubscribe = async (planId: string) => {
     const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId)
@@ -110,7 +72,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       
       // Refresh user data
       onUpdate()
-    } catch (error: any) {
+    } catch (error) {
       console.error('Subscription failed:', error)
       toast.error(`Failed to subscribe: ${error.message}`)
     } finally {
@@ -134,7 +96,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       
       toast.success('Subscription cancelled successfully')
       onUpdate()
-    } catch (error: any) {
+    } catch (error) {
       toast.error(`Failed to cancel subscription: ${error.message}`)
     } finally {
       setCancelDialog(false)
@@ -151,7 +113,7 @@ export function SubscriptionManagement({ user, onUpdate }: SubscriptionManagemen
       // TODO: Implement Stripe billing portal
       // const { url } = await apiClient.createBillingPortalSession()
       // window.open(url, '_blank')
-    } catch (error: any) {
+    } catch (error) {
       toast.error(`Failed to open billing portal: ${error.message}`)
     } finally {
       setManagingSubscription(false)
