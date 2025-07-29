@@ -45,6 +45,14 @@ class ProcessingStep(enum.Enum):
     SINGLE = "SINGLE"  # For backward compatibility
 
 
+class ExtractionMode(enum.Enum):
+    """Extraction mode enumeration"""
+    
+    ICON_EXTRACTION = "icon_extraction"
+    PORTRAIT_REMOVAL = "portrait_removal"
+    OBJECT_SEGMENTATION = "object_segmentation"
+
+
 class AuthProvider(enum.Enum):
     """Authentication provider enumeration"""
     
@@ -89,8 +97,19 @@ class ExtractionJob(Base):
     __tablename__ = "extraction_jobs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    mode = Column(Enum(ExtractionMode, name="extraction_mode", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=True, default=ExtractionMode.ICON_EXTRACTION)
     status = Column(Enum(JobStatus, name="job_status", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=False, index=True)
 
+    # Additional fields from database
+    current_step = Column(Enum(ProcessingStep, name="processing_step", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=True)
+    step_progress = Column(Integer, default=0)
+    processing_options = Column(JSON, default=dict)
+    original_filename = Column(String(255))
+    original_file_key = Column(String(500))
+    processed_file_key = Column(String(500))
+    watermarked = Column(Boolean, default=False)
+    points_used = Column(Integer, default=0)
+    
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     # updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)  # Not in database yet

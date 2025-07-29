@@ -146,7 +146,7 @@ async def create_extraction(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
             created_at=job.created_at,
-            updated_at=job.updated_at,
+            updated_at=job.created_at,  # TODO: Add updated_at column to database
             estimated_completion=extraction_service.estimate_completion_time(job),
         )
 
@@ -239,7 +239,7 @@ async def create_extraction_upload_legacy(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
             created_at=job.created_at,
-            updated_at=job.updated_at,
+            updated_at=job.created_at,  # TODO: Add updated_at column to database
             estimated_completion=extraction_service.estimate_completion_time(job),
         )
 
@@ -285,7 +285,7 @@ async def get_job_status(
             status=JobStatus(job.status.value),
             progress=job.progress,
             created_at=job.created_at,
-            updated_at=job.updated_at,
+            updated_at=job.created_at,  # TODO: Add updated_at column to database
             estimated_completion=extraction_service.estimate_completion_time(job),
             result_url=result_url,
             error=job.error_message,

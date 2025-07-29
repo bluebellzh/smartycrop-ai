@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS extraction_jobs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID REFERENCES users(id),
     api_key_id UUID REFERENCES api_keys(id),
-    mode extraction_mode DEFAULT 'icon_extraction',  -- Made optional with default
+    mode extraction_mode DEFAULT 'icon_extraction' NULL,  -- Made optional with default
     status job_status NOT NULL DEFAULT 'pending',
     current_step VARCHAR(8),
     step_progress INTEGER,
