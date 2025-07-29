@@ -45,12 +45,17 @@ SmartCrop Web is the new frontend application for IconExtractor, providing a pro
 # Install dependencies
 npm install
 
-# Create environment file
-cp .env.example .env.local
+# Configure environment file
+# The .env file contains all configuration
+vim .env
+```
 
+**Note**: The project uses a single `.env` file instead of multiple environment-specific files (like `.env.local`, `.env.development`, etc.). The `.env` file contains all configuration options with comments indicating which values to use for development vs production.
+
+```bash
 # Update environment variables
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1  # For production: https://api.smartcrop.ai/api/v1
+NEXT_PUBLIC_SITE_URL=http://localhost:3000       # For production: https://app.smartcrop.ai
 ```
 
 ### Development

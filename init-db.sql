@@ -1,25 +1,31 @@
--- Initialize database for SmartyCrop API
--- Creates all necessary tables from scratch
+-- SmartyCrop Database Schema
+-- This is the consolidated schema that includes all migrations up to version 004
+-- Last updated: 2025-07-29
 
--- Create extension for UUID support if not exists
+-- Enable extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
--- Drop existing tables if they exist (for clean slate)
-DROP TABLE IF EXISTS webhook_deliveries CASCADE;
-DROP TABLE IF EXISTS extraction_jobs CASCADE;
-DROP TABLE IF EXISTS api_keys CASCADE;
-
--- Drop existing types if they exist
-DROP TYPE IF EXISTS jobstatusenum CASCADE;
+-- Drop existing types if they exist (for clean installs)
+DROP TYPE IF EXISTS job_status CASCADE;
 DROP TYPE IF EXISTS processingstep CASCADE;
+DROP TYPE IF EXISTS extraction_mode CASCADE;
+DROP TYPE IF EXISTS user_status CASCADE;
+DROP TYPE IF EXISTS auth_provider CASCADE;
+DROP TYPE IF EXISTS payment_status CASCADE;
+DROP TYPE IF EXISTS subscription_status CASCADE;
 
 -- Create enum types
-CREATE TYPE jobstatusenum AS ENUM ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'CANCELLED');
+CREATE TYPE job_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'cancelled');
 CREATE TYPE processingstep AS ENUM ('REMOVE', 'APPLY', 'SINGLE');
+CREATE TYPE extraction_mode AS ENUM ('icon_extraction', 'portrait_removal', 'object_segmentation');
+CREATE TYPE user_status AS ENUM ('active', 'suspended', 'inactive');
+CREATE TYPE auth_provider AS ENUM ('email', 'google', 'facebook', 'apple');
+CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'succeeded', 'failed', 'cancelled', 'refunded');
+CREATE TYPE subscription_status AS ENUM ('active', 'cancelled', 'past_due', 'unpaid', 'incomplete');
 
 -- Create api_keys table
-CREATE TABLE api_keys (
+CREATE TABLE IF NOT EXISTS api_keys (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     key_hash VARCHAR(100) UNIQUE NOT NULL,
     name VARCHAR(100) NOT NULL,
@@ -33,46 +39,129 @@ CREATE TABLE api_keys (
     total_icons INTEGER DEFAULT 0
 );
 
--- Create indexes for api_keys
-CREATE INDEX idx_api_keys_key_hash ON api_keys(key_hash);
-CREATE INDEX idx_api_keys_active ON api_keys(is_active) WHERE is_active = TRUE;
+-- Create users table
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    email VARCHAR(255) UNIQUE NOT NULL,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    password_hash VARCHAR(255),  -- NULL for OAuth users
+    full_name VARCHAR(255),
+    avatar_url TEXT,
+    auth_provider auth_provider NOT NULL DEFAULT 'email',
+    auth_provider_id VARCHAR(255),
+    status user_status NOT NULL DEFAULT 'active',
+    role VARCHAR(20) NOT NULL DEFAULT 'user',
+    points_balance INTEGER NOT NULL DEFAULT 3,
+    subscription_id UUID,
+    settings JSONB DEFAULT '{}',
+    preferences JSONB DEFAULT '{}',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at TIMESTAMP,
+    deleted_at TIMESTAMP,
+    CONSTRAINT check_auth_provider CHECK (
+        (auth_provider = 'email' AND password_hash IS NOT NULL) OR 
+        (auth_provider IN ('google', 'apple', 'facebook') AND auth_provider_id IS NOT NULL)
+    )
+);
 
 -- Create extraction_jobs table
-CREATE TABLE extraction_jobs (
+CREATE TABLE IF NOT EXISTS extraction_jobs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    status jobstatusenum NOT NULL,
+    user_id UUID REFERENCES users(id),
+    api_key_id UUID REFERENCES api_keys(id),
+    mode extraction_mode DEFAULT 'icon_extraction',  -- Made optional with default
+    status job_status NOT NULL DEFAULT 'pending',
+    current_step VARCHAR(8),
+    step_progress INTEGER,
+    processing_options JSONB,
+    error_message TEXT,
+    original_filename VARCHAR(255),
+    original_file_key VARCHAR(500),
+    processed_file_key VARCHAR(500),
+    watermarked BOOLEAN DEFAULT FALSE,
+    points_used INTEGER DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     started_at TIMESTAMP,
     completed_at TIMESTAMP,
+    
+    -- Legacy columns for backward compatibility
     image_url VARCHAR(1000),
     image_key VARCHAR(500),
     grid_rows INTEGER,
     grid_cols INTEGER,
     custom_grid_lines JSONB,
-    export_formats JSONB DEFAULT '[]'::jsonb,
+    export_formats JSONB DEFAULT '[]',
     webhook_url VARCHAR(1000),
-    processing_step processingstep DEFAULT 'SINGLE',
-    intermediate_result JSONB,
-    background_config JSONB,
-    parent_job_id UUID REFERENCES extraction_jobs(id),
     progress REAL DEFAULT 0.0,
     processing_time_ms INTEGER,
-    result_data JSONB,
-    error_message VARCHAR(1000),
     user_metadata JSONB,
-    api_key_id UUID REFERENCES api_keys(id) DEFAULT NULL,
-    celery_task_id VARCHAR(200)
+    celery_task_id VARCHAR(200),
+    is_watermarked BOOLEAN DEFAULT FALSE,
+    parent_job_id UUID REFERENCES extraction_jobs(id),
+    background_config JSONB,
+    processing_step processingstep DEFAULT 'SINGLE',
+    result_data JSONB,
+    intermediate_result JSONB
 );
 
--- Create indexes for extraction_jobs
-CREATE INDEX idx_job_status_created ON extraction_jobs(status, created_at);
-CREATE INDEX idx_job_api_key ON extraction_jobs(api_key_id, created_at);
-CREATE INDEX idx_job_parent ON extraction_jobs(parent_job_id);
-CREATE INDEX idx_job_celery_task ON extraction_jobs(celery_task_id);
+-- Create subscriptions table
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    plan_id VARCHAR(50) NOT NULL,
+    status subscription_status NOT NULL DEFAULT 'active',
+    stripe_subscription_id VARCHAR(255) UNIQUE,
+    stripe_customer_id VARCHAR(255),
+    points_per_period INTEGER NOT NULL,
+    points_remaining INTEGER NOT NULL,
+    current_period_start TIMESTAMP NOT NULL,
+    current_period_end TIMESTAMP NOT NULL,
+    cancelled_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Add foreign key for user subscription
+ALTER TABLE users 
+ADD CONSTRAINT fk_users_subscription 
+FOREIGN KEY (subscription_id) REFERENCES subscriptions(id);
+
+-- Create points_transactions table
+CREATE TABLE IF NOT EXISTS points_transactions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(20) NOT NULL,
+    amount INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    reference_type VARCHAR(50),
+    reference_id UUID,
+    payment_amount DECIMAL(10, 2),
+    currency VARCHAR(3) DEFAULT 'USD',
+    stripe_payment_intent_id VARCHAR(255),
+    description TEXT,
+    transaction_metadata JSONB DEFAULT '{}',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create payments table
+CREATE TABLE IF NOT EXISTS payments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(20) NOT NULL,
+    amount NUMERIC(10, 2) NOT NULL,
+    currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+    status payment_status NOT NULL DEFAULT 'pending',
+    stripe_payment_intent_id VARCHAR(255) UNIQUE,
+    stripe_payment_method_id VARCHAR(255),
+    product_type VARCHAR(50),
+    product_details JSONB DEFAULT '{}',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMP
+);
 
 -- Create webhook_deliveries table
-CREATE TABLE webhook_deliveries (
+CREATE TABLE IF NOT EXISTS webhook_deliveries (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     job_id UUID REFERENCES extraction_jobs(id),
     url VARCHAR(1000) NOT NULL,
@@ -85,8 +174,78 @@ CREATE TABLE webhook_deliveries (
     success BOOLEAN DEFAULT FALSE
 );
 
--- Create indexes for webhook_deliveries
+-- Create user_api_keys junction table
+CREATE TABLE IF NOT EXISTS user_api_keys (
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    api_key_id UUID NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+    is_primary BOOLEAN DEFAULT FALSE,
+    permissions JSONB DEFAULT '["extract"]',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, api_key_id)
+);
+
+-- Create oauth_states table
+CREATE TABLE IF NOT EXISTS oauth_states (
+    state VARCHAR(255) PRIMARY KEY,
+    provider VARCHAR(50) NOT NULL,
+    redirect_uri TEXT,
+    oauth_metadata JSONB DEFAULT '{}',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL
+);
+
+-- Create watermark_configs table
+CREATE TABLE IF NOT EXISTS watermark_configs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) NOT NULL,
+    is_default BOOLEAN DEFAULT FALSE,
+    text VARCHAR(255) DEFAULT 'SmartyCrop' NOT NULL,
+    font_family VARCHAR(100) DEFAULT 'Arial',
+    font_size_percentage INTEGER DEFAULT 10,
+    font_color VARCHAR(7) DEFAULT '#CCCCCC',
+    opacity NUMERIC(3, 2) DEFAULT 0.3,
+    rotation NUMERIC(5, 2) DEFAULT -45,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create email_logs table
+CREATE TABLE IF NOT EXISTS email_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    to_email VARCHAR(255) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    message_id VARCHAR(255),
+    status VARCHAR(20) NOT NULL,
+    error_message TEXT,
+    sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create indexes for performance
+CREATE INDEX idx_api_keys_key_hash ON api_keys(key_hash);
+CREATE INDEX idx_api_keys_active ON api_keys(is_active) WHERE is_active = TRUE;
+CREATE INDEX idx_extraction_jobs_status ON extraction_jobs(status, created_at);
+CREATE INDEX idx_extraction_jobs_api_key ON extraction_jobs(api_key_id, created_at);
+CREATE INDEX idx_extraction_jobs_user_id ON extraction_jobs(user_id);
+CREATE INDEX idx_extraction_jobs_parent ON extraction_jobs(parent_job_id);
+CREATE INDEX idx_extraction_jobs_celery_task ON extraction_jobs(celery_task_id);
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_auth_provider ON users(auth_provider, auth_provider_id);
+CREATE INDEX idx_users_status ON users(status);
+CREATE INDEX idx_subscriptions_user_id ON subscriptions(user_id);
+CREATE INDEX idx_subscriptions_status ON subscriptions(status);
+CREATE INDEX idx_subscriptions_stripe_id ON subscriptions(stripe_subscription_id);
+CREATE INDEX idx_points_transactions_user_id ON points_transactions(user_id);
+CREATE INDEX idx_points_transactions_created ON points_transactions(created_at);
+CREATE INDEX idx_points_transactions_reference ON points_transactions(reference_type, reference_id);
+CREATE INDEX idx_points_transactions_stripe ON points_transactions(stripe_payment_intent_id);
+CREATE INDEX idx_payments_user_id ON payments(user_id);
+CREATE INDEX idx_payments_status ON payments(status);
+CREATE INDEX idx_payments_stripe_id ON payments(stripe_payment_intent_id);
 CREATE INDEX idx_webhook_job ON webhook_deliveries(job_id, created_at);
+CREATE INDEX idx_oauth_states_expires_at ON oauth_states(expires_at);
+CREATE INDEX idx_email_logs_sent_at ON email_logs(sent_at);
+CREATE INDEX idx_email_logs_status ON email_logs(status);
+CREATE INDEX idx_email_logs_to_email ON email_logs(to_email);
 
 -- Create function to update updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -97,18 +256,28 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
--- Create trigger for extraction_jobs updated_at
-CREATE TRIGGER update_extraction_jobs_updated_at 
-    BEFORE UPDATE ON extraction_jobs 
+-- Create triggers for updated_at
+CREATE TRIGGER update_users_updated_at 
+    BEFORE UPDATE ON users 
     FOR EACH ROW 
     EXECUTE FUNCTION update_updated_at_column();
 
--- Grant permissions to the postgres user
+CREATE TRIGGER update_subscriptions_updated_at 
+    BEFORE UPDATE ON subscriptions 
+    FOR EACH ROW 
+    EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_watermark_configs_updated_at 
+    BEFORE UPDATE ON watermark_configs 
+    FOR EACH ROW 
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- Grant permissions (adjust as needed for your setup)
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO postgres;
 
--- Create initial API key for development
+-- Create initial development API key (optional - remove for production)
 -- Key: ik_dev_test_key_12345678901234567890
 -- Hash: SHA256 of the key above
 INSERT INTO api_keys (
@@ -125,11 +294,15 @@ INSERT INTO api_keys (
     NOW(),
     true,
     1000
-) ON CONFLICT DO NOTHING;
+) ON CONFLICT (key_hash) DO NOTHING;
 
--- Verify tables were created
-DO $$
-BEGIN
-    RAISE NOTICE 'Database initialized successfully!';
-    RAISE NOTICE 'Tables created: api_keys, extraction_jobs, webhook_deliveries';
-END $$;
+-- Add default watermark config
+INSERT INTO watermark_configs (
+    name,
+    is_default,
+    text
+) VALUES (
+    'Default',
+    true,
+    'SmartyCrop'
+) ON CONFLICT DO NOTHING;

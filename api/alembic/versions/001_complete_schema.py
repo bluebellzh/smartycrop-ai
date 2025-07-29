@@ -20,7 +20,7 @@ depends_on = None
 
 def upgrade() -> None:
     # Create enum types if they don't exist
-    op.execute("DO $$ BEGIN CREATE TYPE jobstatusenum AS ENUM ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'CANCELLED'); EXCEPTION WHEN duplicate_object THEN null; END $$")
+    op.execute("DO $$ BEGIN CREATE TYPE job_status AS ENUM ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'CANCELLED'); EXCEPTION WHEN duplicate_object THEN null; END $$")
     op.execute("DO $$ BEGIN CREATE TYPE processingstep AS ENUM ('REMOVE', 'APPLY', 'SINGLE'); EXCEPTION WHEN duplicate_object THEN null; END $$")
     
     # Create api_keys table
@@ -47,7 +47,7 @@ def upgrade() -> None:
     # Create extraction_jobs table
     op.create_table('extraction_jobs',
         sa.Column('id', postgresql.UUID(as_uuid=True), server_default=sa.text('uuid_generate_v4()'), nullable=False),
-        sa.Column('status', postgresql.ENUM('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'CANCELLED', name='jobstatusenum', create_type=False), nullable=False),
+        sa.Column('status', postgresql.ENUM('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED', 'CANCELLED', name='job_status', create_type=False), nullable=False),
         sa.Column('created_at', sa.TIMESTAMP(), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
         sa.Column('updated_at', sa.TIMESTAMP(), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=True),
         sa.Column('started_at', sa.TIMESTAMP(), nullable=True),
@@ -131,5 +131,5 @@ def downgrade() -> None:
     op.drop_table('api_keys')
     
     # Drop enum types
-    op.execute("DROP TYPE IF EXISTS jobstatusenum")
+    op.execute("DROP TYPE IF EXISTS job_status")
     op.execute("DROP TYPE IF EXISTS processingstep")

@@ -659,3 +659,48 @@ async def test_email_configuration(
     )
     
     return await settings_service.test_email_configuration(request.recipient)
+
+
+@router.get("/email/stats")
+async def get_email_stats(
+    hours: int = Query(default=24, description="Number of hours to look back"),
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get email statistics and monitoring data"""
+    from app.services.email_monitor import email_monitor
+    
+    # Get basic stats from in-memory monitor
+    basic_stats = email_monitor.get_stats()
+    
+    # Get detailed stats from database
+    detailed_stats = await email_monitor.get_detailed_stats(db, hours)
+    
+    logger.info(
+        "Admin accessed email statistics",
+        admin_id=str(admin_user.id),
+        hours=hours
+    )
+    
+    return {
+        **basic_stats,
+        "detailed": detailed_stats
+    }
+
+
+@router.get("/email/health")
+async def get_email_health(
+    admin_user: User = Depends(require_admin_role)
+):
+    """Get email service health status"""
+    from app.services.email_monitor import email_monitor
+    
+    health_status = email_monitor.get_health_status()
+    
+    logger.info(
+        "Admin checked email health",
+        admin_id=str(admin_user.id),
+        status=health_status["status"]
+    )
+    
+    return health_status

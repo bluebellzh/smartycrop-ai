@@ -20,11 +20,11 @@ docker run -d \
   -e ENABLE_AI_MODELS=true \
   -e STORAGE_BACKEND=local \
   -e STORAGE_MODE=stateless \
-  -e TEMP_DIR=/tmp/iconextractor \
-  -e LOCAL_STORAGE_PATH=/tmp/iconextractor \
+  -e TEMP_DIR=/tmp/smartycrop \
+  -e LOCAL_STORAGE_PATH=/tmp/smartycrop \
   -e SECRET_KEY=dev-secret-key \
   -e LOG_LEVEL=INFO \
-  -v /tmp/iconextractor:/tmp/iconextractor \
+  -v /tmp/smartycrop:/tmp/smartycrop \
   iconextractor-api-optimized
 
 echo "✅ Optimized API running on port 8000"

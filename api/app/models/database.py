@@ -30,11 +30,11 @@ Base = declarative_base()
 class JobStatus(enum.Enum):
     """Job status enumeration"""
 
-    PENDING = "PENDING"
-    PROCESSING = "PROCESSING"
-    COMPLETED = "COMPLETED"
-    FAILED = "FAILED"
-    CANCELLED = "CANCELLED"
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class ProcessingStep(enum.Enum):
@@ -89,7 +89,7 @@ class ExtractionJob(Base):
     __tablename__ = "extraction_jobs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    status = Column(Enum(JobStatus, name="jobstatusenum", create_constraint=True), nullable=False, index=True)
+    status = Column(Enum(JobStatus, name="job_status", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=False, index=True)
 
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -153,7 +153,7 @@ class BatchJob(Base):
     __tablename__ = "batch_jobs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    status = Column(Enum(JobStatus, name="jobstatusenum", create_constraint=True), nullable=False, index=True)
+    status = Column(Enum(JobStatus, name="job_status", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=False, index=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -445,3 +445,23 @@ class WatermarkConfig(Base):
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class EmailLog(Base):
+    """Email sending logs for monitoring"""
+    
+    __tablename__ = "email_logs"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    to_email = Column(String(255), nullable=False)
+    subject = Column(String(255), nullable=False)
+    message_id = Column(String(255), nullable=True)
+    status = Column(String(20), nullable=False)  # sent, failed
+    error_message = Column(Text, nullable=True)
+    sent_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    
+    __table_args__ = (
+        Index('idx_email_logs_sent_at', 'sent_at'),
+        Index('idx_email_logs_status', 'status'),
+        Index('idx_email_logs_to_email', 'to_email'),
+    )
