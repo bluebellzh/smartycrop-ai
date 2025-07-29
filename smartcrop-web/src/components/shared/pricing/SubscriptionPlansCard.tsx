@@ -33,6 +33,11 @@ export function SubscriptionPlansCard({
   }>({ open: false, planId: '' })
 
   useEffect(() => {
+    // Ensure API client has the latest token on client side
+    if (typeof window !== 'undefined') {
+      apiClient.refreshTokenFromStorage()
+    }
+
     if (showCurrentPlan && user) {
       const fetchSubscription = async () => {
         try {
@@ -93,8 +98,8 @@ export function SubscriptionPlansCard({
       const errorMessage = error instanceof Error ? error.message : 'Failed to subscribe'
       
       // Check if it's an authentication error
-      if (errorMessage.includes('fetch') || errorMessage.includes('401') || errorMessage.includes('unauthorized')) {
-        toast.error('Please sign in to subscribe')
+      if (errorMessage.includes('fetch') || errorMessage.includes('401') || errorMessage.includes('unauthorized') || errorMessage.includes('expired')) {
+        toast.error(errorMessage.includes('expired') ? errorMessage : 'Please sign in to subscribe')
         window.location.href = '/login'
       } else {
         toast.error(`Failed to subscribe: ${errorMessage}`)

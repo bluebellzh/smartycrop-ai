@@ -555,8 +555,8 @@ async def purchase_points(
         currency="USD",
         status="pending",
         product_type=f"points_{request.points_amount}",
-        product_quantity=request.points_amount,
-        payment_metadata={
+        product_details={
+            "quantity": request.points_amount,
             "payment_intent_id": payment_intent_id,
             "point_price": point_price,
             "requested_points": request.points_amount
@@ -632,8 +632,8 @@ async def create_subscription(
         currency="USD",
         status="pending",
         product_type=request.plan_id,
-        product_quantity=1,
-        payment_metadata={
+        product_details={
+            "quantity": 1,
             "payment_intent_id": payment_intent_id,
             "plan_id": request.plan_id,
             "points_included": plan["points"],
@@ -684,7 +684,7 @@ async def complete_payment(
     # Find the payment with matching payment_intent_id
     payment = None
     for p in payments:
-        if p.payment_metadata and p.payment_metadata.get('payment_intent_id') == payment_intent_id:
+        if p.product_details and p.product_details.get('payment_intent_id') == payment_intent_id:
             payment = p
             break
     
@@ -695,12 +695,12 @@ async def complete_payment(
         )
     
     # Update payment as completed
-    payment.status = "completed"
+    payment.status = "succeeded"
     payment.completed_at = datetime.utcnow()
     
     if payment.type == "points":
         # Add points to user balance
-        points_to_add = payment.product_quantity
+        points_to_add = payment.product_details.get("quantity", 0) if payment.product_details else 0
         current_user.points_balance += points_to_add
         
         # Create points transaction record
@@ -717,7 +717,7 @@ async def complete_payment(
         
     elif payment.type == "subscription":
         # Create subscription
-        plan_metadata = payment.payment_metadata
+        plan_metadata = payment.product_details or {}
         period_days = plan_metadata.get("period_days", 30)
         points_included = plan_metadata.get("points_included", 40)
         

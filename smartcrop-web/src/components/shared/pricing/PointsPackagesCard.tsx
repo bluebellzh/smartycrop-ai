@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
@@ -31,6 +31,13 @@ export function PointsPackagesCard({
     price: number
   }>({ open: false, points: 0, price: 0 })
 
+  // Ensure API client has the latest token on client side
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      apiClient.refreshTokenFromStorage()
+    }
+  }, [user])
+
   const handlePurchase = (points: number, price: number) => {
     if (!user) {
       toast.info('Please sign in to purchase points')
@@ -45,6 +52,14 @@ export function PointsPackagesCard({
     setPurchasing(prev => ({ ...prev, [points]: true }))
     
     try {
+      // Debug: Check current token
+      const currentToken = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
+      console.log('Purchase attempt - Token check:', {
+        hasToken: !!currentToken,
+        tokenLength: currentToken?.length || 0,
+        user: user
+      })
+      
       // Create payment intent
       const paymentIntent = await apiClient.purchasePoints(points)
       
@@ -61,8 +76,8 @@ export function PointsPackagesCard({
       const errorMessage = error instanceof Error ? error.message : 'Failed to purchase points'
       
       // Check if it's an authentication error
-      if (errorMessage.includes('fetch') || errorMessage.includes('401') || errorMessage.includes('unauthorized')) {
-        toast.error('Please sign in to purchase points')
+      if (errorMessage.includes('fetch') || errorMessage.includes('401') || errorMessage.includes('unauthorized') || errorMessage.includes('expired')) {
+        toast.error(errorMessage.includes('expired') ? errorMessage : 'Please sign in to purchase points')
         window.location.href = '/login'
       } else {
         toast.error(`Failed to purchase points: ${errorMessage}`)

@@ -220,7 +220,11 @@ export class APIClient {
     if (typeof window !== 'undefined') {
       const storedToken = localStorage.getItem('access_token')
       this.token = storedToken
-      console.log('Token refreshed from storage:', storedToken ? 'present' : 'missing')
+      console.log('Token refreshed from storage:', {
+        tokenPresent: !!storedToken,
+        tokenLength: storedToken?.length || 0,
+        tokenPreview: storedToken ? `${storedToken.substring(0, 20)}...` : 'missing'
+      })
     }
   }
 
@@ -245,13 +249,31 @@ export class APIClient {
       method: options.method || 'GET',
       hasToken: !!this.token,
       tokenPreview: this.token ? `${this.token.substring(0, 20)}...` : 'none',
+      tokenFromStorage: typeof window !== 'undefined' ? (localStorage.getItem('access_token') ? 'present' : 'missing') : 'SSR',
       headers
     })
 
-    const response = await fetch(url, {
-      ...options,
-      headers,
-    })
+    let response: Response
+    try {
+      console.log('About to fetch:', url)
+      response = await fetch(url, {
+        ...options,
+        headers,
+      })
+    } catch (error) {
+      console.error('Fetch error:', {
+        error,
+        errorString: String(error),
+        errorType: typeof error,
+        errorConstructor: error?.constructor?.name,
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+        errorStack: error instanceof Error ? error.stack : undefined,
+        url,
+        method: options.method || 'GET',
+        headers
+      })
+      throw new Error(`Network error: ${error instanceof Error ? error.message : String(error)}`)
+    }
 
     if (!response.ok) {
       // Log detailed error info
@@ -276,7 +298,7 @@ export class APIClient {
           this.onTokenExpired()
         }
         
-        throw new Error('Invalid or expired token')
+        throw new Error('Your session has expired. Please sign in again.')
       }
       
       const error = await response.json().catch(() => ({ detail: 'An error occurred' }))
@@ -602,6 +624,12 @@ export class APIClient {
   async purchasePoints(pointsAmount: number, paymentMethod = 'stripe') {
     // Ensure we have the latest token before payment
     this.refreshTokenFromStorage()
+    
+    // Verify we have a token
+    if (!this.token) {
+      throw new Error('No authentication token found. Please sign in again.')
+    }
+    
     return this.request<PaymentIntentResponse>('/users/me/purchase-points', {
       method: 'POST',
       body: JSON.stringify({ points_amount: pointsAmount, payment_method: paymentMethod })
@@ -611,8 +639,17 @@ export class APIClient {
   async completePayment(paymentIntentId: string) {
     // Ensure we have the latest token before payment
     this.refreshTokenFromStorage()
+    
+    // Verify we have a token
+    if (!this.token) {
+      throw new Error('No authentication token found. Please sign in again.')
+    }
+    
+    console.log('Completing payment with ID:', paymentIntentId)
+    
     return this.request<{ message: string }>(`/users/me/complete-payment/${paymentIntentId}`, {
-      method: 'POST'
+      method: 'POST',
+      body: JSON.stringify({})
     })
   }
 

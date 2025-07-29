@@ -1,6 +1,8 @@
 import { Hero } from "@/components/marketing/Hero"
 import { Navigation } from "@/components/marketing/Navigation"
 import { ModeShowcase } from "@/components/marketing/ModeShowcase"
+import { IconGridDemoEnhanced } from "@/components/marketing/IconGridDemo-enhanced"
+import { PortraitDemo } from "@/components/marketing/PortraitDemo"
 import { HowItWorks } from "@/components/marketing/HowItWorks"
 import { Footer } from "@/components/marketing/Footer"
 
@@ -43,6 +45,10 @@ export default function Home() {
       />
       
       <ModeShowcase />
+      
+      <IconGridDemoEnhanced />
+      
+      <PortraitDemo />
       
       <HowItWorks />
       

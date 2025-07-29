@@ -241,9 +241,10 @@ export function ProfessionalLoginPage() {
     script.async = true
     script.onload = () => {
       const AppleID = (window as any).AppleID
-      if (AppleID) {
+      const appleClientId = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID
+      if (AppleID && appleClientId) {
         AppleID.auth.init({
-          clientId: process.env.NEXT_PUBLIC_APPLE_CLIENT_ID,
+          clientId: appleClientId,
           scope: 'name email',
           redirectURI: window.location.origin + '/auth/apple/callback',
           usePopup: true,

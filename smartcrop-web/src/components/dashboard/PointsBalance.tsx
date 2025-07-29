@@ -63,7 +63,24 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
       toast.success(`Successfully purchased ${points} points! Your new balance is ${user.points_balance + points} points.`)
     } catch (error) {
       console.error('Purchase failed:', error)
-      toast.error(`Failed to purchase points: ${error.message}`)
+      console.error('Error details:', {
+        name: error instanceof Error ? error.name : 'Unknown',
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        error: error
+      })
+      
+      const errorMessage = error instanceof Error ? error.message : String(error)
+      
+      // Check for specific error types
+      if (errorMessage.includes('Network error') || errorMessage.includes('Failed to fetch')) {
+        toast.error('Network error: Unable to connect to the server. Please check if the API is running on http://localhost:8000')
+      } else if (errorMessage.includes('expired')) {
+        toast.error('Your session has expired. Please sign in again.')
+        window.location.href = '/login'
+      } else {
+        toast.error(`Failed to purchase points: ${errorMessage}`)
+      }
     } finally {
       setPurchasing(prev => ({ ...prev, [points]: false }))
       setConfirmDialog({ open: false, points: 0, price: 0 })
