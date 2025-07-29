@@ -90,7 +90,15 @@ export function SubscriptionPlansCard({
       }
     } catch (error) {
       console.error('Subscription failed:', error)
-      toast.error(`Failed to subscribe: ${error.message}`)
+      const errorMessage = error instanceof Error ? error.message : 'Failed to subscribe'
+      
+      // Check if it's an authentication error
+      if (errorMessage.includes('fetch') || errorMessage.includes('401') || errorMessage.includes('unauthorized')) {
+        toast.error('Please sign in to subscribe')
+        window.location.href = '/login'
+      } else {
+        toast.error(`Failed to subscribe: ${errorMessage}`)
+      }
     } finally {
       setSubscribing(prev => ({ ...prev, [planId]: false }))
       setConfirmDialog({ open: false, planId: '' })

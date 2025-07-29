@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion"
 import { Upload, Zap, Download } from "lucide-react"
+import Link from "next/link"
 
 const steps = [
   {
@@ -115,13 +116,15 @@ export function HowItWorks() {
             <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
             Ready in under 30 seconds
           </div>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-8 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transition-all duration-200"
-          >
-            Start Processing Now
-          </motion.button>
+          <Link href="/extract">
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-8 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transition-all duration-200"
+            >
+              Start Processing Now
+            </motion.button>
+          </Link>
         </motion.div>
       </div>
     </section>

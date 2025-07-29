@@ -58,7 +58,15 @@ export function PointsPackagesCard({
       }
     } catch (error) {
       console.error('Purchase failed:', error)
-      toast.error(`Failed to purchase points: ${error.message}`)
+      const errorMessage = error instanceof Error ? error.message : 'Failed to purchase points'
+      
+      // Check if it's an authentication error
+      if (errorMessage.includes('fetch') || errorMessage.includes('401') || errorMessage.includes('unauthorized')) {
+        toast.error('Please sign in to purchase points')
+        window.location.href = '/login'
+      } else {
+        toast.error(`Failed to purchase points: ${errorMessage}`)
+      }
     } finally {
       setPurchasing(prev => ({ ...prev, [points]: false }))
       setConfirmDialog({ open: false, points: 0, price: 0 })
