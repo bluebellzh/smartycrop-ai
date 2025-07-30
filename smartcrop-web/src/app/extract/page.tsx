@@ -57,15 +57,20 @@ export default function ExtractPage() {
   const [previewUrl, setPreviewUrl] = useState<string>('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState<string>('')
-  const [signupBonusCredits, setSignupBonusCredits] = useState<number>(3) // Default fallback
+  const [signupBonusCredits, setSignupBonusCredits] = useState<number>(10) // Default fallback
 
   // Fetch config on mount
   useEffect(() => {
-    apiClient.getPublicConfig().then(config => {
-      setSignupBonusCredits(config.signup_bonus_credits)
-    }).catch(err => {
-      console.error('Failed to fetch config:', err)
-    })
+    const fetchConfig = async () => {
+      try {
+        const config = await apiClient.getPublicConfig()
+        setSignupBonusCredits(config.signup_bonus_credits)
+      } catch (err) {
+        console.warn('Using default signup bonus credits:', err)
+        // Error is already handled in getPublicConfig, just use the default
+      }
+    }
+    fetchConfig()
   }, [])
 
   const onDrop = useCallback((acceptedFiles: File[]) => {

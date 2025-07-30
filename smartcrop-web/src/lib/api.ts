@@ -704,7 +704,38 @@ export class APIClient {
 
   // Public config
   async getPublicConfig() {
-    return this.request<PublicConfig>('/health/config')
+    // Public config doesn't need authentication
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+
+    try {
+      const response = await fetch(`${this.baseURL}/health/config`, {
+        method: 'GET',
+        headers,
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      return await response.json() as PublicConfig
+    } catch (error) {
+      console.error('Failed to fetch public config:', error)
+      // Return default values on error
+      return {
+        signup_bonus_credits: 10,
+        anonymous_free_limit: 3,
+        watermark_enabled: true,
+        features: {
+          enable_ai_models: true,
+          enable_webhooks: true,
+          enable_batch_processing: true,
+          enable_svg_export: true,
+          enable_sprite_sheets: true,
+        }
+      } as PublicConfig
+    }
   }
 
   // Profile Management
