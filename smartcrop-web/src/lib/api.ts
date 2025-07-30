@@ -710,18 +710,20 @@ export class APIClient {
     }
 
     try {
-      const response = await fetch(`${this.baseURL}/health/config`, {
+      // Note: baseURL already includes /api/v1
+      const response = await fetch(`${this.baseURL}/config`, {
         method: 'GET',
         headers,
       })
 
       if (!response.ok) {
+        console.warn(`Config endpoint returned ${response.status}, using defaults`)
         throw new Error(`HTTP error! status: ${response.status}`)
       }
 
       return await response.json() as PublicConfig
     } catch (error) {
-      console.error('Failed to fetch public config:', error)
+      console.warn('Failed to fetch public config, using defaults:', error)
       // Return default values on error
       return {
         signup_bonus_credits: 10,
