@@ -18,8 +18,8 @@ const demoImages: DemoImage[] = [
   {
     id: 'professional',
     title: 'Professional Headshot',
-    before: '/images/portrait-before.jpg',
-    after: '/images/portrait-after.png',
+    before: '/images/portrait-before.jpg?v=' + Date.now(),  // Force reload with timestamp
+    after: '/images/portrait-after.png?v=' + Date.now(),    // Force reload with timestamp
     description: 'Perfect for LinkedIn profiles and corporate photos'
   }
 ]
