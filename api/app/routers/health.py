@@ -81,3 +81,24 @@ async def liveness_check():
     Used by orchestrators to restart unhealthy instances.
     """
     return {"status": "alive", "timestamp": datetime.utcnow()}
+
+
+@router.get("/config")
+async def get_public_config():
+    """
+    Get public configuration values
+    
+    Returns configuration values that are safe to expose to the frontend.
+    """
+    return {
+        "signup_bonus_credits": settings.signup_bonus_credits,
+        "anonymous_free_limit": settings.anonymous_free_limit,
+        "watermark_enabled": settings.watermark_enabled,
+        "features": {
+            "enable_ai_models": settings.enable_ai_models,
+            "enable_webhooks": settings.enable_webhooks,
+            "enable_batch_processing": settings.enable_batch_processing,
+            "enable_svg_export": settings.enable_svg_export,
+            "enable_sprite_sheets": settings.enable_sprite_sheets,
+        }
+    }

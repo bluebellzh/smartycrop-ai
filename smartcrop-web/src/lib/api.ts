@@ -188,6 +188,19 @@ export interface AdminBulkActionResponse {
   }>
 }
 
+export interface PublicConfig {
+  signup_bonus_credits: number
+  anonymous_free_limit: number
+  watermark_enabled: boolean
+  features: {
+    enable_ai_models: boolean
+    enable_webhooks: boolean
+    enable_batch_processing: boolean
+    enable_svg_export: boolean
+    enable_sprite_sheets: boolean
+  }
+}
+
 export class APIClient {
   private baseURL: string
   private token: string | null = null
@@ -687,6 +700,11 @@ export class APIClient {
     
     const queryString = params.toString()
     return this.request<UsageStats>(`/users/me/usage${queryString ? `?${queryString}` : ''}`)
+  }
+
+  // Public config
+  async getPublicConfig() {
+    return this.request<PublicConfig>('/health/config')
   }
 
   // Profile Management

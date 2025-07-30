@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Image from 'next/image'
@@ -57,6 +57,16 @@ export default function ExtractPage() {
   const [previewUrl, setPreviewUrl] = useState<string>('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState<string>('')
+  const [signupBonusCredits, setSignupBonusCredits] = useState<number>(3) // Default fallback
+
+  // Fetch config on mount
+  useEffect(() => {
+    apiClient.getPublicConfig().then(config => {
+      setSignupBonusCredits(config.signup_bonus_credits)
+    }).catch(err => {
+      console.error('Failed to fetch config:', err)
+    })
+  }, [])
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0]
@@ -373,7 +383,7 @@ export default function ExtractPage() {
                         >
                           Sign in
                         </button>
-                        {' '}for watermark-free results (3 free credits for new users)
+                        {' '}for watermark-free results ({signupBonusCredits} free credits for new users)
                       </p>
                     </div>
                   </div>
