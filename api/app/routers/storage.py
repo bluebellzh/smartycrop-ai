@@ -3,7 +3,7 @@ Storage router for serving local files in lite mode
 """
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from typing import Annotated
 
 from app.core.config import get_settings
@@ -65,6 +65,29 @@ async def serve_local_file(
     elif full_path.suffix.lower() == ".zip":
         content_type = "application/zip"
 
-    return FileResponse(
+    response = FileResponse(
         path=str(full_path), media_type=content_type, filename=full_path.name
+    )
+    
+    # Add CORS headers to allow cross-origin access
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = "*"
+    response.headers["Access-Control-Allow-Credentials"] = "true"
+    
+    return response
+
+
+@router.options("/local/{file_path:path}")
+async def options_local_file(file_path: str):
+    """
+    Handle OPTIONS preflight requests for CORS
+    """
+    return Response(
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+            "Access-Control-Allow-Headers": "*",
+            "Access-Control-Allow-Credentials": "true",
+        }
     )

@@ -98,6 +98,20 @@ class Settings(BaseSettings):
     analytics_retention_days: int = 365  # Keep analytics for 1 year
     cleanup_batch_size: int = 1000  # Process this many jobs at once
     analytics_aggregation_interval: int = 3600  # 1 hour in seconds
+    
+    # User Credits Configuration
+    signup_bonus_credits: int = 10  # Configurable signup bonus
+    anonymous_free_limit: int = 3   # Free watermarked extractions
+    watermark_enabled: bool = True
+    watermark_text: str = "smartycrop.com"
+    watermark_opacity: float = 0.7
+    watermark_position: str = "diagonal"  # Default to diagonal
+    
+    # Enhanced Rate Limiting
+    rate_limit_anonymous_calls: int = 10  # Calls per period for anonymous
+    rate_limit_anonymous_period: int = 60  # Period in seconds
+    rate_limit_authenticated_calls: int = 100  # Higher limit for authenticated
+    rate_limit_authenticated_period: int = 60
 
     # Monitoring
     prometheus_enabled: bool = True

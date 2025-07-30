@@ -22,6 +22,10 @@ sys.path.append(
 from worker.celery_app import app
 from worker.tasks.webhook import send_webhook_notification
 
+# Import watermark service
+sys.path.append(os.path.join(os.path.dirname(__file__), "../.."))
+from app.services.watermark import WatermarkService
+
 logger = structlog.get_logger()
 
 # For production performance, use the optimized extractor with ONNX models
@@ -132,6 +136,7 @@ def _process_extraction_sync(
                 "webhook_url": job.webhook_url,
                 "metadata": job.user_metadata,  # Include user_metadata to get mode
                 "user_id": str(job.user_id) if job.user_id else None,  # Include user_id for points deduction
+                "is_watermarked": job.is_watermarked,  # Include watermark flag
             }
 
         # Create temporary directory for processing
@@ -430,6 +435,17 @@ def upload_results_sync(
     """Upload extraction results to storage"""
     job_id = job_data["id"]
     storage_results = {}
+    
+    # Check if watermarking is needed
+    should_watermark = job_data.get("metadata", {}).get("will_watermark", False)
+    watermark_service = WatermarkService() if should_watermark else None
+    
+    logger.info(
+        "Upload results",
+        job_id=job_id,
+        should_watermark=should_watermark,
+        metadata=job_data.get("metadata")
+    )
 
     # Base path for this job
     base_path = f"extractions/{job_id}"
@@ -446,8 +462,19 @@ def upload_results_sync(
                 icon_key = f"{base_path}/icons/{storage_name}"
 
                 with open(icon_path, "rb") as f:
+                    image_data = f.read()
+                    
+                    # Apply watermark if needed
+                    if watermark_service and should_watermark:
+                        logger.info(
+                            "Applying watermark",
+                            job_id=job_id,
+                            icon_file=icon_file
+                        )
+                        image_data = watermark_service.add_watermark(image_data, output_format='PNG')
+                    
                     _upload_file_content_sync(
-                        storage_service, f.read(), icon_key, content_type="image/png"
+                        storage_service, image_data, icon_key, content_type="image/png"
                     )
 
                 icon_name = icon_file.replace(".png", "")
@@ -460,8 +487,15 @@ def upload_results_sync(
     if os.path.exists(showcase_path):
         showcase_key = f"{base_path}/showcase.png"
         with open(showcase_path, "rb") as f:
+            showcase_data = f.read()
+            
+            # Apply watermark if needed
+            if watermark_service and should_watermark:
+                logger.info("Applying watermark to showcase", job_id=job_id)
+                showcase_data = watermark_service.add_watermark(showcase_data, output_format='PNG')
+            
             _upload_file_content_sync(
-                storage_service, f.read(), showcase_key, content_type="image/png"
+                storage_service, showcase_data, showcase_key, content_type="image/png"
             )
         storage_results["showcase"] = showcase_key
 
