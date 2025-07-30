@@ -1,0 +1,165 @@
+'use client'
+
+import { useState } from 'react'
+import { motion } from 'framer-motion'
+import { User, Sparkles } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+
+export function PortraitDemoSimple() {
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [showResult, setShowResult] = useState(false)
+
+  const handleDemo = () => {
+    setIsProcessing(true)
+    setShowResult(false)
+    
+    setTimeout(() => {
+      setIsProcessing(false)
+      setShowResult(true)
+    }, 1500)
+  }
+
+  return (
+    <section className="py-24 bg-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="text-center mb-16"
+        >
+          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-100 to-pink-100 px-4 py-2 rounded-full mb-6">
+            <User className="w-4 h-4 text-purple-600" />
+            <span className="text-sm font-semibold text-purple-800">AI-Powered</span>
+          </div>
+          
+          <h2 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-6">
+            Portrait Background Removal
+          </h2>
+          
+          <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+            Professional-grade background removal optimized for human subjects. 
+            Perfect for headshots and profile pictures.
+          </p>
+        </motion.div>
+
+        {/* Simple Demo */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.8, delay: 0.2 }}
+          className="max-w-4xl mx-auto"
+        >
+          <div className="bg-gray-50 rounded-3xl shadow-xl p-8">
+            <div className="grid md:grid-cols-2 gap-8 items-center">
+              {/* Demo Area */}
+              <div className="space-y-4">
+                <div className="relative aspect-square bg-gradient-to-br from-gray-100 to-gray-200 rounded-2xl overflow-hidden">
+                  {/* Placeholder portrait */}
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <motion.div
+                      animate={isProcessing ? {
+                        scale: [1, 1.05, 1],
+                        opacity: [1, 0.8, 1]
+                      } : {}}
+                      transition={{
+                        duration: 0.8,
+                        repeat: isProcessing ? Infinity : 0
+                      }}
+                      className="relative"
+                    >
+                      {/* Simple portrait representation */}
+                      <div className="w-32 h-40 bg-gradient-to-b from-amber-200 to-amber-300 rounded-t-full rounded-b-3xl relative">
+                        <div className="absolute top-8 left-1/2 transform -translate-x-1/2 w-20 h-20 bg-amber-100 rounded-full" />
+                        <div className="absolute top-12 left-8 w-2 h-2 bg-gray-800 rounded-full" />
+                        <div className="absolute top-12 right-8 w-2 h-2 bg-gray-800 rounded-full" />
+                        <div className="absolute top-20 left-1/2 transform -translate-x-1/2 w-8 h-1 bg-pink-400 rounded-full" />
+                      </div>
+                      {!showResult && (
+                        <div className="absolute inset-0 bg-gradient-to-br from-green-200/40 to-blue-200/40 rounded-2xl -z-10 scale-150" />
+                      )}
+                    </motion.div>
+                  </div>
+
+                  {/* Processing overlay */}
+                  {isProcessing && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="absolute inset-0 bg-white/80 backdrop-blur flex items-center justify-center"
+                    >
+                      <div className="text-center">
+                        <Sparkles className="w-8 h-8 text-purple-600 animate-spin mx-auto mb-2" />
+                        <p className="text-sm font-medium text-gray-700">Removing background...</p>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* Result overlay */}
+                  {showResult && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="absolute inset-0 pointer-events-none"
+                    >
+                      <motion.div
+                        initial={{ scale: 1.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.5 }}
+                        className="absolute bottom-4 left-1/2 transform -translate-x-1/2"
+                      >
+                        <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium">
+                          ✓ Background Removed
+                        </span>
+                      </motion.div>
+                    </motion.div>
+                  )}
+                </div>
+              </div>
+
+              {/* Info */}
+              <div className="space-y-6">
+                <h3 className="text-2xl font-bold text-gray-900">
+                  Professional Results
+                </h3>
+                
+                <ul className="space-y-3">
+                  {[
+                    'Preserves hair details',
+                    'Clean, precise edges',
+                    'Works with all skin tones',
+                    'Instant processing'
+                  ].map((feature) => (
+                    <li key={feature} className="flex items-center gap-3">
+                      <div className="w-2 h-2 bg-purple-500 rounded-full" />
+                      <span className="text-gray-700">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex gap-4">
+                  <Button
+                    onClick={handleDemo}
+                    disabled={isProcessing}
+                    className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white"
+                  >
+                    {isProcessing ? 'Processing...' : 'Try Demo'}
+                  </Button>
+                  
+                  <Button
+                    variant="outline"
+                    asChild
+                  >
+                    <a href="/extract?mode=portrait">
+                      Start Removing
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  )
+}

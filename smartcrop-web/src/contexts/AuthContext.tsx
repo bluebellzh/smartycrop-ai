@@ -57,6 +57,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkAuth()
   }, [router])
 
+  // Reload user data after OAuth login
+  useEffect(() => {
+    const handleOAuthCallback = async () => {
+      if (window.location.pathname.includes('/auth/') && user === null && !isLoading) {
+        const token = localStorage.getItem('access_token')
+        if (token) {
+          try {
+            apiClient.setToken(token)
+            const userData = await apiClient.getCurrentUser()
+            setUser(userData)
+          } catch (error) {
+            console.error('Failed to load user after OAuth:', error)
+          }
+        }
+      }
+    }
+
+    handleOAuthCallback()
+  }, [user, isLoading])
+
   const login = async (email: string, password: string) => {
     const response = await apiClient.login(email, password)
     setUser(response.user)
