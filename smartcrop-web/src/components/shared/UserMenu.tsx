@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -37,7 +38,26 @@ export function UserMenu() {
         >
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-semibold shadow-lg">
+              {user.avatar_url ? (
+                <div className="relative h-10 w-10">
+                  <Image
+                    src={user.avatar_url}
+                    alt={user.full_name || user.email}
+                    fill
+                    className="rounded-full object-cover shadow-lg"
+                    onError={(e) => {
+                      // Hide the image and show the fallback
+                      const imgElement = e.target as HTMLImageElement;
+                      imgElement.style.display = 'none';
+                      const fallback = imgElement.parentElement?.nextElementSibling;
+                      if (fallback) {
+                        fallback.classList.remove('hidden');
+                      }
+                    }}
+                  />
+                </div>
+              ) : null}
+              <div className={`${user.avatar_url ? 'hidden' : ''} h-10 w-10 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-semibold shadow-lg`}>
                 {user.full_name?.[0] || user.email[0].toUpperCase()}
               </div>
               <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 bg-green-400 rounded-full border-2 border-white shadow-sm"></div>
@@ -65,7 +85,25 @@ export function UserMenu() {
       <DropdownMenuContent align="end" className="w-64 p-2 bg-white/95 backdrop-blur-md border border-gray-200/60 shadow-2xl rounded-2xl">
         <div className="px-3 py-2 mb-2">
           <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-xs font-semibold">
+            {user.avatar_url ? (
+              <div className="relative h-8 w-8">
+                <Image
+                  src={user.avatar_url}
+                  alt={user.full_name || user.email}
+                  fill
+                  className="rounded-full object-cover"
+                  onError={(e) => {
+                    const imgElement = e.target as HTMLImageElement;
+                    imgElement.style.display = 'none';
+                    const fallback = imgElement.parentElement?.nextElementSibling;
+                    if (fallback) {
+                      fallback.classList.remove('hidden');
+                    }
+                  }}
+                />
+              </div>
+            ) : null}
+            <div className={`${user.avatar_url ? 'hidden' : ''} h-8 w-8 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-xs font-semibold`}>
               {user.full_name?.[0] || user.email[0].toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">

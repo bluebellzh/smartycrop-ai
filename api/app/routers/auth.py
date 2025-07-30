@@ -214,7 +214,7 @@ async def logout(response: Response):
 
 # OAuth endpoints
 
-@router.get("/oauth/google", response_model=OAuthInitiateResponse)
+@router.get("/oauth/google")
 async def google_oauth_initiate(
     redirect_uri: Optional[str] = None,
     db: AsyncSession = Depends(get_db)
@@ -245,10 +245,8 @@ async def google_oauth_initiate(
         f"&prompt=consent"
     )
     
-    return OAuthInitiateResponse(
-        redirect_url=google_auth_url,
-        state=state
-    )
+    # Redirect directly to Google
+    return RedirectResponse(url=google_auth_url)
 
 
 @router.get("/oauth/google/callback")
@@ -307,6 +305,13 @@ async def google_oauth_callback(
             )
         
         user_info = user_response.json()
+        
+        # Log the Google user info for debugging
+        logger.info("Google OAuth user info received", 
+                   email=user_info.get("email"),
+                   name=user_info.get("name"),
+                   picture=user_info.get("picture"),
+                   has_picture=bool(user_info.get("picture")))
     
     # Find or create user
     stmt = select(User).where(
@@ -330,7 +335,7 @@ async def google_oauth_callback(
             auth_provider=AuthProvider.GOOGLE,
             auth_provider_id=user_info["id"],
             email_verified=True,
-            points_balance=3,
+            points_balance=settings.signup_bonus_credits,
             status=UserStatus.ACTIVE,
             role="user"
         )
@@ -358,7 +363,7 @@ async def google_oauth_callback(
     )
 
 
-@router.get("/oauth/facebook", response_model=OAuthInitiateResponse)
+@router.get("/oauth/facebook")
 async def facebook_oauth_initiate(
     redirect_uri: Optional[str] = None,
     db: AsyncSession = Depends(get_db)
@@ -386,10 +391,8 @@ async def facebook_oauth_initiate(
         f"&scope=email,public_profile"
     )
     
-    return OAuthInitiateResponse(
-        redirect_url=facebook_auth_url,
-        state=state
-    )
+    # Redirect directly to Facebook
+    return RedirectResponse(url=facebook_auth_url)
 
 
 @router.post("/oauth/apple", response_model=AuthTokenResponse)
@@ -497,7 +500,7 @@ async def apple_oauth_authenticate(
                 auth_provider=AuthProvider.APPLE,
                 auth_provider_id=apple_user_id,
                 email_verified=email_verified,
-                points_balance=3,
+                points_balance=settings.signup_bonus_credits,
                 status=UserStatus.ACTIVE,
                 role="user"
             )
@@ -628,7 +631,7 @@ async def facebook_oauth_callback(
             auth_provider=AuthProvider.FACEBOOK,
             auth_provider_id=user_info["id"],
             email_verified=True,
-            points_balance=3,
+            points_balance=settings.signup_bonus_credits,
             status=UserStatus.ACTIVE,
             role="user"
         )
