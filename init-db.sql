@@ -1,6 +1,9 @@
 -- SmartyCrop Database Schema
--- This is the consolidated schema that includes all migrations up to version 004
--- Last updated: 2025-07-29
+-- This is the consolidated schema that includes all migrations up to version 006
+-- Last updated: 2025-07-31
+
+-- Set timezone to EST (Eastern Standard Time)
+SET TIME ZONE 'America/New_York';
 
 -- Enable extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -29,9 +32,9 @@ CREATE TABLE IF NOT EXISTS api_keys (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     key_hash VARCHAR(100) UNIQUE NOT NULL,
     name VARCHAR(100) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    last_used_at TIMESTAMP,
-    expires_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used_at TIMESTAMP WITH TIME ZONE,
+    expires_at TIMESTAMP WITH TIME ZONE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     rate_limit INTEGER DEFAULT 100,
     total_requests INTEGER DEFAULT 0,
@@ -55,10 +58,10 @@ CREATE TABLE IF NOT EXISTS users (
     subscription_id UUID,
     settings JSONB DEFAULT '{}',
     preferences JSONB DEFAULT '{}',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    last_login_at TIMESTAMP,
-    deleted_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at TIMESTAMP WITH TIME ZONE,
+    deleted_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT check_auth_provider CHECK (
         (auth_provider = 'email' AND password_hash IS NOT NULL) OR 
         (auth_provider IN ('google', 'apple', 'facebook') AND auth_provider_id IS NOT NULL)
@@ -81,9 +84,9 @@ CREATE TABLE IF NOT EXISTS extraction_jobs (
     processed_file_key VARCHAR(500),
     watermarked BOOLEAN DEFAULT FALSE,
     points_used INTEGER DEFAULT 0,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    started_at TIMESTAMP,
-    completed_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at TIMESTAMP WITH TIME ZONE,
+    completed_at TIMESTAMP WITH TIME ZONE,
     
     -- Legacy columns for backward compatibility
     image_url VARCHAR(1000),
@@ -115,11 +118,11 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     stripe_customer_id VARCHAR(255),
     points_per_period INTEGER NOT NULL,
     points_remaining INTEGER NOT NULL,
-    current_period_start TIMESTAMP NOT NULL,
-    current_period_end TIMESTAMP NOT NULL,
-    cancelled_at TIMESTAMP,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    current_period_start TIMESTAMP WITH TIME ZONE NOT NULL,
+    current_period_end TIMESTAMP WITH TIME ZONE NOT NULL,
+    cancelled_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Add foreign key for user subscription
@@ -141,7 +144,7 @@ CREATE TABLE IF NOT EXISTS points_transactions (
     stripe_payment_intent_id VARCHAR(255),
     description TEXT,
     transaction_metadata JSONB DEFAULT '{}',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Create payments table
@@ -156,8 +159,8 @@ CREATE TABLE IF NOT EXISTS payments (
     stripe_payment_method_id VARCHAR(255),
     product_type VARCHAR(50),
     product_details JSONB DEFAULT '{}',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    completed_at TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMP WITH TIME ZONE
 );
 
 -- Create webhook_deliveries table
@@ -169,8 +172,8 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
     attempt INTEGER DEFAULT 1,
     status_code INTEGER,
     response_body VARCHAR(1000),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    delivered_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    delivered_at TIMESTAMP WITH TIME ZONE,
     success BOOLEAN DEFAULT FALSE
 );
 
@@ -180,7 +183,7 @@ CREATE TABLE IF NOT EXISTS user_api_keys (
     api_key_id UUID NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
     is_primary BOOLEAN DEFAULT FALSE,
     permissions JSONB DEFAULT '["extract"]',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, api_key_id)
 );
 
@@ -190,8 +193,18 @@ CREATE TABLE IF NOT EXISTS oauth_states (
     provider VARCHAR(50) NOT NULL,
     redirect_uri TEXT,
     oauth_metadata JSONB DEFAULT '{}',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    expires_at TIMESTAMP NOT NULL
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Create email_verification_tokens table
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token VARCHAR(255) UNIQUE NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    used_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Create watermark_configs table
@@ -205,8 +218,8 @@ CREATE TABLE IF NOT EXISTS watermark_configs (
     font_color VARCHAR(7) DEFAULT '#CCCCCC',
     opacity NUMERIC(3, 2) DEFAULT 0.3,
     rotation NUMERIC(5, 2) DEFAULT -45,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Create email_logs table
@@ -217,7 +230,7 @@ CREATE TABLE IF NOT EXISTS email_logs (
     message_id VARCHAR(255),
     status VARCHAR(20) NOT NULL,
     error_message TEXT,
-    sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    sent_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Create indexes for performance
@@ -243,6 +256,9 @@ CREATE INDEX idx_payments_status ON payments(status);
 CREATE INDEX idx_payments_stripe_id ON payments(stripe_payment_intent_id);
 CREATE INDEX idx_webhook_job ON webhook_deliveries(job_id, created_at);
 CREATE INDEX idx_oauth_states_expires_at ON oauth_states(expires_at);
+CREATE INDEX idx_email_verification_token ON email_verification_tokens(token);
+CREATE INDEX idx_email_verification_expires ON email_verification_tokens(expires_at);
+CREATE INDEX idx_email_verification_user_id ON email_verification_tokens(user_id);
 CREATE INDEX idx_email_logs_sent_at ON email_logs(sent_at);
 CREATE INDEX idx_email_logs_status ON email_logs(status);
 CREATE INDEX idx_email_logs_to_email ON email_logs(to_email);

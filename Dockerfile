@@ -37,7 +37,6 @@ COPY perfect-icon-extractor.py ./
 
 # Copy database migrations
 COPY migrations/ ./migrations/
-COPY init-db-v6.sql ./migrations/
 
 # Create directories for data
 RUN mkdir -p /tmp/icon-extractor

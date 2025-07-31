@@ -30,6 +30,8 @@ from app.models.schemas import (
     UserResponse,
     RefreshTokenRequest,
     EmailVerificationRequest,
+    ResendVerificationRequest,
+    VerificationStatusResponse,
     ForgotPasswordRequest,
     ResetPasswordRequest,
     OAuthInitiateResponse,
@@ -37,6 +39,9 @@ from app.models.schemas import (
     AppleIDAuthRequest
 )
 from app.services.email import send_verification_email, send_password_reset_email
+from app.services.email_service import EmailService
+from app.services.email_verification import EmailVerificationService
+from app.core.auth import get_current_user
 
 logger = structlog.get_logger()
 settings = get_settings()
@@ -84,8 +89,23 @@ async def register(
                 detail=str(e)
             )
     
+    # Initialize email services
+    email_service = EmailService(
+        smtp_host=settings.smtp_host,
+        smtp_port=settings.smtp_port,
+        smtp_user=settings.smtp_user,
+        smtp_password=settings.smtp_password,
+        from_email=settings.smtp_from_address,
+        from_name=settings.smtp_from_name,
+        use_tls=settings.smtp_use_tls
+    )
+    verification_service = EmailVerificationService(email_service)
+    
     # Send verification email
-    await send_verification_email(user.email, user.id)
+    await verification_service.send_verification_email(user, db)
+    
+    # Commit the transaction to save the verification token
+    await db.commit()
     
     # Create tokens
     tokens = create_user_tokens(user)
@@ -659,16 +679,123 @@ async def facebook_oauth_callback(
 
 
 
-@router.post("/verify-email")
-async def verify_email(
-    request: EmailVerificationRequest,
+@router.post("/verify-email/{token}")
+async def verify_email_with_token(
+    token: str,
     db: AsyncSession = Depends(get_db)
 ):
-    """Verify email address"""
-    # TODO: Implement email verification token validation
-    # This requires a token generation and storage system
+    """Verify email address with token"""
+    # Initialize email services
+    email_service = EmailService(
+        smtp_host=settings.smtp_host,
+        smtp_port=settings.smtp_port,
+        smtp_user=settings.smtp_user,
+        smtp_password=settings.smtp_password,
+        from_email=settings.smtp_from_address,
+        from_name=settings.smtp_from_name,
+        use_tls=settings.smtp_use_tls
+    )
+    verification_service = EmailVerificationService(email_service)
     
-    return {"message": "Email verified successfully"}
+    # Verify the token
+    user = await verification_service.verify_token(token, db)
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification token"
+        )
+    
+    # Create tokens for auto-login
+    tokens = create_user_tokens(user)
+    
+    # Convert user to response format
+    user_dict = {
+        "id": str(user.id),
+        "email": user.email,
+        "email_verified": user.email_verified,
+        "full_name": user.full_name,
+        "avatar_url": user.avatar_url,
+        "auth_provider": user.auth_provider.value if hasattr(user.auth_provider, 'value') else user.auth_provider,
+        "status": user.status.value if hasattr(user.status, 'value') else user.status,
+        "role": user.role,
+        "points_balance": user.points_balance,
+        "created_at": user.created_at,
+        "last_login_at": user.last_login_at
+    }
+    
+    return AuthTokenResponse(
+        access_token=tokens["access_token"],
+        refresh_token=tokens["refresh_token"],
+        user=UserResponse.model_validate(user_dict)
+    )
+
+
+@router.post("/resend-verification")
+async def resend_verification_email(
+    request: ResendVerificationRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """Resend verification email"""
+    # Find user by email
+    stmt = select(User).where(User.email == request.email)
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        # Don't reveal if email exists
+        return {"message": "If the email exists, a verification email has been sent", "next_allowed_at": None}
+    
+    if user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email is already verified"
+        )
+    
+    # Initialize email services
+    email_service = EmailService(
+        smtp_host=settings.smtp_host,
+        smtp_port=settings.smtp_port,
+        smtp_user=settings.smtp_user,
+        smtp_password=settings.smtp_password,
+        from_email=settings.smtp_from_address,
+        from_name=settings.smtp_from_name,
+        use_tls=settings.smtp_use_tls
+    )
+    verification_service = EmailVerificationService(email_service)
+    
+    # Check rate limit
+    can_resend, next_allowed = await verification_service.can_resend_email(request.email, db)
+    
+    if not can_resend:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many resend attempts. Please try again later.",
+            headers={"X-Next-Allowed-At": next_allowed.isoformat() if next_allowed else ""}
+        )
+    
+    # Record attempt and send email
+    await verification_service.record_resend_attempt(request.email)
+    success = await verification_service.send_verification_email(user, db)
+    
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to send verification email. Please try again later."
+        )
+    
+    return {"message": "Verification email sent", "next_allowed_at": None}
+
+
+@router.get("/verification-status", response_model=VerificationStatusResponse)
+async def check_verification_status(
+    current_user: User = Depends(get_current_user)
+):
+    """Check email verification status of current user"""
+    return VerificationStatusResponse(
+        email_verified=current_user.email_verified,
+        email=current_user.email
+    )
 
 
 @router.post("/forgot-password")
