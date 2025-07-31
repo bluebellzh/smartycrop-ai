@@ -3,7 +3,7 @@ User management endpoints
 """
 from datetime import datetime, timedelta
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, func, and_
 import sqlalchemy as sa
@@ -36,11 +36,23 @@ from app.models.schemas import (
     ApiKeyCreateRequest,
     ApiKeyResponse,
     ApiKeyCreateResponse,
-    UserUsageStats
+    UserUsageStats,
+    PaymentStatus
 )
+from app.core.stripe_config import StripeConfig
+from app.services.stripe_service import StripeService
+from app.middleware.rate_limit import RateLimitMiddleware
 
 logger = structlog.get_logger()
 router = APIRouter(prefix="/users", tags=["users"])
+
+# Initialize Stripe service
+try:
+    stripe_config = StripeConfig()
+    stripe_service = StripeService(stripe_config)
+except Exception as e:
+    logger.error(f"Failed to initialize Stripe service: {str(e)}")
+    stripe_service = None
 
 
 @router.get("/me", response_model=UserProfileResponse)
@@ -535,51 +547,93 @@ async def delete_user_account(
 async def purchase_points(
     request: PointsPurchaseRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    req: Request = None,
+    idempotency_key: Optional[str] = Header(None, alias="X-Idempotency-Key")
 ):
-    """Create a payment intent for points purchase"""
-    # Point pricing: 1 point = $0.10 USD
-    point_price = 0.10
-    amount = request.points_amount * point_price
+    """Create a payment intent for points purchase with Stripe integration"""
+    if not stripe_service:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment service is not available"
+        )
     
-    # For now, return a mock payment intent
-    # In production, this would integrate with Stripe
-    payment_intent_id = f"pi_mock_{current_user.id}_{datetime.utcnow().timestamp()}"
-    client_secret = f"{payment_intent_id}_secret"
+    # Map points amount to package type
+    package_mapping = {
+        10: "small",
+        50: "medium", 
+        100: "large"
+    }
     
-    # Create a pending payment record
-    payment = Payment(
-        user_id=current_user.id,
-        type="points",
-        amount=amount,
-        currency="USD",
-        status="pending",
-        product_type=f"points_{request.points_amount}",
-        product_details={
-            "quantity": request.points_amount,
-            "payment_intent_id": payment_intent_id,
-            "point_price": point_price,
-            "requested_points": request.points_amount
-        }
-    )
+    package_type = package_mapping.get(request.points_amount)
+    if not package_type:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid points amount. Available options: {list(package_mapping.keys())}"
+        )
     
-    db.add(payment)
-    await db.commit()
+    # Expected prices in cents
+    expected_prices = {
+        "small": 999,    # $9.99
+        "medium": 3999,  # $39.99
+        "large": 7999    # $79.99
+    }
     
-    logger.info(
-        "Points purchase initiated",
-        user_id=str(current_user.id),
-        points=request.points_amount,
-        amount=amount
-    )
+    amount_cents = expected_prices[package_type]
     
-    return PaymentIntentResponse(
-        payment_intent_id=payment_intent_id,
-        client_secret=client_secret,
-        amount=amount,
-        currency="USD",
-        status="requires_payment_method"
-    )
+    # Get client IP and user agent for security
+    client_ip = None
+    user_agent = None
+    if req:
+        if hasattr(req.state, "client_ip"):
+            client_ip = req.state.client_ip
+        if hasattr(req.state, "user_agent"):
+            user_agent = req.state.user_agent
+    
+    try:
+        # Convert AsyncSession to sync Session for Stripe service
+        # Note: In production, you might want to refactor StripeService to support async
+        from sqlalchemy.orm import Session
+        sync_db = Session(bind=db.bind.sync_engine)
+        
+        # Get the user from sync session
+        sync_user = sync_db.query(User).filter(User.id == current_user.id).first()
+        
+        result = await stripe_service.create_payment_intent(
+            user=sync_user,
+            amount_cents=amount_cents,
+            points=request.points_amount,
+            package_type=package_type,
+            db=sync_db,
+            client_ip=client_ip,
+            user_agent=user_agent
+        )
+        
+        sync_db.close()
+        
+        logger.info(
+            "Stripe payment intent created",
+            user_id=str(current_user.id),
+            package_type=package_type,
+            amount_cents=amount_cents
+        )
+        
+        return PaymentIntentResponse(
+            payment_intent_id=result["payment_id"],
+            client_secret=result["client_secret"],
+            amount=result["amount"] / 100,  # Convert cents to dollars
+            currency=result["currency"],
+            status="requires_payment_method"
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating payment intent: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create payment intent"
+        )
 
 
 @router.post("/me/subscribe", response_model=PaymentIntentResponse)

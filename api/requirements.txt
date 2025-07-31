@@ -64,6 +64,10 @@ requests>=2.31.0
 urllib3>=2.0.0
 click>=8.1.2,<9.0  # Compatible with celery
 
+# === Payment Processing ===
+stripe==7.4.0
+cryptography==41.0.7  # For webhook signature verification
+
 # === Optional Performance (lightweight) ===
 # Excluding numba and lpips to reduce build time
 joblib>=1.3.0  # For parallel processing

@@ -12,9 +12,11 @@ import structlog
 
 from app.core.config import get_settings
 from app.core.logging import setup_logging
-from app.routers import extractions, health, batch, storage, monitoring, stateless_background, auth, users, admin
+from app.routers import extractions, health, batch, storage, monitoring, stateless_background, auth, users, admin, webhooks
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
+from app.middleware.payment_security import PaymentSecurityMiddleware
+from app.core.stripe_config import StripeConfig
 
 # Setup logging
 setup_logging()
@@ -40,12 +42,17 @@ async def lifespan(app: FastAPI):
 
 
 # Create FastAPI app
+# Disable docs in production for security
+docs_url = None if settings.environment == "production" else "/api/docs"
+redoc_url = None if settings.environment == "production" else "/api/redoc"
+openapi_url = None if settings.environment == "production" else "/api/openapi.json"
+
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url=docs_url,
+    redoc_url=redoc_url,
+    openapi_url=openapi_url,
     lifespan=lifespan,
 )
 
@@ -87,6 +94,18 @@ app.add_middleware(
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+# Add rate limiting middleware
+if settings.rate_limit_enabled:
+    from app.middleware.rate_limit import IPRateLimitMiddleware
+    app.add_middleware(IPRateLimitMiddleware)
+
+# Add payment security middleware
+try:
+    stripe_config = StripeConfig()
+    app.add_middleware(PaymentSecurityMiddleware, config=stripe_config)
+except Exception as e:
+    logger.warning(f"Payment security middleware not loaded: {str(e)}")
+
 # Include routers
 app.include_router(health.router, prefix=settings.api_v1_prefix, tags=["health"])
 
@@ -108,6 +127,9 @@ app.include_router(users.router, prefix=settings.api_v1_prefix, tags=["users"])
 
 # Admin management router
 app.include_router(admin.router, tags=["admin"])
+
+# Webhook routers (no auth required)
+app.include_router(webhooks.router, prefix=settings.api_v1_prefix, tags=["webhooks"])
 
 # Mount Prometheus metrics
 if settings.prometheus_enabled:

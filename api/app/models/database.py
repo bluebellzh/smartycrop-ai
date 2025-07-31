@@ -275,6 +275,9 @@ class User(Base):
     points_balance = Column(Integer, default=3, nullable=False)
     subscription_id = Column(UUID(as_uuid=True), ForeignKey('subscriptions.id'), nullable=True)
     
+    # Stripe
+    stripe_customer_id = Column(String(255), nullable=True, index=True)
+    
     # Settings
     settings = Column(JSON, default=dict)
     preferences = Column(JSON, default=dict)
@@ -351,6 +354,7 @@ class PointsTransaction(Base):
     # Transaction details
     type = Column(String(20), nullable=False)  # 'purchase', 'subscription', 'usage', 'refund', 'bonus'
     amount = Column(Integer, nullable=False)  # positive for credit, negative for debit
+    balance_before = Column(Integer, nullable=True)
     balance_after = Column(Integer, nullable=False)
     
     # Reference
@@ -364,6 +368,7 @@ class PointsTransaction(Base):
     
     description = Column(Text, nullable=True)
     transaction_metadata = Column(JSON, default=dict)
+    metadata = Column(JSON, default=dict)  # Additional metadata field
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     
@@ -392,14 +397,21 @@ class Payment(Base):
     # Stripe
     stripe_payment_intent_id = Column(String(255), unique=True, nullable=True)
     stripe_payment_method_id = Column(String(255), nullable=True)
+    stripe_event_id = Column(String(255), nullable=True, unique=True)
     
     # What was purchased
     product_type = Column(String(50), nullable=True)  # 'points_10', 'subscription_monthly'
     product_details = Column(JSON, default=dict, nullable=True)  # Changed from product_quantity
     
-    # Metadata - Not in database yet
-    # payment_metadata = Column(JSON, default=dict)
-    # error_message = Column(Text, nullable=True)
+    # Security fields
+    ip_address = Column(String(45), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    risk_score = Column(Float, nullable=True)
+    
+    # Metadata
+    payment_metadata = Column(JSON, default=dict)
+    metadata = Column(JSON, default=dict)
+    error_message = Column(Text, nullable=True)
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     completed_at = Column(DateTime, nullable=True)
@@ -445,6 +457,34 @@ class OAuthState(Base):
     )
 
 
+class PaymentSecurityEvent(Base):
+    """Payment security events for fraud tracking"""
+    
+    __tablename__ = "payment_security_events"
+    
+    id = Column(Integer, primary_key=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
+    event_type = Column(String(50), nullable=False)  # 'velocity_limit', 'price_manipulation', 'suspicious_pattern'
+    severity = Column(String(20), nullable=False)  # 'low', 'medium', 'high', 'critical'
+    details = Column(JSON, nullable=False)
+    ip_address = Column(String(45), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    resolved = Column(Boolean, default=False)
+    resolved_at = Column(DateTime, nullable=True)
+    resolved_by = Column(UUID(as_uuid=True), nullable=True)
+    resolution_notes = Column(Text, nullable=True)
+    
+    # Relationships
+    user = relationship("User", backref="security_events")
+    
+    __table_args__ = (
+        Index('idx_payment_security_events_user_id', 'user_id'),
+        Index('idx_payment_security_events_event_type', 'event_type'),
+        Index('idx_payment_security_events_created_at', 'created_at'),
+    )
+
+
 class WatermarkConfig(Base):
     """Simplified watermark configuration"""
     
@@ -483,4 +523,26 @@ class EmailLog(Base):
         Index('idx_email_logs_sent_at', 'sent_at'),
         Index('idx_email_logs_status', 'status'),
         Index('idx_email_logs_to_email', 'to_email'),
+    )
+
+
+class EmailVerificationToken(Base):
+    """Email verification tokens for user registration"""
+    
+    __tablename__ = "email_verification_tokens"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    token = Column(String(255), unique=True, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    
+    # Relationships
+    user = relationship("User", backref="verification_tokens")
+    
+    __table_args__ = (
+        Index('idx_email_verification_token', 'token'),
+        Index('idx_email_verification_expires', 'expires_at'),
+        Index('idx_email_verification_user_id', 'user_id'),
     )
