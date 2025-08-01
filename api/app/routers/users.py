@@ -40,8 +40,8 @@ from app.models.schemas import (
     PaymentStatus
 )
 from app.core.stripe_config import StripeConfig
+from app.core.pricing_config import pricing_config
 from app.services.stripe_service import StripeService
-from app.middleware.rate_limit import RateLimitMiddleware
 
 logger = structlog.get_logger()
 router = APIRouter(prefix="/users", tags=["users"])
@@ -558,12 +558,8 @@ async def purchase_points(
             detail="Payment service is not available"
         )
     
-    # Map points amount to package type
-    package_mapping = {
-        10: "small",
-        50: "medium", 
-        100: "large"
-    }
+    # Get package mapping from configuration
+    package_mapping = pricing_config.get_package_mapping()
     
     package_type = package_mapping.get(request.points_amount)
     if not package_type:
@@ -572,12 +568,8 @@ async def purchase_points(
             detail=f"Invalid points amount. Available options: {list(package_mapping.keys())}"
         )
     
-    # Expected prices in cents
-    expected_prices = {
-        "small": 999,    # $9.99
-        "medium": 3999,  # $39.99
-        "large": 7999    # $79.99
-    }
+    # Get expected prices from configuration
+    expected_prices = pricing_config.get_price_mapping()
     
     amount_cents = expected_prices[package_type]
     
@@ -591,25 +583,16 @@ async def purchase_points(
             user_agent = req.state.user_agent
     
     try:
-        # Convert AsyncSession to sync Session for Stripe service
-        # Note: In production, you might want to refactor StripeService to support async
-        from sqlalchemy.orm import Session
-        sync_db = Session(bind=db.bind.sync_engine)
-        
-        # Get the user from sync session
-        sync_user = sync_db.query(User).filter(User.id == current_user.id).first()
-        
+        # Use the async session directly since StripeService now supports it
         result = await stripe_service.create_payment_intent(
-            user=sync_user,
+            user=current_user,
             amount_cents=amount_cents,
             points=request.points_amount,
             package_type=package_type,
-            db=sync_db,
+            db=db,
             client_ip=client_ip,
             user_agent=user_agent
         )
-        
-        sync_db.close()
         
         logger.info(
             "Stripe payment intent created",

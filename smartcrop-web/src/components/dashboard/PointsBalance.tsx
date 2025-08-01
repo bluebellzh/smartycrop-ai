@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react'
 import { User, PointsTransaction, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { POINTS_PACKAGES, HOW_POINTS_WORK, formatCurrency } from '@/lib/pricing-config'
+import { usePricing, HOW_POINTS_WORK, formatCurrency } from '@/hooks/usePricing'
 import { toast } from '@/lib/toast'
-import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
+import { PaymentDialog } from '@/components/payment/PaymentDialog'
 import { Star, ArrowDown, CreditCard, Gift, BarChart3, Coins, Activity } from 'lucide-react'
 
 interface PointsBalanceProps {
@@ -18,11 +18,14 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
   const [purchasing, setPurchasing] = useState<Record<number, boolean>>({})
   const [transactions, setTransactions] = useState<PointsTransaction[]>([])
   const [loadingTransactions, setLoadingTransactions] = useState(true)
-  const [confirmDialog, setConfirmDialog] = useState<{
+  const [paymentDialog, setPaymentDialog] = useState<{
     open: boolean
     points: number
     price: number
   }>({ open: false, points: 0, price: 0 })
+  
+  // Use dynamic pricing from API
+  const { packages, loading: loadingPricing, error: pricingError } = usePricing()
 
   // Fetch recent transactions
   useEffect(() => {
@@ -41,50 +44,23 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
 
 
   const handlePurchase = async (points: number, price: number) => {
-    setConfirmDialog({ open: true, points, price })
+    setPaymentDialog({ open: true, points, price })
   }
 
-  const confirmPurchase = async () => {
-    const { points } = confirmDialog
-    setPurchasing(prev => ({ ...prev, [points]: true }))
+  const handlePaymentSuccess = async () => {
+    // Give the backend a moment to process the payment
+    await new Promise(resolve => setTimeout(resolve, 1000))
     
-    try {
-      // Create payment intent
-      const paymentIntent = await apiClient.purchasePoints(points)
-      
-      // For demo purposes, immediately complete the payment
-      // In production, this would integrate with Stripe
-      await apiClient.completePayment(paymentIntent.payment_intent_id)
-      
-      // Success! Refresh user data
-      await onUpdate()
-      
-      // Show success message
-      toast.success(`Successfully purchased ${points} points! Your new balance is ${user.points_balance + points} points.`)
-    } catch (error) {
-      console.error('Purchase failed:', error)
-      console.error('Error details:', {
-        name: error instanceof Error ? error.name : 'Unknown',
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-        error: error
-      })
-      
-      const errorMessage = error instanceof Error ? error.message : String(error)
-      
-      // Check for specific error types
-      if (errorMessage.includes('Network error') || errorMessage.includes('Failed to fetch')) {
-        toast.error('Network error: Unable to connect to the server. Please check if the API is running on http://localhost:8000')
-      } else if (errorMessage.includes('expired')) {
-        toast.error('Your session has expired. Please sign in again.')
-        window.location.href = '/login'
-      } else {
-        toast.error(`Failed to purchase points: ${errorMessage}`)
-      }
-    } finally {
-      setPurchasing(prev => ({ ...prev, [points]: false }))
-      setConfirmDialog({ open: false, points: 0, price: 0 })
-    }
+    // Refresh user data to get updated balance
+    await onUpdate()
+    
+    // The PaymentDialog will handle showing success message
+    setPurchasing({})
+  }
+
+  const handlePaymentClose = () => {
+    setPaymentDialog({ open: false, points: 0, price: 0 })
+    setPurchasing({})
   }
 
   return (
@@ -111,8 +87,19 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
             ➕ Buy More Points
           </h4>
           <div className="grid grid-cols-1 gap-3">
-            {POINTS_PACKAGES.map((pkg) => (
-              <div key={pkg.points} className="relative">
+            {loadingPricing ? (
+              <div className="animate-pulse space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-16 bg-gray-200 rounded-lg"></div>
+                ))}
+              </div>
+            ) : pricingError ? (
+              <div className="text-red-600 text-sm p-4 bg-red-50 rounded-lg">
+                Failed to load pricing: {pricingError}
+              </div>
+            ) : (
+              packages.map((pkg) => (
+              <div key={pkg.id} className="relative">
                 {pkg.popular && (
                   <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium flex items-center">
                     <Star className="h-3 w-3 mr-1 fill-white" />
@@ -150,7 +137,8 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
                   )}
                 </Button>
               </div>
-            ))}
+            ))
+            )}
           </div>
         </div>
 
@@ -226,15 +214,13 @@ export function PointsBalance({ user, onUpdate }: PointsBalanceProps) {
       </CardContent>
     </Card>
 
-    {/* Purchase Confirmation Dialog */}
-    <ConfirmationDialog
-      open={confirmDialog.open}
-      onOpenChange={(open) => !open && setConfirmDialog({ open: false, points: 0, price: 0 })}
-      title="Confirm Purchase"
-      description={`Purchase ${confirmDialog.points} points for ${formatCurrency(confirmDialog.price)}? Your balance will be: ${user.points_balance + confirmDialog.points} points`}
-      confirmText="Purchase"
-      cancelText="Cancel"
-      onConfirm={confirmPurchase}
+    {/* Payment Dialog */}
+    <PaymentDialog
+      open={paymentDialog.open}
+      onClose={handlePaymentClose}
+      points={paymentDialog.points}
+      price={paymentDialog.price}
+      onSuccess={handlePaymentSuccess}
     />
     </>
   )

@@ -124,6 +124,9 @@ app.include_router(stateless_background.router, prefix=settings.api_v1_prefix, t
 # User management routers
 app.include_router(auth.router, prefix=settings.api_v1_prefix, tags=["authentication"])
 app.include_router(users.router, prefix=settings.api_v1_prefix, tags=["users"])
+# Pricing router
+from app.routers import pricing
+app.include_router(pricing.router, prefix=settings.api_v1_prefix, tags=["pricing"])
 
 # Admin management router
 app.include_router(admin.router, tags=["admin"])

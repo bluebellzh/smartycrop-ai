@@ -2,16 +2,19 @@
 import stripe
 import logging
 from typing import Dict, Optional, Any, List
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 import hmac
 import json
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func
 
 from ..core.stripe_config import StripeConfig
-from ..models.database import Payment, Subscription, PointsTransaction, User
-from ..models.schemas import PaymentStatus, SubscriptionStatus
+from ..core.pricing_config import pricing_config
+from ..models.database import Payment, Subscription, PointsTransaction, User, PaymentStatus
+from ..models.schemas import SubscriptionStatus
 
 logger = logging.getLogger(__name__)
 
@@ -37,17 +40,17 @@ class StripeService:
             security_logger.setLevel(logging.INFO)
         return security_logger
         
-    def _generate_idempotency_key(self, user_id: int, action: str) -> str:
+    def _generate_idempotency_key(self, user_id: Any, action: str) -> str:
         """Generate idempotency key for Stripe operations"""
         timestamp = int(datetime.utcnow().timestamp())
-        raw = f"{user_id}:{action}:{timestamp}"
+        raw = f"{str(user_id)}:{action}:{timestamp}"
         return hashlib.sha256(raw.encode()).hexdigest()
     
-    def _log_payment_event(self, event_type: str, user_id: int, details: Dict[str, Any]) -> None:
+    def _log_payment_event(self, event_type: str, user_id: Any, details: Dict[str, Any]) -> None:
         """Log payment events for security audit"""
         self._security_logger.info(json.dumps({
             "event": event_type,
-            "user_id": user_id,
+            "user_id": str(user_id),
             "timestamp": datetime.utcnow().isoformat(),
             "details": details
         }))
@@ -64,15 +67,26 @@ class StripeService:
                 # Verify customer still exists in Stripe
                 try:
                     customer = stripe.Customer.retrieve(user.stripe_customer_id)
-                    if not customer.deleted:
+                    # Check if customer exists and is not deleted
+                    if hasattr(customer, 'deleted') and customer.deleted:
+                        logger.warning(f"Customer {user.stripe_customer_id} is deleted for user {user.id}")
+                        # Clear the deleted customer ID
+                        user.stripe_customer_id = None
+                        await db.commit()
+                    else:
                         return customer.id
-                except stripe.error.InvalidRequestError:
-                    logger.warning(f"Invalid customer ID for user {user.id}")
+                except stripe.error.InvalidRequestError as e:
+                    logger.warning(f"Invalid customer ID for user {user.id}: {str(e)}")
+                    # Clear invalid customer ID
+                    user.stripe_customer_id = None
+                    await db.commit()
+                except Exception as e:
+                    logger.warning(f"Error retrieving customer for user {user.id}: {str(e)}")
             
             # Create new customer with metadata for security tracking
             customer = stripe.Customer.create(
                 email=user.email,
-                name=user.name,
+                name=user.full_name or user.email,  # Use full_name if available, otherwise email
                 metadata={
                     "user_id": str(user.id),
                     "created_at": datetime.utcnow().isoformat(),
@@ -83,7 +97,7 @@ class StripeService:
             
             # Update user with customer ID
             user.stripe_customer_id = customer.id
-            db.commit()
+            await db.commit()
             
             self._log_payment_event("customer_created", user.id, {
                 "stripe_customer_id": customer.id
@@ -105,18 +119,14 @@ class StripeService:
         amount_cents: int,
         points: int,
         package_type: str,
-        db: Session,
+        db: AsyncSession,
         client_ip: Optional[str] = None,
         user_agent: Optional[str] = None
     ) -> Dict[str, Any]:
         """Create payment intent with comprehensive security"""
         try:
-            # Validate amount matches expected package price
-            expected_prices = {
-                "small": 999,    # $9.99
-                "medium": 3999,  # $39.99
-                "large": 7999    # $79.99
-            }
+            # Validate amount matches expected package price from configuration
+            expected_prices = pricing_config.get_price_mapping()
             
             if package_type not in expected_prices:
                 self._log_payment_event("invalid_package_type", user.id, {
@@ -146,6 +156,7 @@ class StripeService:
             # Create payment record first (for audit trail)
             payment = Payment(
                 user_id=user.id,
+                type="points",  # Required field for payment type
                 amount=amount_cents / 100,  # Store as decimal
                 currency="usd",
                 status=PaymentStatus.PENDING,
@@ -159,7 +170,7 @@ class StripeService:
                 }
             )
             db.add(payment)
-            db.commit()
+            await db.commit()
             
             # Get Stripe price ID
             price_id = self.config.get_price_id_for_package(package_type)
@@ -184,7 +195,7 @@ class StripeService:
                     }
                 },
                 # Prevent duplicate charges
-                "idempotency_key": self._generate_idempotency_key(user.id, f"payment_{payment.id}"),
+                "idempotency_key": self._generate_idempotency_key(user.id, f"payment_{str(payment.id)}"),
                 # Automatic confirmation disabled for security review
                 "confirm": False,
                 # Statement descriptor
@@ -200,10 +211,10 @@ class StripeService:
             
             # Update payment with Stripe ID
             payment.stripe_payment_intent_id = intent.id
-            db.commit()
+            await db.commit()
             
             self._log_payment_event("payment_intent_created", user.id, {
-                "payment_id": payment.id,
+                "payment_id": str(payment.id),
                 "stripe_payment_intent_id": intent.id,
                 "amount": amount_cents,
                 "package_type": package_type
@@ -213,7 +224,7 @@ class StripeService:
             
             return {
                 "client_secret": intent.client_secret,
-                "payment_id": payment.id,
+                "payment_id": str(payment.id),
                 "amount": amount_cents,
                 "currency": "usd"
             }
@@ -237,15 +248,16 @@ class StripeService:
             })
             raise HTTPException(status_code=400, detail="Payment processing failed")
     
-    async def _check_velocity_limits(self, user_id: int, db: Session) -> int:
+    async def _check_velocity_limits(self, user_id: int, db: AsyncSession) -> int:
         """Check payment velocity for fraud prevention"""
         # Count payment attempts in last hour
-        one_hour_ago = datetime.utcnow().replace(hour=datetime.utcnow().hour - 1)
-        count = db.query(Payment).filter(
+        one_hour_ago = datetime.utcnow() - timedelta(hours=1)
+        stmt = select(func.count(Payment.id)).where(
             Payment.user_id == user_id,
             Payment.created_at >= one_hour_ago
-        ).count()
-        return count
+        )
+        result = await db.execute(stmt)
+        return result.scalar() or 0
     
     async def verify_webhook_signature(
         self,
@@ -286,22 +298,24 @@ class StripeService:
         self,
         payment_intent_id: str,
         stripe_event_id: str,
-        db: Session
+        db: AsyncSession
     ) -> None:
         """Handle successful payment with transaction integrity"""
         try:
             # Check for duplicate webhook processing
-            existing = db.query(Payment).filter(
-                Payment.stripe_event_id == stripe_event_id
-            ).first()
+            result = await db.execute(
+                select(Payment).where(Payment.stripe_event_id == stripe_event_id)
+            )
+            existing = result.scalar_one_or_none()
             if existing:
                 logger.info(f"Webhook {stripe_event_id} already processed")
                 return
             
             # Retrieve payment from database
-            payment = db.query(Payment).filter(
-                Payment.stripe_payment_intent_id == payment_intent_id
-            ).first()
+            result = await db.execute(
+                select(Payment).where(Payment.stripe_payment_intent_id == payment_intent_id)
+            )
+            payment = result.scalar_one_or_none()
             
             if not payment:
                 logger.error(f"Payment not found for intent {payment_intent_id}")
@@ -312,7 +326,7 @@ class StripeService:
             
             # Prevent double processing
             if payment.status == PaymentStatus.SUCCEEDED:
-                logger.info(f"Payment {payment.id} already processed")
+                logger.info(f"Payment {str(payment.id)} already processed")
                 return
             
             # Verify payment intent in Stripe
@@ -338,44 +352,50 @@ class StripeService:
                 
                 # Add points to user
                 points = payment.product_details.get("points", 0)
-                user = payment.user
+                # Fetch user to ensure we have the latest data
+                result = await db.execute(
+                    select(User).where(User.id == payment.user_id)
+                )
+                user = result.scalar_one()
                 old_balance = user.points_balance
                 user.points_balance += points
                 
                 # Create points transaction for audit
                 points_tx = PointsTransaction(
                     user_id=user.id,
-                    points=points,
-                    transaction_type="purchase",
+                    type="purchase",
+                    amount=points,  # Use amount instead of points
                     description=f"Purchased {points} points - {payment.product_details.get('package', 'unknown')} package",
                     reference_type="payment",
-                    reference_id=payment.id,
+                    reference_id=payment.id,  # Use UUID directly, not string
                     balance_before=old_balance,
                     balance_after=user.points_balance,
-                    metadata={
-                        "stripe_payment_intent_id": payment_intent_id,
+                    payment_amount=payment.amount,
+                    currency=payment.currency.lower(),
+                    stripe_payment_intent_id=payment_intent_id,
+                    transaction_metadata={
                         "package_type": payment.product_details.get("package"),
                         "stripe_event_id": stripe_event_id
                     }
                 )
                 db.add(points_tx)
                 
-                db.commit()
+                await db.commit()
                 
                 self._log_payment_event("payment_succeeded", user.id, {
-                    "payment_id": payment.id,
+                    "payment_id": str(payment.id),
                     "points_added": points,
                     "new_balance": user.points_balance
                 })
                 
-                logger.info(f"Successfully processed payment {payment.id} for user {user.id}")
+                logger.info(f"Successfully processed payment {str(payment.id)} for user {str(user.id)}")
                 
             except Exception as e:
-                db.rollback()
+                await db.rollback()
                 logger.error(f"Error processing payment: {str(e)}")
                 self._log_payment_event("payment_processing_error", payment.user_id, {
                     "error": str(e),
-                    "payment_id": payment.id
+                    "payment_id": str(payment.id)
                 })
                 raise
                 
@@ -388,13 +408,14 @@ class StripeService:
         payment_intent_id: str,
         stripe_event_id: str,
         failure_reason: str,
-        db: Session
+        db: AsyncSession
     ) -> None:
         """Handle failed payment"""
         try:
-            payment = db.query(Payment).filter(
-                Payment.stripe_payment_intent_id == payment_intent_id
-            ).first()
+            result = await db.execute(
+                select(Payment).where(Payment.stripe_payment_intent_id == payment_intent_id)
+            )
+            payment = result.scalar_one_or_none()
             
             if not payment:
                 logger.error(f"Payment not found for failed intent {payment_intent_id}")
@@ -407,22 +428,22 @@ class StripeService:
             payment.metadata["failure_reason"] = failure_reason
             payment.metadata["failed_at"] = datetime.utcnow().isoformat()
             
-            db.commit()
+            await db.commit()
             
             self._log_payment_event("payment_failed", payment.user_id, {
-                "payment_id": payment.id,
+                "payment_id": str(payment.id),
                 "reason": failure_reason
             })
             
         except Exception as e:
             logger.error(f"Error handling payment failure: {str(e)}")
-            db.rollback()
+            await db.rollback()
     
     async def create_subscription(
         self,
         user: User,
         plan_type: str,  # "monthly" or "annual"
-        db: Session,
+        db: AsyncSession,
         payment_method_id: Optional[str] = None
     ) -> Dict[str, Any]:
         """Create a subscription with security checks"""
@@ -512,17 +533,19 @@ class StripeService:
         self,
         subscription_id: int,
         user_id: int,
-        db: Session,
+        db: AsyncSession,
         at_period_end: bool = True
     ) -> None:
         """Cancel a subscription with security verification"""
         try:
             # Get subscription and verify ownership
-            subscription = db.query(Subscription).filter(
+            stmt = select(Subscription).where(
                 Subscription.id == subscription_id,
                 Subscription.user_id == user_id,
                 Subscription.status == SubscriptionStatus.ACTIVE
-            ).first()
+            )
+            result = await db.execute(stmt)
+            subscription = result.scalar_one_or_none()
             
             if not subscription:
                 raise HTTPException(status_code=404, detail="Active subscription not found")
