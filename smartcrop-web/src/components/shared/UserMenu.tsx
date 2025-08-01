@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { User, CreditCard, LogOut, Settings, Sparkles, Shield, BarChart3 } from 'lucide-react'
+import { User, CreditCard, LogOut, Sparkles, Shield } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 
 export function UserMenu() {
@@ -128,7 +128,7 @@ export function UserMenu() {
           </div>
         </DropdownMenuItem>
         
-        <DropdownMenuItem onClick={() => router.push('/dashboard/points')} className="rounded-xl mb-1 hover:bg-purple-50 focus:bg-purple-50 transition-colors">
+        <DropdownMenuItem onClick={() => router.push('/pricing')} className="rounded-xl mb-1 hover:bg-purple-50 focus:bg-purple-50 transition-colors">
           <div className="flex items-center gap-3 w-full py-1">
             <div className="h-8 w-8 rounded-lg bg-purple-100 flex items-center justify-center">
               <CreditCard className="h-4 w-4 text-purple-600" />
@@ -139,24 +139,6 @@ export function UserMenu() {
             <div className="bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-xs px-2 py-1 rounded-full font-semibold">
               {user.points_balance}
             </div>
-          </div>
-        </DropdownMenuItem>
-        
-        <DropdownMenuItem onClick={() => router.push('/analytics')} className="rounded-xl mb-1 hover:bg-green-50 focus:bg-green-50 transition-colors">
-          <div className="flex items-center gap-3 w-full py-1">
-            <div className="h-8 w-8 rounded-lg bg-green-100 flex items-center justify-center">
-              <BarChart3 className="h-4 w-4 text-green-600" />
-            </div>
-            <span className="font-medium">Analytics</span>
-          </div>
-        </DropdownMenuItem>
-        
-        <DropdownMenuItem onClick={() => router.push('/settings')} className="rounded-xl mb-1 hover:bg-gray-50 focus:bg-gray-50 transition-colors">
-          <div className="flex items-center gap-3 w-full py-1">
-            <div className="h-8 w-8 rounded-lg bg-gray-100 flex items-center justify-center">
-              <Settings className="h-4 w-4 text-gray-600" />
-            </div>
-            <span className="font-medium">Settings</span>
           </div>
         </DropdownMenuItem>
         
