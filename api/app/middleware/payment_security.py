@@ -23,12 +23,19 @@ class PaymentSecurityMiddleware(BaseHTTPMiddleware):
         self._suspicious_ips: Set[str] = set()
         
     async def dispatch(self, request: Request, call_next) -> Response:
-        # Only apply to payment-related endpoints
-        is_payment_endpoint = any(path in request.url.path for path in [
-            "/payments", "/subscribe", "/purchase-points", "/webhooks/stripe"
-        ])
+        # Only apply to payment-related endpoints that modify data
+        is_payment_write_endpoint = any(path in request.url.path for path in [
+            "/subscribe", "/purchase-points", "/webhooks/stripe"
+        ]) and request.method in ["POST", "PUT", "DELETE"]
         
-        if not is_payment_endpoint:
+        # For read-only payment endpoints, pass through without security checks
+        is_payment_read_endpoint = ("/payments" in request.url.path or "/points" in request.url.path) and request.method == "GET"
+        
+        if not is_payment_write_endpoint and not is_payment_read_endpoint:
+            return await call_next(request)
+        
+        # For read endpoints, just pass through
+        if is_payment_read_endpoint:
             return await call_next(request)
         
         # Security checks for payment endpoints
@@ -93,9 +100,8 @@ class PaymentSecurityMiddleware(BaseHTTPMiddleware):
             raise
         except Exception as e:
             logger.error(f"Payment security middleware error: {str(e)}")
-            # Log suspicious activity
-            if hasattr(request.state, "client_ip"):
-                self._mark_suspicious_ip(request.state.client_ip)
+            # Don't mark IP as suspicious for general errors
+            # Only mark suspicious for specific security violations
             raise HTTPException(status_code=500, detail="Security check failed")
     
     def _get_client_ip(self, request: Request) -> str:

@@ -468,6 +468,17 @@ class EmailVerificationRequest(BaseModel):
     token: str
 
 
+class ResendVerificationRequest(BaseModel):
+    """Resend verification email request"""
+    email: EmailStr
+
+
+class VerificationStatusResponse(BaseModel):
+    """Email verification status response"""
+    email_verified: bool
+    email: str
+
+
 class ForgotPasswordRequest(BaseModel):
     """Forgot password request"""
     email: EmailStr
@@ -594,7 +605,7 @@ class SubscriptionResponse(BaseModel):
     """Subscription response"""
     id: uuid.UUID
     plan_id: str
-    status: SubscriptionStatus
+    status: str
     points_per_period: int
     points_remaining: int
     current_period_start: datetime
@@ -664,7 +675,7 @@ class PaymentResponse(BaseModel):
     type: str
     amount: Decimal
     currency: str
-    status: PaymentStatus
+    status: str
     product_type: str
     created_at: datetime
     completed_at: Optional[datetime] = None

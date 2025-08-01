@@ -29,10 +29,11 @@ export function LoginPage() {
     try {
       if (isLogin) {
         await login(formData.email, formData.password)
+        // Redirect is handled by AuthContext based on verification status
       } else {
         await register(formData.email, formData.password, formData.fullName)
+        // User will be redirected to verification page
       }
-      router.push('/extract')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
@@ -41,7 +42,7 @@ export function LoginPage() {
   }
 
   const handleOAuth = (provider: 'google' | 'facebook') => {
-    const redirectUri = encodeURIComponent(window.location.origin + '/auth/callback')
+    const redirectUri = encodeURIComponent(window.location.origin + `/auth/${provider}/callback`)
     window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/auth/oauth/${provider}?redirect_uri=${redirectUri}`
   }
 
@@ -74,7 +75,7 @@ export function LoginPage() {
             <p className="text-gray-600 mt-2">
               {isLogin 
                 ? 'Sign in to continue processing images' 
-                : 'Get 3 free credits when you sign up'}
+                : 'Get 10 free credits after email verification'}
             </p>
           </div>
 

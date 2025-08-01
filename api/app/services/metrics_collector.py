@@ -130,10 +130,6 @@ class MetricsCollector:
                         1 if ai_models.portrait_model is not None else 0
                     )
                 
-                if hasattr(ai_models, 'modnet_model'):
-                    ai_model_loaded.labels(model_name='modnet').set(
-                        1 if ai_models.modnet_model is not None else 0
-                    )
                 
             except Exception as e:
                 logger.error(f"Error collecting AI model metrics: {str(e)}")

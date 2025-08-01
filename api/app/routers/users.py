@@ -19,7 +19,7 @@ from app.core.auth import (
 from app.core.dependencies import get_db
 from app.models.database import (
     User, Subscription, PointsTransaction, Payment, 
-    ApiKey, UserApiKey, ExtractionJob, SubscriptionStatus
+    ApiKey, UserApiKey, ExtractionJob, SubscriptionStatus, PaymentStatus
 )
 from app.models.schemas import (
     UserProfileResponse,
@@ -226,7 +226,7 @@ async def get_user_subscription(
     return SubscriptionResponse(
         id=str(subscription.id),
         plan_id=subscription.plan_id,
-        status=subscription.status,
+        status=subscription.status.value if hasattr(subscription.status, 'value') else subscription.status,
         points_per_period=subscription.points_per_period,
         points_remaining=subscription.points_remaining,
         current_period_start=subscription.current_period_start,
@@ -256,25 +256,25 @@ async def get_payment_history(
     
     # Calculate total spent
     total_stmt = (
-        select(func.sum(Payment.amount))
+        select(func.sum(func.cast(Payment.amount, sa.Float)))
         .where(
             and_(
                 Payment.user_id == current_user.id,
-                Payment.status == "completed"
+                Payment.status == "succeeded"
             )
         )
     )
     total_result = await db.execute(total_stmt)
-    total_spent = total_result.scalar() or 0
+    total_spent = float(total_result.scalar() or 0)
     
     return PaymentHistoryResponse(
         payments=[
             PaymentResponse(
                 id=str(p.id),
                 type=p.type,
-                amount=p.amount,
+                amount=float(p.amount),
                 currency=p.currency,
-                status=p.status,
+                status=p.status.value if hasattr(p.status, 'value') else p.status,
                 product_type=p.product_type,
                 created_at=p.created_at,
                 completed_at=p.completed_at

@@ -104,15 +104,6 @@ class AIModelManager:
                 lambda: new_session(settings.portrait_model)
             )
             
-            # Load additional models if enabled
-            if settings.enable_modnet:
-                try:
-                    logger.info("Loading ModNet model...")
-                    # ModNet would be loaded here if available
-                    # For now, we'll use the same rembg models
-                    pass
-                except Exception as e:
-                    logger.warning(f"ModNet not available: {e}")
             
             self.model_loaded = True
             logger.info("AI models loaded successfully")
@@ -134,15 +125,6 @@ class AIModelManager:
             logger.info(f"Loading portrait model: {settings.portrait_model}")
             self.models['portrait'] = new_session(settings.portrait_model)
             
-            # Load additional models if enabled
-            if settings.enable_modnet:
-                try:
-                    logger.info("Loading ModNet model...")
-                    # ModNet would be loaded here if available
-                    # For now, we'll use the same rembg models
-                    pass
-                except Exception as e:
-                    logger.warning(f"ModNet not available: {e}")
             
             self.model_loaded = True
             logger.info("AI models loaded successfully")
@@ -224,7 +206,6 @@ class AIModelManager:
                 "enable_ai_models": settings.enable_ai_models,
                 "rembg_model": settings.rembg_model,
                 "portrait_model": settings.portrait_model,
-                "enable_modnet": settings.enable_modnet,
                 "models_path": settings.ai_models_path
             }
         }

@@ -28,13 +28,7 @@ export async function fetchPointsPackages(): Promise<PointsPackage[]> {
   }
 
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/pricing/points-packages`)
-    
-    if (!response.ok) {
-      throw new Error(`Failed to fetch pricing: ${response.status}`)
-    }
-    
-    const data = await response.json()
+    const data = await apiClient.request<{ packages: PointsPackage[] }>('/pricing/points-packages')
     cachedPricing = data.packages
     return data.packages
   } catch (error) {
@@ -54,13 +48,7 @@ export async function fetchPointsPackages(): Promise<PointsPackage[]> {
 
 export async function fetchPricingConfig(): Promise<PricingConfig> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/pricing/config`)
-    
-    if (!response.ok) {
-      throw new Error(`Failed to fetch pricing config: ${response.status}`)
-    }
-    
-    return await response.json()
+    return await apiClient.request<PricingConfig>('/pricing/config')
   } catch (error) {
     console.error('Failed to fetch pricing config from API, using fallback:', error)
     

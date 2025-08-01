@@ -15,30 +15,70 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true)
-        setError(null)
-        
-        // Fetch both transactions and payments in parallel
-        const [transactionsRes, paymentsRes] = await Promise.all([
-          apiClient.getPointsHistory(),
-          apiClient.getPaymentHistory()
-        ])
-        
-        setTransactions(transactionsRes.transactions)
-        setPayments(paymentsRes.payments)
-      } catch (error: any) {
-        console.error('Failed to fetch transaction history:', error)
-        setError(error.message || 'Failed to load transaction history')
-      } finally {
-        setLoading(false)
+  const fetchData = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      // Ensure we have the latest token from storage
+      apiClient.refreshTokenFromStorage()
+      
+      // Force sync with localStorage
+      const storedToken = localStorage.getItem('access_token')
+      if (storedToken && storedToken !== apiClient.getToken()) {
+        apiClient.setToken(storedToken)
       }
+      
+      // Check if user is authenticated
+      const token = apiClient.getToken()
+      if (!token) {
+        setError('Please log in to view your transaction history.')
+        setLoading(false)
+        return
+      }
+      
+      // Fetch both transactions and payments in parallel
+      const [transactionsRes, paymentsRes] = await Promise.all([
+        apiClient.getPointsHistory(),
+        apiClient.getPaymentHistory()
+      ])
+      
+      setTransactions(transactionsRes.transactions || [])
+      setPayments(paymentsRes.payments || [])
+    } catch (error: any) {
+      console.error('Failed to fetch transaction history:', error)
+      
+      // Provide more helpful error messages
+      let errorMessage = 'Failed to load transaction history'
+      
+      if (error.message?.includes('Network error') || error.message?.includes('Failed to fetch')) {
+        errorMessage = 'Unable to connect to the server. Please ensure the backend API is running.'
+      } else if (error.message?.includes('Authentication required') || error.message?.includes('401') || error.message?.includes('Unauthorized')) {
+        errorMessage = 'Please log in to view your transaction history.'
+      } else if (error.message?.includes('403') || error.message?.includes('Forbidden')) {
+        errorMessage = 'You do not have permission to view this data.'
+      } else if (error.message) {
+        errorMessage = error.message
+      }
+      
+      setError(errorMessage)
+    } finally {
+      setLoading(false)
     }
-    
-    fetchData()
-  }, [])
+  }
+
+  useEffect(() => {
+    // Ensure we have a user before fetching
+    if (user) {
+      // Small delay to ensure auth context has loaded
+      const timer = setTimeout(() => {
+        fetchData()
+      }, 200)  // Increased delay slightly
+      
+      return () => clearTimeout(timer)
+    }
+  }, [user])
+  
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -130,9 +170,57 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
   if (error) {
     return (
       <div className="text-center py-12">
-        <span className="text-6xl">😕</span>
-        <h3 className="text-lg font-medium text-gray-900 mt-4">Failed to load transactions</h3>
-        <p className="text-gray-600">{error}</p>
+        <div className="max-w-md mx-auto">
+          <div className="bg-red-50 rounded-lg p-6 border border-red-200">
+            <span className="text-6xl block mb-4">😕</span>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Failed to load transactions</h3>
+            <p className="text-gray-700 text-sm mb-4">{error}</p>
+            
+            {error.toLowerCase().includes('log in') && (
+              <div className="bg-blue-50 border border-blue-200 rounded p-3 mb-4">
+                <p className="text-sm text-blue-800">
+                  You need to be logged in to view your transaction history.
+                </p>
+                <button
+                  onClick={() => window.location.href = '/login'}
+                  className="mt-2 text-sm text-blue-700 underline hover:text-blue-800"
+                >
+                  Go to Login Page
+                </button>
+              </div>
+            )}
+            
+            {(error.toLowerCase().includes('server') || error.toLowerCase().includes('backend') || error.toLowerCase().includes('connect')) && !error.toLowerCase().includes('log in') && (
+              <div className="bg-yellow-50 border border-yellow-200 rounded p-3 mb-4 text-left">
+                <p className="text-sm text-yellow-800 font-medium mb-1">Backend Server Not Running?</p>
+                <p className="text-xs text-yellow-700">
+                  Make sure the API server is running on {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}
+                </p>
+                <pre className="text-xs bg-yellow-100 p-2 rounded mt-2 overflow-x-auto">
+                  <code>cd api && uvicorn app.main:app --reload</code>
+                </pre>
+              </div>
+            )}
+            
+            <div className="flex gap-3 justify-center">
+              <button
+                onClick={() => {
+                  setError(null)
+                  fetchData()
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+              >
+                Try Again
+              </button>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm font-medium"
+              >
+                Refresh Page
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     )
   }

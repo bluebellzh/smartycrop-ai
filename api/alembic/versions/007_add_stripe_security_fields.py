@@ -11,7 +11,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = '007_add_stripe_security_fields'
-down_revision = '006_add_email_verification_tokens'
+down_revision = '006_email_verification'
 branch_labels = None
 depends_on = None
 

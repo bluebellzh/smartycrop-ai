@@ -1,0 +1,135 @@
+name: E2E Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: smartycrop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      
+      mailhog:
+        image: mailhog/mailhog
+        ports:
+          - 1025:1025
+          - 8025:8025
+
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: smartcrop-web/package-lock.json
+    
+    - name: Install backend dependencies
+      run: |
+        cd api
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-asyncio httpx pytest-cov
+    
+    - name: Install frontend dependencies
+      run: |
+        cd smartcrop-web
+        npm ci
+        npx playwright install --with-deps
+    
+    - name: Run database migrations
+      env:
+        DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost/smartycrop_test
+      run: |
+        cd api
+        alembic upgrade head
+    
+    - name: Run backend E2E tests
+      env:
+        DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost/smartycrop_test
+        REDIS_URL: redis://localhost:6379/15
+        SMTP_HOST: localhost
+        SMTP_PORT: 1025
+        SMTP_FROM_ADDRESS: noreply@smartycrop.com
+        SMTP_FROM_NAME: SmartyCrop
+        SMTP_USE_TLS: false
+        SECRET_KEY: test-secret-key
+        FRONTEND_URL: http://localhost:3000
+      run: |
+        cd api
+        python -m pytest tests/e2e/test_email_validation_flow.py -v --tb=short --cov=app --cov-report=xml
+    
+    - name: Start backend server
+      env:
+        DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost/smartycrop_test
+        REDIS_URL: redis://localhost:6379/15
+        SMTP_HOST: localhost
+        SMTP_PORT: 1025
+        SMTP_FROM_ADDRESS: noreply@smartycrop.com
+        SMTP_FROM_NAME: SmartyCrop
+        SMTP_USE_TLS: false
+        SECRET_KEY: test-secret-key
+        FRONTEND_URL: http://localhost:3000
+      run: |
+        cd api
+        uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+        sleep 5
+    
+    - name: Run frontend E2E tests
+      env:
+        NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+      run: |
+        cd smartcrop-web
+        npm run build
+        npm start &
+        sleep 5
+        npx playwright test
+    
+    - name: Upload test artifacts
+      uses: actions/upload-artifact@v3
+      if: failure()
+      with:
+        name: test-artifacts
+        path: |
+          smartcrop-web/test-results/
+          smartcrop-web/playwright-report/
+          api/htmlcov/
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        files: ./api/coverage.xml
+        flags: backend
+        name: backend-coverage

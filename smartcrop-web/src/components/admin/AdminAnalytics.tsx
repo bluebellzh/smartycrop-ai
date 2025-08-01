@@ -52,6 +52,24 @@ interface SystemAnalytics {
     errorRate: number
     peakLoad: number
   }
+  paymentAnalytics?: {
+    successRate: number
+    failureRate: number
+    averageTransactionValue: number
+    churnRate: number
+    alerts: any[]
+  }
+  healthStatus?: {
+    overall_status: string
+    services: {
+      [key: string]: {
+        status: string
+        message: string
+        details?: any
+      }
+    }
+    last_check: string
+  }
 }
 
 export function AdminAnalytics() {
@@ -59,6 +77,8 @@ export function AdminAnalytics() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [timeRange, setTimeRange] = useState<'24h' | '7d' | '30d'>('7d')
+  const [paymentAnalytics, setPaymentAnalytics] = useState<any>(null)
+  const [alerts, setAlerts] = useState<any[]>([])
 
   useEffect(() => {
     fetchAnalytics()
@@ -70,9 +90,13 @@ export function AdminAnalytics() {
       
       // Try to fetch real data from API
       try {
-        const [dashboard, stats] = await Promise.all([
+        const [dashboard, stats, paymentRates, avgTransaction, churn, alertsData] = await Promise.all([
           apiClient.admin.getDashboard(),
-          apiClient.admin.getSystemStats()
+          apiClient.admin.getSystemStats(),
+          apiClient.admin.getPaymentSuccessRates({ days: timeRange === '24h' ? 1 : timeRange === '7d' ? 7 : 30 }),
+          apiClient.admin.getAverageTransactionValue({ days: timeRange === '24h' ? 1 : timeRange === '7d' ? 7 : 30 }),
+          apiClient.admin.getSubscriptionChurn({ months: 12 }),
+          apiClient.admin.getAnalyticsAlerts()
         ])
         
         // Transform API response to component format
@@ -100,10 +124,10 @@ export function AdminAnalytics() {
             queuedJobs: stats.queued_jobs || 0
           },
           revenueMetrics: {
-            totalRevenue: stats.total_revenue || 0,
+            totalRevenue: stats.revenue_total || 0,
             revenueToday: stats.revenue_today || 0,
             revenueThisMonth: stats.revenue_this_month || 0,
-            averageOrderValue: stats.average_order_value || 0,
+            averageOrderValue: avgTransaction?.overall?.average_value || 0,
             conversionRate: stats.conversion_rate || 0
           },
           performanceMetrics: {
@@ -111,10 +135,24 @@ export function AdminAnalytics() {
             uptime: 99.95,
             errorRate: stats.error_rate || 0.05,
             peakLoad: stats.peak_concurrent_users || 0
-          }
+          },
+          paymentAnalytics: {
+            successRate: paymentRates?.overall?.success_rate || 0,
+            failureRate: paymentRates?.overall?.failure_rate || 0,
+            averageTransactionValue: avgTransaction?.overall?.average_value || 0,
+            churnRate: churn?.current_metrics?.monthly_churn_rate || 0,
+            alerts: alertsData?.alerts || []
+          },
+          healthStatus: dashboard.system_health
         }
         
         setAnalytics(analyticsData)
+        setPaymentAnalytics({
+          successRates: paymentRates,
+          avgTransaction: avgTransaction,
+          churn: churn
+        })
+        setAlerts(alertsData?.alerts || [])
       } catch (apiError) {
         console.error('Failed to fetch real analytics, using mock data:', apiError)
         // Fall back to mock data
@@ -193,9 +231,14 @@ export function AdminAnalytics() {
         ['Total Revenue ($)', analytics.revenueMetrics.totalRevenue],
         ['Revenue Today ($)', analytics.revenueMetrics.revenueToday],
         ['Revenue This Month ($)', analytics.revenueMetrics.revenueThisMonth],
+        ['Average Order Value ($)', analytics.revenueMetrics.averageOrderValue],
         ['Average Response Time (ms)', analytics.performanceMetrics.averageResponseTime],
         ['Uptime (%)', analytics.performanceMetrics.uptime],
-        ['Error Rate (%)', analytics.performanceMetrics.errorRate]
+        ['Error Rate (%)', analytics.performanceMetrics.errorRate],
+        ['Payment Success Rate (%)', analytics.paymentAnalytics?.successRate || 0],
+        ['Payment Failure Rate (%)', analytics.paymentAnalytics?.failureRate || 0],
+        ['Average Transaction Value ($)', analytics.paymentAnalytics?.averageTransactionValue || 0],
+        ['Monthly Churn Rate (%)', analytics.paymentAnalytics?.churnRate || 0]
       ]
       
       const csvContent = csvData.map(row => row.join(',')).join('\n')
@@ -452,6 +495,251 @@ export function AdminAnalytics() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Service Health Status */}
+      {analytics?.healthStatus && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Service Health Status</CardTitle>
+            <CardDescription>Real-time status of all system services</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {Object.entries(analytics.healthStatus.services).map(([serviceName, serviceInfo]) => {
+                const statusColors = {
+                  healthy: 'text-green-600 bg-green-50 border-green-200',
+                  unhealthy: 'text-red-600 bg-red-50 border-red-200',
+                  degraded: 'text-yellow-600 bg-yellow-50 border-yellow-200',
+                  unknown: 'text-gray-600 bg-gray-50 border-gray-200',
+                  enabled: 'text-green-600 bg-green-50 border-green-200',
+                  disabled: 'text-gray-600 bg-gray-50 border-gray-200'
+                }
+                
+                const statusIcons = {
+                  healthy: <Activity className="h-4 w-4 text-green-600" />,
+                  unhealthy: <Activity className="h-4 w-4 text-red-600" />,
+                  degraded: <Activity className="h-4 w-4 text-yellow-600" />,
+                  unknown: <Activity className="h-4 w-4 text-gray-600" />,
+                  enabled: <Activity className="h-4 w-4 text-green-600" />,
+                  disabled: <Activity className="h-4 w-4 text-gray-600" />
+                }
+                
+                const status = serviceInfo.status
+                const colorClass = statusColors[status] || statusColors.unknown
+                const icon = statusIcons[status] || statusIcons.unknown
+                
+                return (
+                  <div key={serviceName} className={`p-4 rounded-lg border ${colorClass}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="text-sm font-semibold capitalize">
+                        {serviceName.replace(/_/g, ' ')}
+                      </h4>
+                      {icon}
+                    </div>
+                    <p className="text-xs mb-1">
+                      Status: <span className="font-medium">{status}</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {serviceInfo.message}
+                    </p>
+                    {serviceInfo.details && (
+                      <div className="mt-2 pt-2 border-t border-current/20">
+                        {serviceInfo.details.queue_depths && (
+                          <div className="text-xs">
+                            <span className="font-medium">Queue depths:</span>
+                            <ul className="mt-1 space-y-0.5">
+                              {Object.entries(serviceInfo.details.queue_depths).map(([queue, depth]) => (
+                                <li key={queue}>{queue}: {depth}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {serviceInfo.details.workers && (
+                          <div className="text-xs">
+                            <span className="font-medium">Active workers:</span>
+                            <ul className="mt-1 space-y-0.5">
+                              {serviceInfo.details.workers.map((worker, idx) => (
+                                <li key={idx}>{worker}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {serviceInfo.details.total_gb && (
+                          <div className="text-xs">
+                            <span className="font-medium">Storage:</span>
+                            <p>Total: {serviceInfo.details.total_gb} GB</p>
+                            <p>Used: {serviceInfo.details.used_gb} GB</p>
+                            <p>Free: {serviceInfo.details.free_gb} GB</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {serviceName === 'runware' && serviceInfo.api_key_configured !== undefined && (
+                      <p className="text-xs mt-1">
+                        API Key: {serviceInfo.api_key_configured ? '✓ Configured' : '✗ Not configured'}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="mt-4 pt-4 border-t">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-sm font-medium">Overall System Status: </span>
+                  <span className={`text-sm font-semibold ${
+                    analytics.healthStatus.overall_status === 'healthy' ? 'text-green-600' :
+                    analytics.healthStatus.overall_status === 'unhealthy' ? 'text-red-600' :
+                    'text-yellow-600'
+                  }`}>
+                    {analytics.healthStatus.overall_status.toUpperCase()}
+                  </span>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  Last checked: {new Date(analytics.healthStatus.last_check).toLocaleTimeString()}
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Payment Analytics */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Payment Analytics</CardTitle>
+          <CardDescription>Payment success rates, transaction values, and subscription metrics</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium">Payment Success Rate</span>
+                <span className={`text-lg font-semibold ${
+                  analytics?.paymentAnalytics?.successRate && analytics.paymentAnalytics.successRate >= 90 
+                    ? 'text-green-600' 
+                    : 'text-yellow-600'
+                }`}>
+                  {analytics?.paymentAnalytics?.successRate?.toFixed(1)}%
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                Failure rate: {analytics?.paymentAnalytics?.failureRate?.toFixed(1)}%
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium">Avg Transaction Value</span>
+                <span className="text-lg font-semibold">
+                  ${analytics?.paymentAnalytics?.averageTransactionValue?.toFixed(2) || '0.00'}
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                Per successful payment
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium">Monthly Churn Rate</span>
+                <span className={`text-lg font-semibold ${
+                  analytics?.paymentAnalytics?.churnRate && analytics.paymentAnalytics.churnRate <= 5 
+                    ? 'text-green-600' 
+                    : analytics?.paymentAnalytics?.churnRate && analytics.paymentAnalytics.churnRate <= 10
+                    ? 'text-yellow-600'
+                    : 'text-red-600'
+                }`}>
+                  {analytics?.paymentAnalytics?.churnRate?.toFixed(1)}%
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                Subscription cancellations
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium">Active Alerts</span>
+                <span className={`text-lg font-semibold ${
+                  alerts.length === 0 ? 'text-green-600' : 'text-red-600'
+                }`}>
+                  {alerts.length}
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {alerts.length > 0 ? 'Action required' : 'All metrics healthy'}
+              </div>
+            </div>
+          </div>
+
+          {/* Alerts Display */}
+          {alerts.length > 0 && (
+            <div className="mt-6 space-y-2">
+              <h4 className="text-sm font-semibold">Active Alerts</h4>
+              {alerts.map((alert, index) => (
+                <div 
+                  key={index} 
+                  className={`p-3 rounded-lg border ${
+                    alert.severity === 'high' 
+                      ? 'border-red-200 bg-red-50' 
+                      : 'border-yellow-200 bg-yellow-50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <p className={`text-sm font-medium ${
+                        alert.severity === 'high' ? 'text-red-800' : 'text-yellow-800'
+                      }`}>
+                        {alert.message}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Type: {alert.type.replace(/_/g, ' ')}
+                      </p>
+                    </div>
+                    {alert.severity === 'high' ? (
+                      <ArrowDown className="h-4 w-4 text-red-600 ml-2" />
+                    ) : (
+                      <ArrowDown className="h-4 w-4 text-yellow-600 ml-2" />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Payment Trend */}
+          {paymentAnalytics?.successRates?.trend_analysis && (
+            <div className="mt-6 p-4 bg-secondary rounded-lg">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Payment Success Trend</span>
+                <div className="flex items-center gap-2">
+                  {paymentAnalytics.successRates.trend_analysis.direction === 'improving' ? (
+                    <>
+                      <ArrowUp className="h-4 w-4 text-green-600" />
+                      <span className="text-sm text-green-600">
+                        +{paymentAnalytics.successRates.trend_analysis.percentage_change.toFixed(1)}%
+                      </span>
+                    </>
+                  ) : paymentAnalytics.successRates.trend_analysis.direction === 'declining' ? (
+                    <>
+                      <ArrowDown className="h-4 w-4 text-red-600" />
+                      <span className="text-sm text-red-600">
+                        {paymentAnalytics.successRates.trend_analysis.percentage_change.toFixed(1)}%
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Stable</span>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Compared to previous period
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

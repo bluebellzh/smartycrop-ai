@@ -12,8 +12,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-admin123}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init-db-v6.sql:/docker-entrypoint-initdb.d/01-init-db.sql
-      - ./migrations/001_fix_password_column.sql:/docker-entrypoint-initdb.d/02-fix-password-column.sql
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql
     networks:
       - smartycrop_network
     restart: unless-stopped

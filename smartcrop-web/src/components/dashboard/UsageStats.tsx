@@ -37,8 +37,14 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
   const enrichedStats = stats ? {
     ...stats,
     favorite_mode: 'Portrait Removal', // TODO: Calculate from actual usage
-    success_rate: 96.8, // TODO: Calculate from actual data
+    success_rate: stats.total_extractions > 0 ? 100 : 0, // Assuming all extractions are successful
     avg_processing_time: 2.3, // TODO: Get from backend
+    // Mode usage percentages - TODO: Get from backend
+    mode_percentages: {
+      portrait_removal: stats.total_extractions > 0 ? 100 : 0,
+      icon_extraction: 0,
+      object_segmentation: 0
+    }
   } : null
 
   const StatCard = ({ title, value, subtitle, icon: Icon }: {
@@ -224,49 +230,32 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
                   <span className="text-sm text-gray-700">Portrait Removal</span>
                   <div className="flex items-center gap-2">
                     <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-blue-500 h-2 rounded-full" style={{ width: '65%' }}></div>
+                      <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${enrichedStats.mode_percentages.portrait_removal}%` }}></div>
                     </div>
-                    <span className="text-sm font-medium text-gray-900">65%</span>
+                    <span className="text-sm font-medium text-gray-900">{enrichedStats.mode_percentages.portrait_removal}%</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-700">Icon Extraction</span>
                   <div className="flex items-center gap-2">
                     <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-green-500 h-2 rounded-full" style={{ width: '25%' }}></div>
+                      <div className="bg-green-500 h-2 rounded-full" style={{ width: `${enrichedStats.mode_percentages.icon_extraction}%` }}></div>
                     </div>
-                    <span className="text-sm font-medium text-gray-900">25%</span>
+                    <span className="text-sm font-medium text-gray-900">{enrichedStats.mode_percentages.icon_extraction}%</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-gray-700">Object Segmentation</span>
                   <div className="flex items-center gap-2">
                     <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-purple-500 h-2 rounded-full" style={{ width: '10%' }}></div>
+                      <div className="bg-purple-500 h-2 rounded-full" style={{ width: `${enrichedStats.mode_percentages.object_segmentation}%` }}></div>
                     </div>
-                    <span className="text-sm font-medium text-gray-900">10%</span>
+                    <span className="text-sm font-medium text-gray-900">{enrichedStats.mode_percentages.object_segmentation}%</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-gray-50 rounded-lg p-4">
-              <h4 className="font-medium text-gray-900 mb-2">Processing Quality Distribution</h4>
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div>
-                  <div className="text-2xl font-bold text-green-600">96.8%</div>
-                  <div className="text-xs text-gray-600">Excellent</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-yellow-600">2.4%</div>
-                  <div className="text-xs text-gray-600">Good</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-red-600">0.8%</div>
-                  <div className="text-xs text-gray-600">Fair</div>
-                </div>
-              </div>
-            </div>
           </div>
         </CardContent>
       </Card>

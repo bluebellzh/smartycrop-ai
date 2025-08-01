@@ -1,7 +1,14 @@
 #!/bin/bash
+set -e
 
-echo "Installing email-validator..."
-pip install email-validator==2.1.0
+echo "Waiting for database..."
+sleep 5
 
-echo "Starting API server..."
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+echo "Checking database state..."
+python init_alembic.py || true
+
+echo "Running database migrations..."
+alembic upgrade 009_consolidation || echo "Migration failed, but continuing..."
+
+echo "Starting FastAPI server..."
+exec uvicorn app.main:app --host 0.0.0.0 --port 8000

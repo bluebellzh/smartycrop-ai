@@ -150,6 +150,26 @@ api_key_rate_limit_exceeded_total = Counter(
     ['key_name']
 )
 
+# Runware API metrics
+runware_api_calls = Counter(
+    'runware_api_calls_total',
+    'Total Runware API calls',
+    ['status', 'model']
+)
+
+runware_api_cost = Counter(
+    'runware_api_cost_total',
+    'Total Runware API cost in cents',
+    ['model']
+)
+
+runware_processing_time = Histogram(
+    'runware_processing_time_seconds',
+    'Runware API processing time',
+    ['model'],
+    buckets=(0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0)
+)
+
 # System info
 system_info = Info(
     'system_info',

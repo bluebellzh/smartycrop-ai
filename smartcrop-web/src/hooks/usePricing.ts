@@ -13,47 +13,47 @@ export function usePricing() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    async function loadPricing() {
-      try {
-        setLoading(true)
-        const data = await fetchPointsPackages()
+  const loadPricing = async () => {
+    try {
+      setLoading(true)
+      const data = await fetchPointsPackages()
+      
+      // Calculate per-point price and savings
+      const packagesWithCalc: PointsPackageWithCalc[] = data.map((pkg, index) => {
+        const perPoint = pkg.price / pkg.points
         
-        // Calculate per-point price and savings
-        const packagesWithCalc: PointsPackageWithCalc[] = data.map((pkg, index) => {
-          const perPoint = pkg.price / pkg.points
-          
-          // Calculate savings for larger packages
-          let savings: string | undefined
-          if (index > 0 && data[0]) {
-            const basePerPoint = data[0].price / data[0].points
-            const savingsPercent = Math.round((1 - perPoint / basePerPoint) * 100)
-            if (savingsPercent > 0) {
-              savings = `${savingsPercent}% off`
-            }
+        // Calculate savings for larger packages
+        let savings: string | undefined
+        if (index > 0 && data[0]) {
+          const basePerPoint = data[0].price / data[0].points
+          const savingsPercent = Math.round((1 - perPoint / basePerPoint) * 100)
+          if (savingsPercent > 0) {
+            savings = `${savingsPercent}% off`
           }
-          
-          return {
-            ...pkg,
-            perPoint,
-            savings
-          }
-        })
+        }
         
-        setPackages(packagesWithCalc)
-        setError(null)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load pricing')
-        console.error('Failed to load pricing:', err)
-      } finally {
-        setLoading(false)
-      }
+        return {
+          ...pkg,
+          perPoint,
+          savings
+        }
+      })
+      
+      setPackages(packagesWithCalc)
+      setError(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load pricing')
+      console.error('Failed to load pricing:', err)
+    } finally {
+      setLoading(false)
     }
-    
+  }
+
+  useEffect(() => {
     loadPricing()
   }, [])
 
-  return { packages, loading, error, refetch: () => loadPricing }
+  return { packages, loading, error, refetch: loadPricing }
 }
 
 // How points work - this can remain static

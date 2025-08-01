@@ -7,7 +7,7 @@ A production-ready, AI-powered image processing platform featuring advanced icon
 ## 🚀 Live Demo
 
 - **Application**: https://app.smartcrop.ai
-- **API Documentation**: https://api.smartcrop.ai/docs
+- **API Documentation**: https://api.smartcrop.ai/docs (disabled in production for security)
 - **Admin Panel**: https://app.smartcrop.ai/admin (requires admin role)
 
 ## ✨ Latest Updates (v2.3.0)
@@ -573,6 +573,9 @@ vim .env
 
 **Key variables to update:**
 ```bash
+# Environment
+ENVIRONMENT=development  # Set to 'production' to disable API docs
+
 # Database
 DB_NAME=iconextractor
 DB_USER=postgres
@@ -596,6 +599,30 @@ S3_BUCKET_NAME=your-bucket
 S3_ACCESS_KEY_ID=your-access-key
 S3_SECRET_ACCESS_KEY=your-secret-key
 ```
+
+### 🔒 API Documentation Security
+
+**New in v2.3.0**: OpenAPI documentation endpoints are now disabled in production for enhanced security.
+
+**Security Features:**
+- OpenAPI JSON schema (`/api/openapi.json`) hidden in production
+- Swagger UI (`/api/docs`) disabled in production
+- ReDoc (`/api/redoc`) disabled in production
+- Prevents exposure of API structure to potential attackers
+
+**Configuration:**
+```bash
+# In your .env file:
+ENVIRONMENT=production  # Disables API docs
+ENVIRONMENT=development # Enables API docs (default)
+```
+
+**Access in Development:**
+- API Docs: http://localhost:8000/api/docs
+- ReDoc: http://localhost:8000/api/redoc
+- OpenAPI Schema: http://localhost:8000/api/openapi.json
+
+**Note**: This security measure prevents unauthorized access to your API structure in production while maintaining developer access in local environments.
 
 ---
 

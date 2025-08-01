@@ -109,13 +109,13 @@ class RateLimitMiddleware:
             return await call_next(request)
 
         # Skip rate limiting for health checks and static assets
-        if request.url.path in [
-            "/health",
-            "/metrics",
-            "/",
-            "/api/docs",
-            "/api/openapi.json",
-        ]:
+        allowed_paths = ["/health", "/metrics", "/"]
+        
+        # Allow docs only in non-production environments
+        if settings.environment != "production":
+            allowed_paths.extend(["/api/docs", "/api/openapi.json", "/api/redoc"])
+            
+        if request.url.path in allowed_paths:
             return await call_next(request)
 
         # Extract API key for rate limiting

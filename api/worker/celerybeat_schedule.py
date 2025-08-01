@@ -98,16 +98,28 @@ beat_schedule = {
             'queue': 'analytics',
             'priority': 3
         }
+    },
+    
+    # Check analytics alerts - runs every hour
+    'check-analytics-alerts': {
+        'task': 'check_analytics_alerts',
+        'schedule': crontab(minute=0),  # Every hour at minute 0
+        'options': {
+            'queue': 'analytics',
+            'priority': 8  # High priority for alerts
+        }
     }
 }
 
 # Task routing configuration
 task_routes = {
     'worker.tasks.analytics_cleanup.*': {'queue': 'analytics'},
+    'worker.tasks.analytics_alerts.*': {'queue': 'analytics'},
     'worker.tasks.cleanup.*': {'queue': 'cleanup'},
     'worker.tasks.extraction.*': {'queue': 'extraction'},
     'worker.tasks.background.*': {'queue': 'background'},
-    'worker.tasks.webhook.*': {'queue': 'webhook'}
+    'worker.tasks.webhook.*': {'queue': 'webhook'},
+    'check_analytics_alerts': {'queue': 'analytics'}
 }
 
 # Task time limits

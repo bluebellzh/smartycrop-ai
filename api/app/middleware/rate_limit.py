@@ -13,6 +13,7 @@ import structlog
 from app.core.config import get_settings
 
 logger = structlog.get_logger()
+settings = get_settings()
 
 
 class IPRateLimitMiddleware(BaseHTTPMiddleware):
@@ -33,7 +34,13 @@ class IPRateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         """Process request with rate limiting"""
         # Skip rate limiting for health checks and docs
-        if request.url.path in ["/health", "/docs", "/redoc", "/openapi.json"]:
+        allowed_paths = ["/health"]
+        
+        # Allow docs only in non-production environments
+        if settings.environment != "production":
+            allowed_paths.extend(["/docs", "/redoc", "/openapi.json", "/api/docs", "/api/redoc", "/api/openapi.json"])
+            
+        if request.url.path in allowed_paths:
             return await call_next(request)
         
         # Check if user is authenticated

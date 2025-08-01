@@ -1238,17 +1238,17 @@ export default function StepPage({ params }: StepPageProps) {
               const angle = gradientConfig.direction === 'vertical' ? '180deg' : 
                            gradientConfig.direction === 'horizontal' ? '90deg' : '45deg'
               backgroundStyle = {
-                background: `linear-gradient(${angle}, ${gradientConfig.start}, ${gradientConfig.end})`
+                backgroundImage: `linear-gradient(${angle}, ${gradientConfig.start}, ${gradientConfig.end})`
               }
               break
             case 'pattern':
               if (patternConfig.type === 'stripes') {
                 backgroundStyle = {
-                  background: `repeating-linear-gradient(45deg, ${patternConfig.color}, ${patternConfig.color} ${patternConfig.size}px, transparent ${patternConfig.size}px, transparent ${patternConfig.size * 2}px)`
+                  backgroundImage: `repeating-linear-gradient(45deg, ${patternConfig.color}, ${patternConfig.color} ${patternConfig.size}px, transparent ${patternConfig.size}px, transparent ${patternConfig.size * 2}px)`
                 }
               } else if (patternConfig.type === 'dots') {
                 backgroundStyle = {
-                  background: `radial-gradient(circle, ${patternConfig.color} 20%, transparent 20%), radial-gradient(circle, ${patternConfig.color} 20%, transparent 20%)`,
+                  backgroundImage: `radial-gradient(circle, ${patternConfig.color} 20%, transparent 20%), radial-gradient(circle, ${patternConfig.color} 20%, transparent 20%)`,
                   backgroundSize: `${patternConfig.size}px ${patternConfig.size}px`,
                   backgroundPosition: `0 0, ${patternConfig.size/2}px ${patternConfig.size/2}px`
                 }

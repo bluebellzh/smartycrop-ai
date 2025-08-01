@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  transpilePackages: ['@stripe/stripe-js', '@stripe/react-stripe-js'],
   images: {
     remotePatterns: [
       {

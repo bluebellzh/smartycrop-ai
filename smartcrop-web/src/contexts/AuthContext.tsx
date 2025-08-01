@@ -39,12 +39,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     const checkAuth = async () => {
       const token = localStorage.getItem('access_token')
+      
       if (token) {
         try {
           apiClient.setToken(token)
           const userData = await apiClient.getCurrentUser()
           setUser(userData)
-        } catch {
+        } catch (error) {
           // Invalid token, clear it
           localStorage.removeItem('access_token')
           localStorage.removeItem('refresh_token')
@@ -81,12 +82,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await apiClient.login(email, password)
     setUser(response.user)
     localStorage.setItem('refresh_token', response.refresh_token)
+    
+    // Check if email is verified
+    if (!response.user.email_verified) {
+      // Store email for verification page
+      sessionStorage.setItem('verification_email', response.user.email)
+      router.push('/verify-email')
+    } else {
+      // Email is verified, redirect to dashboard
+      router.push('/dashboard')
+    }
   }
 
   const register = async (email: string, password: string, fullName: string) => {
     const response = await apiClient.register(email, password, fullName)
     setUser(response.user)
     localStorage.setItem('refresh_token', response.refresh_token)
+    
+    // Email verification is always required for new registrations
+    sessionStorage.setItem('verification_email', response.user.email)
+    router.push('/verify-email')
   }
 
   const logout = () => {

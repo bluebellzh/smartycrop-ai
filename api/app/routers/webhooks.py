@@ -1,9 +1,8 @@
 """
 Webhook endpoints for external services
 """
-from fastapi import APIRouter, Request, Header, HTTPException
+from fastapi import APIRouter, Request, Header, HTTPException, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
 import structlog
 
 from app.core.dependencies import get_db
@@ -51,9 +50,6 @@ async def stripe_webhook(
             event_id=event["id"]
         )
         
-        # Convert AsyncSession to sync Session for Stripe service
-        sync_db = Session(bind=db.bind.sync_engine)
-        
         try:
             # Handle different event types
             if event["type"] == "payment_intent.succeeded":
@@ -61,7 +57,7 @@ async def stripe_webhook(
                 await stripe_service.handle_payment_success(
                     payment_intent_id=payment_intent["id"],
                     stripe_event_id=event["id"],
-                    db=sync_db
+                    db=db
                 )
                 
             elif event["type"] == "payment_intent.payment_failed":
@@ -71,7 +67,7 @@ async def stripe_webhook(
                     payment_intent_id=payment_intent["id"],
                     stripe_event_id=event["id"],
                     failure_reason=failure_message,
-                    db=sync_db
+                    db=db
                 )
                 
             elif event["type"] == "invoice.payment_succeeded":
@@ -114,14 +110,9 @@ async def stripe_webhook(
             else:
                 logger.info(f"Unhandled webhook event type: {event['type']}")
             
-            sync_db.commit()
-            sync_db.close()
-            
             return {"status": "success", "event_id": event["id"]}
             
         except Exception as e:
-            sync_db.rollback()
-            sync_db.close()
             logger.error(f"Error processing webhook: {str(e)}")
             raise HTTPException(status_code=500, detail="Webhook processing failed")
             

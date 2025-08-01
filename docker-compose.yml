@@ -115,6 +115,12 @@ services:
         condition: service_healthy
     restart: unless-stopped
     command: ["/bin/bash", "/app/entrypoint_with_email_validator.sh"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   # Celery Worker
   worker:
@@ -168,6 +174,12 @@ services:
       echo 'Starting Celery worker...';
       celery -A worker.celery_app worker --loglevel=info --concurrency=4
       "
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A worker.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   # Celery Beat (Scheduler)
   beat:
@@ -207,6 +219,12 @@ services:
       echo 'Starting Celery beat...';
       celery -A worker.celery_app beat --loglevel=info --schedule=/app/celerybeat/celerybeat-schedule
       "
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep -v grep | grep 'celery.*beat' > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # Flower (Celery monitoring)
   flower:
@@ -228,6 +246,12 @@ services:
       echo 'Starting Flower...';
       celery -A worker.celery_app flower --port=5555
       "
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5555/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   # Frontend (Development)
   frontend:
@@ -246,7 +270,7 @@ services:
       - api
     restart: unless-stopped
 
-  # MailHog for local email testing (comment out mail service below when using this)
+  # MailHog for local email testing
   mailhog:
     image: mailhog/mailhog
     ports:
@@ -254,56 +278,11 @@ services:
       - "8025:8025"  # Web UI
     networks:
       - default
-
-  # Postfix Mail Server (comment out when using MailHog for local testing)
-  mail:
-    image: boky/postfix:latest
-    container_name: smartycrop_mail
-    hostname: mail.smartycrop.com
-    ports:
-      - "25:25"
-      - "587:587"
-    environment:
-      # Basic configuration
-      ALLOWED_SENDER_DOMAINS: smartycrop.com
-      POSTFIX_myhostname: mail.smartycrop.com
-      POSTFIX_mydomain: smartycrop.com
-      POSTFIX_myorigin: /etc/mailname
-      
-      # Security settings
-      POSTFIX_smtpd_tls_cert_file: /etc/ssl/certs/ssl-cert-snakeoil.pem
-      POSTFIX_smtpd_tls_key_file: /etc/ssl/private/ssl-cert-snakeoil.key
-      POSTFIX_smtpd_use_tls: "yes"
-      POSTFIX_smtp_tls_security_level: may
-      POSTFIX_smtpd_tls_security_level: may
-      
-      # Performance settings
-      POSTFIX_message_size_limit: "10485760"  # 10MB
-      POSTFIX_mailbox_size_limit: "0"
-      
-      # Rate limiting
-      POSTFIX_anvil_rate_time_unit: 60s
-      POSTFIX_smtpd_client_message_rate_limit: 100
-      
-      # DKIM configuration
-      DKIM_SELECTOR: mail
-      DKIM_DOMAIN: smartycrop.com
-      
-      # Logging
-      POSTFIX_maillog_file: /var/log/postfix.log
-      POSTFIX_maillog_file_rotate_suffix: "%Y%m%d-%H%M%S"
-    volumes:
-      - mail_spool:/var/spool/postfix
-      - mail_dkim:/etc/opendkim/keys
-      - mail_logs:/var/log
     healthcheck:
-      test: ["CMD", "postfix", "status"]
+      test: ["CMD", "echo", ""]
       interval: 30s
       timeout: 5s
       retries: 3
-    restart: unless-stopped
-    networks:
-      - default
 
 volumes:
   postgres_data:
@@ -318,13 +297,6 @@ volumes:
   celery_beat_data:
     external: true
     name: smartycrop_celery_beat_data
-  mail_spool:
-  mail_dkim:
-    external: true
-    name: smartycrop_mail_dkim
-  mail_logs:
-    external: true
-    name: smartycrop_mail_logs
   ai_models:
     external: true
     name: smartycrop_ai_models

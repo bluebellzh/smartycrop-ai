@@ -119,7 +119,7 @@ curl http://localhost/api/v1/health
 # Access services:
 # - Frontend: http://localhost
 # - API: http://localhost/api/v1
-# - API Docs: http://localhost/api/docs
+# - API Docs: http://localhost/api/docs (disabled in production for security)
 # - Flower (Celery monitoring): http://localhost:5555 (admin/admin)
 ```
 
@@ -204,7 +204,7 @@ cd iconExtractor
 3. **Access the application**:
 - Frontend: http://localhost:3000
 - API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
+- API Docs: http://localhost:8000/docs (only in development)
 
 ### Lite Architecture
 
@@ -259,6 +259,24 @@ The production deployment includes Nginx as a reverse proxy. Key features:
 - Rate limiting
 
 To customize Nginx configuration, edit `nginx.production.conf`.
+
+### Security Configuration
+
+**OpenAPI Documentation Security (v2.3.0)**:
+- API documentation endpoints are automatically disabled in production
+- Set `ENVIRONMENT=production` in your `.env` file
+- This prevents exposure of:
+  - `/api/openapi.json` - OpenAPI schema
+  - `/api/docs` - Swagger UI
+  - `/api/redoc` - ReDoc interface
+
+**Other Security Best Practices**:
+- Use strong passwords for database and Redis
+- Enable SSL/TLS for all production traffic
+- Implement rate limiting on API endpoints
+- Regularly update Docker images
+- Use secrets management for sensitive data
+- Enable audit logging for admin actions
 
 ## Monitoring & Maintenance
 

@@ -298,6 +298,41 @@ class StatelessProcessingService:
     
     async def _remove_background(self, input_path: Path, mode: str) -> bytes:
         """Remove background using AI models"""
+        # Read image data
+        with open(input_path, "rb") as f:
+            input_data = f.read()
+        
+        # Use Runware for portrait mode if enabled
+        if mode == "portrait" and settings.enable_runware_portrait:
+            try:
+                logger.info("Using Runware Bria RMBG 2.0 for portrait background removal")
+                
+                # Initialize Runware service if needed
+                if not hasattr(self, 'runware_service'):
+                    from app.services.runware_portrait_service import get_runware_service
+                    self.runware_service = get_runware_service()
+                
+                # Remove background using Runware
+                output_data = await self.runware_service.remove_background(input_data)
+                
+                # Verify output is RGBA PNG
+                img = Image.open(BytesIO(output_data))
+                if img.mode != 'RGBA':
+                    logger.warning("Runware output not RGBA, converting...")
+                    img = img.convert('RGBA')
+                    buffer = BytesIO()
+                    img.save(buffer, format='PNG')
+                    buffer.seek(0)
+                    output_data = buffer.read()
+                
+                logger.info("Successfully removed background with Runware")
+                return output_data
+                
+            except Exception as e:
+                logger.error(f"Runware failed, falling back to u2netp: {e}")
+                # Fall through to existing models
+        
+        # Use existing AI models for other modes or as fallback
         if not settings.enable_ai_models:
             logger.warning("AI models disabled, using simulation")
             return await self._simulate_background_removal(input_path, mode)
@@ -309,10 +344,6 @@ class StatelessProcessingService:
             if not ai_model_manager.is_available():
                 logger.warning("AI models not available, using simulation")
                 return await self._simulate_background_removal(input_path, mode)
-            
-            # Read image data
-            with open(input_path, "rb") as f:
-                input_data = f.read()
             
             # Remove background using AI model manager
             output_data = await ai_model_manager.remove_background(input_data, mode)

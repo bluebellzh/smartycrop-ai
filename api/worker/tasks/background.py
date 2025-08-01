@@ -257,14 +257,47 @@ def apply_new_background(task: BackgroundTask, job_id: str, background_data: Dic
 def _remove_background_sync(image_data: bytes, output_format: str = "png") -> bytes:
     """Remove background from image synchronously using AI models"""
     try:
-        # Import AI model manager
+        # Import necessary modules
         from app.core.ai_models import get_ai_model_manager
         from app.core.config import get_settings
         
         settings = get_settings()
         
+        # Convert image data to PIL Image for analysis
+        img = Image.open(io.BytesIO(image_data))
+        
+        # Determine if this looks like a portrait/human image
+        # Simple heuristic: check aspect ratio and size
+        width, height = img.size
+        aspect_ratio = height / width
+        is_portrait_like = aspect_ratio > 1.2 and min(width, height) > 200
+        
+        # Use Runware for portrait mode if enabled
+        if is_portrait_like and settings.enable_runware_portrait:
+            try:
+                logger.info("Using Runware Bria RMBG 2.0 for portrait background removal")
+                from app.services.runware_portrait_service import get_runware_service
+                import asyncio
+                
+                # Run async function in sync context
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    runware_service = get_runware_service()
+                    output_data = loop.run_until_complete(
+                        runware_service.remove_background(image_data)
+                    )
+                finally:
+                    loop.close()
+                    
+                logger.info("Successfully removed background with Runware")
+                
+            except Exception as runware_error:
+                logger.error(f"Runware failed, falling back to u2netp: {runware_error}")
+                # Fall through to existing models
+                
         # Use AI model manager if available and enabled
-        if settings.enable_ai_models:
+        if settings.enable_ai_models and not (is_portrait_like and settings.enable_runware_portrait):
             try:
                 # Get AI model manager instance
                 ai_manager = get_ai_model_manager()
@@ -272,15 +305,6 @@ def _remove_background_sync(image_data: bytes, output_format: str = "png") -> by
                 # Initialize if not already done
                 if not ai_manager.is_available():
                     ai_manager.initialize_sync()
-                
-                # Convert image data to PIL Image for analysis
-                img = Image.open(io.BytesIO(image_data))
-                
-                # Determine if this looks like a portrait/human image
-                # Simple heuristic: check aspect ratio and size
-                width, height = img.size
-                aspect_ratio = height / width
-                is_portrait_like = aspect_ratio > 1.2 and min(width, height) > 200
                 
                 # Select appropriate model
                 model_type = "portrait" if is_portrait_like else "general"

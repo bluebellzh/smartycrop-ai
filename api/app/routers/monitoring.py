@@ -99,12 +99,17 @@ async def get_detailed_health():
         ai_model_status["rembg"] = ai_models.rembg_model is not None
     if hasattr(ai_models, 'portrait_model'):
         ai_model_status["portrait"] = ai_models.portrait_model is not None
-    if hasattr(ai_models, 'modnet_model'):
-        ai_model_status["modnet"] = ai_models.modnet_model is not None
     
     health_status["services"]["ai_models"] = {
         "status": "healthy" if any(ai_model_status.values()) else "degraded",
         "models": ai_model_status
+    }
+    
+    # Check Runware integration
+    health_status["services"]["runware"] = {
+        "status": "enabled" if settings.enable_runware_portrait else "disabled",
+        "model": settings.runware_model if settings.enable_runware_portrait else None,
+        "api_key_configured": bool(settings.runware_api_key)
     }
     
     # Storage metrics

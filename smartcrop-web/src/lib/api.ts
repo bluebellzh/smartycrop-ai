@@ -229,23 +229,30 @@ export class APIClient {
     this.onTokenExpired = callback
   }
 
+  getToken(): string | null {
+    return this.token
+  }
+
   refreshTokenFromStorage() {
     if (typeof window !== 'undefined') {
       const storedToken = localStorage.getItem('access_token')
       this.token = storedToken
-      console.log('Token refreshed from storage:', {
-        tokenPresent: !!storedToken,
-        tokenLength: storedToken?.length || 0,
-        tokenPreview: storedToken ? `${storedToken.substring(0, 20)}...` : 'missing'
-      })
     }
   }
 
-  private async request<T>(
+  async request<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`
+    
+    // Refresh token from storage before each request
+    if (typeof window !== 'undefined' && !this.token) {
+      const storedToken = localStorage.getItem('access_token')
+      if (storedToken) {
+        this.token = storedToken
+      }
+    }
     
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -256,45 +263,60 @@ export class APIClient {
       headers['Authorization'] = `Bearer ${this.token}`
     }
 
-    // Debug logging
-    console.log('API Request:', {
-      url,
-      method: options.method || 'GET',
-      hasToken: !!this.token,
-      tokenPreview: this.token ? `${this.token.substring(0, 20)}...` : 'none',
-      tokenFromStorage: typeof window !== 'undefined' ? (localStorage.getItem('access_token') ? 'present' : 'missing') : 'SSR',
-      headers
-    })
 
     let response: Response
     try {
-      console.log('About to fetch:', url)
       response = await fetch(url, {
         ...options,
         headers,
+        credentials: 'include', // Include credentials for CORS requests
       })
     } catch (error) {
-      console.error('Fetch error:', {
-        error,
-        errorString: String(error),
-        errorType: typeof error,
-        errorConstructor: error?.constructor?.name,
-        errorMessage: error instanceof Error ? error.message : 'Unknown error',
-        errorStack: error instanceof Error ? error.stack : undefined,
+      // Create a serializable error object
+      const errorDetails = {
+        message: error instanceof Error ? error.message : String(error),
+        type: error instanceof Error ? error.constructor.name : typeof error,
         url,
         method: options.method || 'GET',
-        headers
-      })
+        timestamp: new Date().toISOString()
+      }
+      
+      console.error('Fetch error:', errorDetails)
+      
+      // Log the actual error separately for debugging
+      console.error('Original error:', error)
+      
+      // Check if it's a network error (e.g., server not running)
+      if (error instanceof TypeError && error.message === 'Failed to fetch') {
+        throw new Error('Network error: Unable to connect to server. Please ensure the backend is running at ' + this.baseURL)
+      }
+      
       throw new Error(`Network error: ${error instanceof Error ? error.message : String(error)}`)
     }
 
     if (!response.ok) {
+      // Try to get error details from response
+      let errorDetail = ''
+      try {
+        const errorData = await response.json()
+        errorDetail = errorData.detail || errorData.message || ''
+      } catch (e) {
+        // Response might not be JSON
+        try {
+          errorDetail = await response.text()
+        } catch (textError) {
+          errorDetail = 'Unknown error'
+        }
+      }
+      
       // Log detailed error info
       console.error('API Error Response:', {
         status: response.status,
         statusText: response.statusText,
         url: response.url,
-        headers: Object.fromEntries(response.headers.entries())
+        errorDetail,
+        hasToken: !!this.token,
+        tokenFromStorage: typeof window !== 'undefined' ? !!localStorage.getItem('access_token') : false
       })
       
       // Handle 401 Unauthorized - token expired
@@ -311,11 +333,16 @@ export class APIClient {
           this.onTokenExpired()
         }
         
-        throw new Error('Your session has expired. Please sign in again.')
+        throw new Error('Authentication required. Please log in.')
       }
       
-      const error = await response.json().catch(() => ({ detail: 'An error occurred' }))
-      throw new Error(error.detail || `HTTP error! status: ${response.status}`)
+      // Handle 403 Forbidden  
+      if (response.status === 403) {
+        throw new Error(errorDetail || 'Access forbidden. Please check your permissions.')
+      }
+      
+      // Default error for other status codes
+      throw new Error(errorDetail || `HTTP error! status: ${response.status}`)
     }
 
     return response.json()
@@ -361,6 +388,17 @@ export class APIClient {
 
   async logout() {
     this.setToken(null)
+  }
+
+  async checkVerificationStatus() {
+    return this.request<{ email_verified: boolean; email: string }>('/auth/verification-status')
+  }
+
+  async resendVerificationEmail(email: string) {
+    return this.request<{ message: string; next_allowed_at: string | null }>('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    })
   }
 
   // User endpoints
@@ -805,6 +843,38 @@ export class APIClient {
         method: 'POST',
         body: JSON.stringify(action)
       })
+    },
+    
+    // Analytics endpoints
+    getPaymentSuccessRates: async (params?: { days?: number; time_bucket?: string }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.days) searchParams.append('days', params.days.toString())
+      if (params?.time_bucket) searchParams.append('time_bucket', params.time_bucket)
+      
+      const queryString = searchParams.toString()
+      return this.request<any>(`/admin/analytics/payment-success-rates${queryString ? `?${queryString}` : ''}`)
+    },
+    
+    getAverageTransactionValue: async (params?: { days?: number; segment_by?: string }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.days) searchParams.append('days', params.days.toString())
+      if (params?.segment_by) searchParams.append('segment_by', params.segment_by)
+      
+      const queryString = searchParams.toString()
+      return this.request<any>(`/admin/analytics/average-transaction-value${queryString ? `?${queryString}` : ''}`)
+    },
+    
+    getSubscriptionChurn: async (params?: { months?: number; cohort_period?: string }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.months) searchParams.append('months', params.months.toString())
+      if (params?.cohort_period) searchParams.append('cohort_period', params.cohort_period)
+      
+      const queryString = searchParams.toString()
+      return this.request<any>(`/admin/analytics/subscription-churn${queryString ? `?${queryString}` : ''}`)
+    },
+    
+    getAnalyticsAlerts: async () => {
+      return this.request<any>('/admin/analytics/alerts')
     }
   }
 }

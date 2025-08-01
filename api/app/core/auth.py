@@ -78,7 +78,8 @@ def create_user_tokens(user: User) -> Dict[str, str]:
     
     return {
         "access_token": access_token,
-        "refresh_token": refresh_token
+        "refresh_token": refresh_token,
+        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60  # Convert to seconds
     }
 
 
@@ -399,13 +400,16 @@ async def create_user(
         auth_provider_enum = AuthProvider.APPLE
     
     # Create new user
+    from app.core.config import get_settings
+    settings = get_settings()
+    
     user_data = {
         "email": email,
         "full_name": full_name,
         "auth_provider": auth_provider_enum,
         "auth_provider_id": auth_provider_id,
         "email_verified": auth_provider != "email",  # OAuth users are pre-verified
-        "points_balance": 3,  # Initial bonus points
+        "points_balance": settings.signup_bonus_credits if auth_provider != "email" else 0,  # Email users get points after verification
         "status": UserStatus.ACTIVE,
         "role": "user"
     }

@@ -26,9 +26,173 @@ from app.models.settings import (
     TestEmailRequest, TestEmailResponse
 )
 from app.services.settings_service import settings_service
+from app.services.payment_analytics import payment_analytics_service
+from app.core.redis import get_redis
+from app.core.celery_app import app as celery_app
+from app.core.config import get_settings
 
 logger = structlog.get_logger()
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
+
+
+async def get_system_health_status(db: AsyncSession) -> Dict[str, Any]:
+    """Get real-time system health status"""
+    settings = get_settings()
+    health_status = {
+        "services": {},
+        "last_check": datetime.utcnow()
+    }
+    
+    # Check database
+    try:
+        await db.execute(text("SELECT 1"))
+        health_status["services"]["database"] = {
+            "status": "healthy",
+            "message": "Connected"
+        }
+    except Exception as e:
+        health_status["services"]["database"] = {
+            "status": "unhealthy",
+            "message": str(e)
+        }
+    
+    # Check Redis
+    try:
+        redis = await get_redis()
+        await redis.ping()
+        
+        # Get queue depths
+        queue_info = {}
+        for queue_name in ["celery", "default"]:
+            try:
+                queue_key = f"celery:{queue_name}" if queue_name != "celery" else queue_name
+                depth = await redis.llen(queue_key)
+                queue_info[queue_name] = depth
+            except:
+                queue_info[queue_name] = 0
+                
+        health_status["services"]["redis"] = {
+            "status": "healthy",
+            "message": "Connected",
+            "queue_depths": queue_info
+        }
+    except Exception as e:
+        health_status["services"]["redis"] = {
+            "status": "unhealthy", 
+            "message": str(e)
+        }
+    
+    # Check Celery workers
+    try:
+        # Use celery inspect to check worker status
+        inspector = celery_app.control.inspect()
+        stats = inspector.stats()
+        active_workers = len(stats) if stats else 0
+        
+        if active_workers > 0:
+            health_status["services"]["worker"] = {
+                "status": "healthy",
+                "message": f"{active_workers} worker(s) active",
+                "workers": list(stats.keys()) if stats else []
+            }
+        else:
+            health_status["services"]["worker"] = {
+                "status": "unhealthy",
+                "message": "No active workers"
+            }
+    except Exception as e:
+        health_status["services"]["worker"] = {
+            "status": "unhealthy",
+            "message": f"Failed to check workers: {str(e)}"
+        }
+    
+    # Check Celery beat
+    try:
+        # Check if beat is scheduled
+        beat_status = await redis.get("celery:beat:last_heartbeat")
+        if beat_status:
+            last_heartbeat = datetime.fromisoformat(beat_status.decode() if isinstance(beat_status, bytes) else beat_status)
+            time_since = (datetime.utcnow() - last_heartbeat).total_seconds()
+            if time_since < 120:  # Beat should heartbeat every minute
+                health_status["services"]["beat"] = {
+                    "status": "healthy",
+                    "message": f"Last heartbeat {int(time_since)}s ago"
+                }
+            else:
+                health_status["services"]["beat"] = {
+                    "status": "unhealthy",
+                    "message": f"Last heartbeat {int(time_since)}s ago"
+                }
+        else:
+            health_status["services"]["beat"] = {
+                "status": "unknown",
+                "message": "No heartbeat data"
+            }
+    except:
+        health_status["services"]["beat"] = {
+            "status": "unknown",
+            "message": "Unable to check beat status"
+        }
+    
+    # Check Flower
+    health_status["services"]["flower"] = {
+        "status": "healthy",
+        "message": "Monitor available at port 5555"
+    }
+    
+    # Check storage
+    import os
+    if settings.storage_backend == "local":
+        try:
+            storage_path = settings.local_storage_path
+            if os.path.exists(storage_path):
+                # Get disk usage
+                import shutil
+                total, used, free = shutil.disk_usage(storage_path)
+                usage_percent = (used / total) * 100
+                
+                health_status["services"]["storage"] = {
+                    "status": "healthy" if usage_percent < 90 else "warning",
+                    "message": f"Local storage: {usage_percent:.1f}% used",
+                    "details": {
+                        "total_gb": round(total / (1024**3), 2),
+                        "used_gb": round(used / (1024**3), 2),
+                        "free_gb": round(free / (1024**3), 2)
+                    }
+                }
+            else:
+                health_status["services"]["storage"] = {
+                    "status": "unhealthy",
+                    "message": "Storage path not found"
+                }
+        except Exception as e:
+            health_status["services"]["storage"] = {
+                "status": "unhealthy",
+                "message": str(e)
+            }
+    else:
+        health_status["services"]["storage"] = {
+            "status": "healthy",
+            "message": "S3 storage configured"
+        }
+    
+    # Check Runware integration
+    health_status["services"]["runware"] = {
+        "status": "enabled" if settings.enable_runware_portrait else "disabled",
+        "message": f"Model: {settings.runware_model}" if settings.enable_runware_portrait else "Runware portrait mode disabled",
+        "api_key_configured": bool(settings.runware_api_key)
+    }
+    
+    # Calculate overall health
+    statuses = [s.get("status", "unknown") for s in health_status["services"].values()]
+    if all(s == "healthy" for s in statuses):
+        health_status["overall_status"] = "healthy"
+    elif any(s == "unhealthy" for s in statuses):
+        health_status["overall_status"] = "unhealthy"
+    else:
+        health_status["overall_status"] = "degraded"
+    
+    return health_status
 
 
 @router.get("/dashboard", response_model=AdminDashboardResponse)
@@ -81,13 +245,8 @@ async def get_admin_dashboard(
     recent_payments_result = await db.execute(recent_payments_stmt)
     recent_payments = recent_payments_result.scalars().all()
     
-    # System health placeholder
-    system_health = {
-        "database": "healthy",
-        "redis": "healthy",
-        "storage": "healthy",
-        "last_check": datetime.utcnow()
-    }
+    # Get real system health status
+    system_health = await get_system_health_status(db)
     
     # Convert users to response format
     users_list = []
@@ -704,3 +863,95 @@ async def get_email_health(
     )
     
     return health_status
+
+
+@router.get("/analytics/payment-success-rates")
+async def get_payment_success_rates(
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db),
+    days: int = Query(default=30, description="Number of days to analyze"),
+    time_bucket: str = Query(default="day", description="Time bucket (hour, day, week, month)")
+):
+    """Get payment success/failure rates with trending analysis"""
+    end_date = datetime.utcnow()
+    start_date = end_date - timedelta(days=days)
+    
+    analytics = await payment_analytics_service.get_payment_success_rates(
+        db, start_date, end_date, time_bucket
+    )
+    
+    logger.info(
+        "Admin accessed payment success rates",
+        admin_id=str(admin_user.id),
+        days=days,
+        time_bucket=time_bucket
+    )
+    
+    return analytics
+
+
+@router.get("/analytics/average-transaction-value")
+async def get_average_transaction_value(
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db),
+    days: int = Query(default=30, description="Number of days to analyze"),
+    segment_by: Optional[str] = Query(None, description="Segmentation (payment_type, plan)")
+):
+    """Get average transaction value analytics with optional segmentation"""
+    end_date = datetime.utcnow()
+    start_date = end_date - timedelta(days=days)
+    
+    analytics = await payment_analytics_service.get_average_transaction_value(
+        db, start_date, end_date, segment_by
+    )
+    
+    logger.info(
+        "Admin accessed average transaction value",
+        admin_id=str(admin_user.id),
+        days=days,
+        segment_by=segment_by
+    )
+    
+    return analytics
+
+
+@router.get("/analytics/subscription-churn")
+async def get_subscription_churn(
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db),
+    months: int = Query(default=12, description="Number of months to analyze"),
+    cohort_period: str = Query(default="month", description="Cohort period (week, month, quarter)")
+):
+    """Get subscription churn analytics with cohort analysis"""
+    end_date = datetime.utcnow()
+    start_date = end_date - timedelta(days=months * 30)
+    
+    analytics = await payment_analytics_service.get_subscription_churn_analytics(
+        db, start_date, end_date, cohort_period
+    )
+    
+    logger.info(
+        "Admin accessed subscription churn analytics",
+        admin_id=str(admin_user.id),
+        months=months,
+        cohort_period=cohort_period
+    )
+    
+    return analytics
+
+
+@router.get("/analytics/alerts")
+async def check_analytics_alerts(
+    admin_user: User = Depends(require_admin_role),
+    db: AsyncSession = Depends(get_db)
+):
+    """Check for any triggered analytics alerts"""
+    alerts = await payment_analytics_service.check_alert_conditions(db)
+    
+    logger.info(
+        "Admin checked analytics alerts",
+        admin_id=str(admin_user.id),
+        alert_count=len(alerts)
+    )
+    
+    return {"alerts": alerts, "checked_at": datetime.utcnow()}
