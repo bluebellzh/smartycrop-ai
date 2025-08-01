@@ -19,6 +19,9 @@ class PricingConfig(BaseSettings):
     points_medium_price: Decimal = Field(Decimal("39.99"), env="POINTS_PRICE_MEDIUM")
     points_large_price: Decimal = Field(Decimal("79.99"), env="POINTS_PRICE_LARGE")
     
+    # Free points configuration  
+    free_points_signup: int = Field(10, env="FREE_POINTS_SIGNUP")
+    
     model_config = {
         "env_file": ".env",
         "case_sensitive": False,

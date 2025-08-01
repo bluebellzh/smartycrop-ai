@@ -51,7 +51,7 @@ export default function ExtractPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user } = useAuth()
-  const initialMode = (searchParams.get('mode') as ProcessingMode) || 'object'
+  const initialMode = (searchParams.get('mode') as ProcessingMode) || 'icon'
   
   const [selectedMode, setSelectedMode] = useState<ProcessingMode>(initialMode)
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)

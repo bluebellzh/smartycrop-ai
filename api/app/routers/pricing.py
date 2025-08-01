@@ -58,5 +58,12 @@ async def get_pricing_config() -> Dict[str, Any]:
                 "price": float(pricing_config.points_large_price)
             }
         },
-        "currency": "USD"
+        "currency": "USD",
+        "free_points_signup": pricing_config.free_points_signup,
+        "how_points_work": [
+            "1 point = 1 watermark-free extraction",
+            "Points never expire",
+            f"Get {pricing_config.free_points_signup} free points when you sign up",
+            "Anonymous users get watermarked results for free"
+        ]
     }

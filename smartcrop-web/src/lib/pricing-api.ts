@@ -17,6 +17,8 @@ export interface PricingConfig {
     large: { points: number; price: number }
   }
   currency: string
+  free_points_signup: number
+  how_points_work: string[]
 }
 
 let cachedPricing: PointsPackage[] | null = null
@@ -53,13 +55,21 @@ export async function fetchPricingConfig(): Promise<PricingConfig> {
     console.error('Failed to fetch pricing config from API, using fallback:', error)
     
     // Fallback configuration
+    const fallbackFreePoints = 10
     return {
       points_packages: {
         small: { points: 10, price: 9.99 },
         medium: { points: 50, price: 39.99 },
         large: { points: 100, price: 79.99 }
       },
-      currency: 'USD'
+      currency: 'USD',
+      free_points_signup: fallbackFreePoints,
+      how_points_work: [
+        '1 point = 1 watermark-free extraction',
+        'Points never expire',
+        `Get ${fallbackFreePoints} free points when you sign up`,
+        'Anonymous users get watermarked results for free'
+      ]
     }
   }
 }

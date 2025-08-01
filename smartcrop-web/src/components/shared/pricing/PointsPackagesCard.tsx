@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
-import { POINTS_PACKAGES, HOW_POINTS_WORK, formatCurrency } from '@/lib/pricing-config'
+import { formatCurrency } from '@/lib/pricing-config'
+import { fetchPointsPackages, fetchPricingConfig, type PointsPackage, type PricingConfig } from '@/lib/pricing-api'
 import { apiClient } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { motion } from 'framer-motion'
@@ -30,6 +31,9 @@ export function PointsPackagesCard({
     points: number
     price: number
   }>({ open: false, points: 0, price: 0 })
+  const [pointsPackages, setPointsPackages] = useState<PointsPackage[]>([])
+  const [pricingConfig, setPricingConfig] = useState<PricingConfig | null>(null)
+  const [loadingPricing, setLoadingPricing] = useState(true)
 
   // Ensure API client has the latest token on client side
   useEffect(() => {
@@ -37,6 +41,27 @@ export function PointsPackagesCard({
       apiClient.refreshTokenFromStorage()
     }
   }, [user])
+
+  // Fetch pricing data from API
+  useEffect(() => {
+    const fetchPricingData = async () => {
+      try {
+        setLoadingPricing(true)
+        const [packages, config] = await Promise.all([
+          fetchPointsPackages(),
+          fetchPricingConfig()
+        ])
+        setPointsPackages(packages)
+        setPricingConfig(config)
+      } catch (error) {
+        console.error('Failed to fetch pricing data:', error)
+      } finally {
+        setLoadingPricing(false)
+      }
+    }
+
+    fetchPricingData()
+  }, [])
 
   const handlePurchase = (points: number, price: number) => {
     if (!user) {
@@ -117,7 +142,18 @@ export function PointsPackagesCard({
         </Button>
 
         <div className="space-y-3 mb-8">
-          {POINTS_PACKAGES.map((pkg) => (
+          {loadingPricing ? (
+            // Loading skeleton
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="p-4 rounded-lg border-2 border-gray-200">
+                <div className="animate-pulse">
+                  <div className="h-6 bg-gray-200 rounded w-3/4 mb-2"></div>
+                  <div className="h-4 bg-gray-100 rounded w-1/2"></div>
+                </div>
+              </div>
+            ))
+          ) : (
+            pointsPackages.map((pkg) => (
             <motion.div
               key={pkg.points}
               whileHover={{ scale: 1.02 }}
@@ -141,13 +177,14 @@ export function PointsPackagesCard({
               <div className="flex justify-between items-center">
                 <div>
                   <span className="text-xl font-bold text-gray-900">{pkg.points} points</span>
-                  {pkg.savings && (
-                    <span className="ml-2 text-sm text-green-600 font-medium">{pkg.savings}</span>
+                  {pkg.id === 'large' && (
+                    <span className="ml-2 text-sm text-green-600 font-medium">
+                      {Math.round((1 - (pkg.price / pkg.points) / (pointsPackages[0]?.price / pointsPackages[0]?.points || 1)) * 100)}% off
+                    </span>
                   )}
                 </div>
                 <div className="text-right">
                   <span className="text-2xl font-bold text-gray-900">{formatCurrency(pkg.price)}</span>
-                  <div className="text-sm text-gray-500">{formatCurrency(pkg.perPoint)}/point</div>
                 </div>
               </div>
               {purchasing[pkg.points] && (
@@ -156,13 +193,19 @@ export function PointsPackagesCard({
                 </div>
               )}
             </motion.div>
-          ))}
+          ))
+          )}
         </div>
 
         <div className="bg-gray-50 rounded-lg p-6">
           <h3 className="font-semibold text-gray-900 mb-3">How Points Work</h3>
           <ul className="space-y-2 text-sm text-gray-600">
-            {HOW_POINTS_WORK.map((item, index) => (
+            {(pricingConfig?.how_points_work || [
+              '1 point = 1 watermark-free extraction',
+              'Points never expire',
+              `Get ${pricingConfig?.free_points_signup || 10} free points when you sign up`,
+              'Anonymous users get watermarked results for free'
+            ]).map((item, index) => (
               <li key={index} className="flex items-start gap-2">
                 <span className="text-purple-600 mt-0.5">•</span>
                 <span>{item}</span>

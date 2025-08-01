@@ -3,6 +3,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Hide Next.js Speed Insights button */
+[data-nextjs-speed-insights],
+div[style*="position: fixed"][style*="bottom: 16px"][style*="right: 16px"] {
+  display: none !important;
+}
+
 /* Toast animations */
 @keyframes slide-in-from-bottom {
   from {

@@ -35,7 +35,7 @@ export function PricingSection() {
             user={user}
             onPurchaseComplete={refreshUser}
             showBalance={false}
-            showActivity={false}
+            compact={false}
           />
         </motion.div>
 
@@ -49,6 +49,7 @@ export function PricingSection() {
             user={user}
             onSubscribeComplete={refreshUser}
             showCurrentPlan={false}
+            compact={false}
           />
         </motion.div>
       </div>
