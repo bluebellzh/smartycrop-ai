@@ -9,8 +9,9 @@ import { Card } from '@/components/ui/card'
 import { apiClient, type ExtractionJob } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
 import { AuthenticatedImage } from '@/components/AuthenticatedImage'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { 
-  Sparkles, ArrowLeft, ArrowRight, Download, Grid3X3, 
+  ArrowLeft, ArrowRight, Download, Grid3X3, 
   Palette, CheckCircle, XCircle, RefreshCw, Loader2,
   Upload, FileImage, Info, RotateCcw, Trash2, Check, Save,
   Grid2X2, LayoutGrid, Package
@@ -1336,7 +1337,7 @@ export default function StepPage({ params }: StepPageProps) {
                     {[
                       { value: 'transparent', label: 'Transparent', icon: <Grid3X3 className="h-4 w-4" /> },
                       { value: 'color', label: 'Color', icon: <Palette className="h-4 w-4" /> },
-                      { value: 'gradient', label: 'Gradient', icon: <Sparkles className="h-4 w-4" /> },
+                      { value: 'gradient', label: 'Gradient', icon: <SmartyCropLogo size={16} /> },
                       { value: 'pattern', label: 'Pattern', icon: <Grid3X3 className="h-4 w-4" /> },
                       { value: 'image', label: 'Image', icon: <FileImage className="h-4 w-4" /> }
                     ].map((tab) => (
@@ -1947,7 +1948,7 @@ export default function StepPage({ params }: StepPageProps) {
           </Button>
           
           <div className="flex items-center gap-3 mb-2">
-            <Sparkles className="h-8 w-8 text-indigo-600" />
+            <SmartyCropLogo size={32} />
             <h1 className="text-3xl font-bold text-gray-900">SmartyCrop</h1>
           </div>
         </motion.div>

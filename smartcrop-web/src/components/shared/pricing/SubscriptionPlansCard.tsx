@@ -8,7 +8,8 @@ import { SUBSCRIPTION_PLANS, formatCurrency } from '@/lib/pricing-config'
 import { apiClient, Subscription } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { motion } from 'framer-motion'
-import { Sparkles, Check, Star } from 'lucide-react'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
+import { Check, Star } from 'lucide-react'
 
 interface SubscriptionPlansCardProps {
   user?: { id: string } | null
@@ -132,7 +133,7 @@ export function SubscriptionPlansCard({
       <Card className={compact ? "p-6" : "p-8 h-full"}>
         <div className="flex items-center gap-2 mb-4">
           <div className="p-2 bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg">
-            <Sparkles className="w-5 h-5 text-white" />
+            <SmartyCropLogo size={20} className="text-white" />
           </div>
           <h2 className="text-2xl font-bold text-gray-900">Subscription</h2>
         </div>

@@ -2,9 +2,10 @@
 
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
-import { Sparkles, Menu, X } from "lucide-react"
+import { Menu, X } from "lucide-react"
 import { useState } from "react"
 import { UserMenu } from "@/components/shared/UserMenu"
+import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
 
 const navigationItems = [
   { name: 'Home', href: '/' },
@@ -25,9 +26,7 @@ export function Navigation() {
             transition={{ duration: 0.5 }}
             className="flex items-center gap-2"
           >
-            <div className="p-2 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg">
-              <Sparkles className="h-5 w-5 text-white" />
-            </div>
+            <SmartyCropLogo size={20} />
             <span className="text-xl font-bold text-gray-900">SmartyCrop</span>
           </motion.div>
 

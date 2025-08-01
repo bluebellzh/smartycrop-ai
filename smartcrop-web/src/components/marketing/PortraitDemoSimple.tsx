@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { User, Sparkles } from 'lucide-react'
+import { User } from 'lucide-react'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
 
 export function PortraitDemoSimple() {
@@ -89,7 +90,7 @@ export function PortraitDemoSimple() {
                       className="absolute inset-0 bg-white/80 backdrop-blur flex items-center justify-center"
                     >
                       <div className="text-center">
-                        <Sparkles className="w-8 h-8 text-purple-600 animate-spin mx-auto mb-2" />
+                        <SmartyCropLogo size={32} className="text-purple-600 animate-spin mx-auto mb-2" />
                         <p className="text-sm font-medium text-gray-700">Removing background...</p>
                       </div>
                     </motion.div>

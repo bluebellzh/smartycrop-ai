@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Package, Sparkles } from 'lucide-react'
+import { Package } from 'lucide-react'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
 
 export function ObjectDemo() {
@@ -78,7 +79,7 @@ export function ObjectDemo() {
                       className="absolute inset-0 bg-white/80 backdrop-blur flex items-center justify-center"
                     >
                       <div className="text-center">
-                        <Sparkles className="w-8 h-8 text-indigo-600 animate-spin mx-auto mb-2" />
+                        <SmartyCropLogo size={32} className="text-indigo-600 animate-spin mx-auto mb-2" />
                         <p className="text-sm font-medium text-gray-700">Processing...</p>
                       </div>
                     </motion.div>

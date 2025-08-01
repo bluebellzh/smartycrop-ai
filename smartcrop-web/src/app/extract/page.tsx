@@ -6,11 +6,12 @@ import { motion } from 'framer-motion'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Upload, Grid3X3, User, Package, Sparkles, ArrowLeft, FileImage, Info } from 'lucide-react'
+import { Upload, Grid3X3, User, Package, ArrowLeft, FileImage, Info } from 'lucide-react'
 import { useDropzone } from 'react-dropzone'
 import { apiClient } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
 import { UserMenu } from '@/components/shared/UserMenu'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 
 type ProcessingMode = 'icon' | 'portrait' | 'object'
 
@@ -180,7 +181,7 @@ export default function ExtractPage() {
           <div className="flex items-center">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <Sparkles className="h-8 w-8 text-indigo-600" />
+                <SmartyCropLogo size={32} />
                 <h1 className="text-3xl font-bold text-gray-900">SmartyCrop</h1>
               </div>
               <p className="text-gray-600">Select processing mode and upload your image</p>
@@ -344,7 +345,7 @@ export default function ExtractPage() {
                 >
                   {isProcessing ? (
                     <>
-                      <Sparkles className="mr-2 h-5 w-5 animate-spin" />
+                      <SmartyCropLogo size={20} className="mr-2 animate-spin" />
                       Processing...
                     </>
                   ) : (

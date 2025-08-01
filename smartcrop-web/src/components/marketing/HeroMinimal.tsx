@@ -2,7 +2,8 @@
 
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
-import { Sparkles, ArrowRight, Zap, Shield, Clock } from "lucide-react"
+import { ArrowRight, Zap, Shield, Clock } from "lucide-react"
+import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
 
 interface HeroProps {
   headline: string
@@ -35,9 +36,7 @@ export function HeroMinimal({ headline, subheadline, primaryCTA, secondaryCTA }:
             transition={{ duration: 0.6 }}
             className="inline-flex items-center gap-2 mb-8"
           >
-            <div className="p-2 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl">
-              <Sparkles className="h-6 w-6 text-white" />
-            </div>
+            <SmartyCropLogo size={24} />
             <span className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
               SmartyCrop
             </span>

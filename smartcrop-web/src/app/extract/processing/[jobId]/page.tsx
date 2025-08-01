@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Sparkles, CheckCircle, XCircle, ArrowLeft, Download } from 'lucide-react'
+import { CheckCircle, XCircle, ArrowLeft, Download } from 'lucide-react'
 import { apiClient, type ExtractionJob } from '@/lib/api'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 
 interface JobStatus extends ExtractionJob {
   result?: {
@@ -90,7 +91,7 @@ export default function ProcessingPage({ params }: { params: Promise<{ jobId: st
             animate={{ rotate: 360 }}
             transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
           >
-            <Sparkles className="h-16 w-16 text-indigo-600" />
+            <SmartyCropLogo size={64} className="text-indigo-600" />
           </motion.div>
         )
     }

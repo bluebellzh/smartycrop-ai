@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Grid3X3, Sparkles, Download, ArrowRight, Zap, Package, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Grid3X3, Download, ArrowRight, Zap, Package, ChevronLeft, ChevronRight } from 'lucide-react'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
 
@@ -134,7 +135,7 @@ export function IconGridDemoEnhanced() {
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-4 h-4 mr-2" />
+                      <SmartyCropLogo size={16} className="mr-2" />
                       Extract Icons
                     </>
                   )}

@@ -6,11 +6,12 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { 
-  Sparkles, Mail, Lock, User, ArrowLeft, Eye, EyeOff,
+  Mail, Lock, User, ArrowLeft, Eye, EyeOff,
   Check, AlertCircle, Loader2
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import Image from 'next/image'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 
 // Professional gradient background with animated orbs
 const BackgroundAnimation = () => (
@@ -289,8 +290,8 @@ export function ProfessionalLoginPage() {
               whileHover={{ scale: 1.05 }}
               transition={{ type: "spring", stiffness: 400 }}
             >
-              <div className="p-4 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl shadow-lg">
-                <Sparkles className="h-10 w-10 text-white" />
+              <div className="p-4 bg-white rounded-2xl shadow-lg">
+                <SmartyCropLogo size={40} />
               </div>
             </motion.div>
             <h1 className="text-3xl font-bold text-white mb-2">

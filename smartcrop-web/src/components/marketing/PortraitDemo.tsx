@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { User, Sparkles, Download, ChevronLeft, ChevronRight } from 'lucide-react'
+import { User, Download, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 
 interface DemoImage {
   id: string
@@ -45,7 +46,7 @@ export function PortraitDemo() {
           className="text-center mb-16"
         >
           <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-100 to-indigo-100 px-4 py-2 rounded-full mb-6">
-            <Sparkles className="w-4 h-4 text-purple-600" />
+            <SmartyCropLogo size={16} className="text-purple-600" />
             <span className="text-sm font-semibold text-purple-800">AI-Powered Technology</span>
           </div>
           
@@ -301,7 +302,7 @@ export function PortraitDemo() {
           >
             <a href="/extract?mode=portrait">
               Try Portrait Mode Now
-              <Sparkles className="ml-2 h-5 w-5" />
+              <SmartyCropLogo size={20} className="ml-2" />
             </a>
           </Button>
           

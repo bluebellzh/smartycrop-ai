@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Sparkles, Mail, Lock, User, ArrowLeft } from 'lucide-react'
+import { Mail, Lock, User, ArrowLeft } from 'lucide-react'
+import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { useAuth } from '@/contexts/AuthContext'
 
 export function LoginPage() {
@@ -65,9 +66,7 @@ export function LoginPage() {
         <Card className="p-8">
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
-              <div className="p-3 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl">
-                <Sparkles className="h-8 w-8 text-white" />
-              </div>
+              <SmartyCropLogo size={32} />
             </div>
             <h1 className="text-2xl font-bold text-gray-900">
               {isLogin ? 'Welcome back' : 'Create account'}

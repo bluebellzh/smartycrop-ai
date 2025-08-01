@@ -1,7 +1,8 @@
 'use client'
 
-import { Sparkles, Github, Twitter, Mail } from "lucide-react"
+import { Github, Twitter, Mail } from "lucide-react"
 import { motion } from "framer-motion"
+import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
 
 const footerSections = [
   {
@@ -62,9 +63,7 @@ export function Footer() {
             className="col-span-2"
           >
             <div className="flex items-center gap-2 mb-6">
-              <div className="p-2 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg">
-                <Sparkles className="h-5 w-5 text-white" />
-              </div>
+              <SmartyCropLogo size={20} />
               <span className="text-xl font-bold">SmartyCrop</span>
             </div>
             <p className="text-gray-400 mb-6 max-w-sm">

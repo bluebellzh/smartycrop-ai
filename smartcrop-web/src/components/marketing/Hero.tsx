@@ -2,7 +2,8 @@
 
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
-import { Sparkles, ArrowRight, Play } from "lucide-react"
+import { ArrowRight, Play } from "lucide-react"
+import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
 import { useState, useEffect } from "react"
 
 interface HeroProps {
@@ -91,7 +92,7 @@ export function Hero({ headline, subheadline, primaryCTA, secondaryCTA }: HeroPr
               transition={{ duration: 0.5, delay: 0.2 }}
               className="flex items-center justify-center lg:justify-start gap-2 mb-6"
             >
-              <Sparkles className="h-8 w-8 text-indigo-600" />
+              <SmartyCropLogo size={32} />
               <span className="text-lg font-semibold text-indigo-600">SmartyCrop</span>
             </motion.div>
 
@@ -233,7 +234,7 @@ export function Hero({ headline, subheadline, primaryCTA, secondaryCTA }: HeroPr
                 className="absolute inset-0 flex items-center justify-center pointer-events-none"
               >
                 <div className="bg-white/90 backdrop-blur-sm rounded-full p-4 shadow-lg">
-                  <Sparkles className="h-6 w-6 text-indigo-600 animate-spin" />
+                  <SmartyCropLogo size={24} className="animate-spin" />
                 </div>
               </motion.div>
             </div>
