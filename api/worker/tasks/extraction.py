@@ -331,6 +331,95 @@ def download_image_sync(
     return output_path
 
 
+def process_portrait_with_runware_sync(
+    image_path: str, output_dir: str, job_data: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Process portrait using Runware AI for background removal"""
+    import base64
+    from PIL import Image
+    from io import BytesIO
+    
+    # Run async Runware processing in sync context
+    async def run_runware():
+        from app.services.runware_portrait_service import get_runware_service
+        
+        # Read image data
+        with open(image_path, "rb") as f:
+            image_data = f.read()
+        
+        # Get Runware service and process
+        runware_service = get_runware_service()
+        try:
+            # Remove background using Runware
+            result_data = await runware_service.remove_background(image_data)
+            
+            # Create icons directory
+            icons_dir = os.path.join(output_dir, "icons")
+            os.makedirs(icons_dir, exist_ok=True)
+            
+            # Save the result with ai_ prefix (matching the extractor pattern)
+            output_path = os.path.join(icons_dir, "ai_icon_r01_c01.png")
+            with open(output_path, "wb") as f:
+                f.write(result_data)
+            
+            # Create metadata
+            img = Image.open(BytesIO(result_data))
+            metadata = {
+                "extraction_info": {
+                    "icons_extracted": 1,
+                    "grid_size": [1, 1],
+                    "mode": job_data.get("metadata", {}).get("mode", "portrait_removal") if job_data.get("metadata") else "portrait_removal",
+                    "ai_model": "runware_bria_rmbg_2.0",
+                    "processing_backend": "runware"
+                },
+                "icons": [{
+                    "name": "ai_icon_r01_c01",
+                    "position": {"row": 0, "col": 0},
+                    "bounds": {"x": 0, "y": 0, "width": img.width, "height": img.height},
+                    "size": {"width": img.width, "height": img.height},
+                    "has_transparency": img.mode == "RGBA"
+                }]
+            }
+            
+            # Save metadata
+            metadata_path = os.path.join(output_dir, "ai_extraction_metadata.json")
+            with open(metadata_path, "w") as f:
+                json.dump(metadata, f, indent=2)
+            
+            logger.info("Successfully processed portrait with Runware")
+            
+            # Return in the format expected by extract_icons_sync
+            return {
+                "source_size": {"width": img.width, "height": img.height},
+                "grid_info": [1, 1],
+                "background_info": {
+                    "model_used": "runware_bria_rmbg_2.0",
+                    "processing_backend": "runware"
+                },
+                "icons_extracted": 1,
+                "icons": [{
+                    "name": "ai_icon_r01_c01",
+                    "success": True,
+                    "size": {"width": img.width, "height": img.height},
+                    "grid_pos": [0, 0],
+                    "ai_quality_score": 1.0,
+                    "ai_method": "runware_bria_rmbg_2.0"
+                }]
+            }
+            
+        finally:
+            # Cleanup if needed
+            pass
+    
+    # Run the async function
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        return loop.run_until_complete(run_runware())
+    finally:
+        loop.close()
+
+
 def extract_icons_sync(
     image_path: str, output_dir: str, job_data: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -340,6 +429,21 @@ def extract_icons_sync(
     # Extract processing mode from metadata
     mode = job_data.get("metadata", {}).get("mode", "icon") if job_data.get("metadata") else "icon"
     logger.info(f"Processing mode: {mode}")
+    
+    # Check if we should use Runware for portrait mode
+    if mode == "portrait_removal":
+        from app.core.config import get_settings
+        settings = get_settings()
+        
+        if settings.enable_runware_portrait and settings.runware_api_key:
+            try:
+                logger.info("Using Runware Bria RMBG 2.0 for portrait background removal")
+                return process_portrait_with_runware_sync(image_path, output_dir, job_data)
+            except Exception as e:
+                logger.error(f"Runware processing failed, falling back to standard AI: {e}")
+                # Continue with standard processing below
+        else:
+            logger.info(f"Runware not available for portrait mode - enable_runware_portrait: {settings.enable_runware_portrait}, has_api_key: {bool(settings.runware_api_key)}")
 
     # Prepare grid specification (only for icon mode)
     grid_spec = None
@@ -381,7 +485,7 @@ def extract_icons_sync(
     if "extraction_info" in metadata and isinstance(metadata["extraction_info"], dict):
         # Production extractor format
         extraction_info = metadata["extraction_info"]
-        total_icons = extraction_info.get("total_icons", extraction_info.get("successful_icons", 0))
+        total_icons = extraction_info.get("total_icons", extraction_info.get("successful_icons", extraction_info.get("icons_extracted", 0)))
         
         icons = []
         for icon in metadata.get("icons", []):

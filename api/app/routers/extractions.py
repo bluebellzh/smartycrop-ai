@@ -70,7 +70,7 @@ async def create_extraction(
     
     Modes:
     - icon: Extract icons from grid layouts
-    - portrait: Remove background from portraits
+    - portrait: Remove background from portraits (internally mapped to portrait_removal)
     - object: Segment objects from images
     """
     try:

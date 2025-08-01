@@ -45,6 +45,7 @@ class ExtractionService:
         metadata: Optional[Dict[str, Any]] = None,
         processing_step: Optional[ProcessingStepEnum] = None,
         background_config: Optional[Dict[str, Any]] = None,
+        is_watermarked: bool = False,
     ) -> ExtractionJob:
         """Create a new extraction job"""
 
@@ -87,6 +88,7 @@ class ExtractionService:
             webhook_url=webhook_url,
             user_metadata=metadata,
             background_config=background_config,
+            is_watermarked=is_watermarked,
             created_at=datetime.utcnow(),
         )
 

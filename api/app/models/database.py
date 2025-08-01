@@ -101,7 +101,7 @@ class ExtractionJob(Base):
     status = Column(Enum(JobStatus, name="job_status", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=False, index=True)
 
     # Additional fields from database
-    current_step = Column(Enum(ProcessingStep, name="processing_step", create_constraint=True, values_callable=lambda obj: [e.value for e in obj]), nullable=True)
+    current_step = Column(Enum(ProcessingStep, name="processingstep", create_constraint=False), nullable=True)
     step_progress = Column(Integer, default=0)
     processing_options = Column(JSON, default=dict)
     original_filename = Column(String(255))
@@ -127,7 +127,7 @@ class ExtractionJob(Base):
 
     # Background replacement fields
     processing_step = Column(
-        Enum(ProcessingStep, name="processingstep", create_constraint=True), default=ProcessingStep.SINGLE
+        Enum(ProcessingStep, name="processingstep", create_constraint=True), nullable=True, default="SINGLE"
     )
     intermediate_result = Column(JSON)  # Stores background-removed image data
     background_config = Column(JSON)  # Stores background configuration
@@ -340,6 +340,8 @@ class Subscription(Base):
     __table_args__ = (
         Index('idx_subscriptions_user_id', 'user_id'),
         Index('idx_subscriptions_status', 'status'),
+        Index('idx_subscriptions_created_at', 'created_at'),
+        Index('idx_subscriptions_cancelled_at', 'cancelled_at'),
     )
 
 
@@ -368,7 +370,6 @@ class PointsTransaction(Base):
     
     description = Column(Text, nullable=True)
     transaction_metadata = Column(JSON, default=dict)
-    metadata = Column(JSON, default=dict)  # Additional metadata field
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     
@@ -402,6 +403,8 @@ class Payment(Base):
     # What was purchased
     product_type = Column(String(50), nullable=True)  # 'points_10', 'subscription_monthly'
     product_details = Column(JSON, default=dict, nullable=True)  # Changed from product_quantity
+    plan_id = Column(String(50), nullable=True)  # For subscription payments
+    subscription_id = Column(UUID(as_uuid=True), ForeignKey('subscriptions.id', ondelete='SET NULL'), nullable=True)
     
     # Security fields
     ip_address = Column(String(45), nullable=True)
@@ -410,7 +413,6 @@ class Payment(Base):
     
     # Metadata
     payment_metadata = Column(JSON, default=dict)
-    metadata = Column(JSON, default=dict)
     error_message = Column(Text, nullable=True)
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -422,6 +424,9 @@ class Payment(Base):
     __table_args__ = (
         Index('idx_payments_user_id', 'user_id'),
         Index('idx_payments_status', 'status'),
+        Index('idx_payments_created_at', 'created_at'),
+        Index('idx_payments_plan_id', 'plan_id'),
+        Index('idx_payments_subscription_id', 'subscription_id'),
     )
 
 

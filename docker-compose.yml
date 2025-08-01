@@ -95,6 +95,12 @@ services:
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-SmartyCrop}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
       
+      # Runware AI Configuration
+      RUNWARE_API_KEY: ${RUNWARE_API_KEY:-}
+      ENABLE_RUNWARE_PORTRAIT: ${ENABLE_RUNWARE_PORTRAIT:-false}
+      RUNWARE_MODEL: ${RUNWARE_MODEL:-runware:110@1}
+      RUNWARE_COST_LIMIT_PER_DAY: ${RUNWARE_COST_LIMIT_PER_DAY:-10.0}
+      
       # Signup Bonus
       SIGNUP_BONUS_CREDITS: ${SIGNUP_BONUS_CREDITS:-10}
     volumes:
@@ -134,6 +140,11 @@ services:
       SECRET_KEY: dev-secret-key-change-in-production
       LOG_LEVEL: INFO
       LOG_FORMAT: text
+      
+      # Runware AI (for portrait mode)
+      ENABLE_RUNWARE_PORTRAIT: "true"
+      RUNWARE_API_KEY: ${RUNWARE_API_KEY}
+      RUNWARE_MODEL: "runware:110@1"
       
       # Cleanup Configuration
       JOB_RETENTION_DAYS: "7"

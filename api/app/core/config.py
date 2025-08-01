@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     app_name: str = "SmartyCrop API"
     app_version: str = "1.0.0"
     debug: bool = False
+    environment: str = "development"  # development, staging, production
 
     # API Configuration
     api_v1_prefix: str = "/api/v1"
@@ -130,7 +131,14 @@ class Settings(BaseSettings):
     ai_models_path: str = "/tmp/smartycrop/models"
     rembg_model: str = "u2net"
     portrait_model: str = "u2netp"
-    enable_modnet: bool = True
+    
+    # Runware AI Configuration
+    runware_api_key: Optional[str] = None
+    runware_http_url: str = "https://api.runware.ai/v1"
+    runware_ws_url: str = "wss://ws-api.runware.ai/v1"
+    runware_model: str = "runware:110@1"  # Bria RMBG 2.0
+    enable_runware_portrait: bool = False
+    runware_cost_limit_per_day: float = 10.0  # Daily cost limit in USD
     
     # Email Configuration
     smtp_host: str = "mail"
