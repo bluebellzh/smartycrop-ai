@@ -8,7 +8,6 @@ import { UserMenu } from "@/components/shared/UserMenu"
 import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
 
 const navigationItems = [
-  { name: 'Home', href: '/' },
   { name: 'Pricing', href: '/pricing' },
 ]
 
@@ -20,15 +19,16 @@ export function Navigation() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Left side - Logo only */}
-          <motion.div
+          <motion.a
+            href="/"
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5 }}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
             <SmartyCropLogo size={20} />
             <span className="text-xl font-bold text-gray-900">SmartyCrop</span>
-          </motion.div>
+          </motion.a>
 
           {/* Right side - Navigation and UserMenu */}
           <div className="flex items-center gap-8">
