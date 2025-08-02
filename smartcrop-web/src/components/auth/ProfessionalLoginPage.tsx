@@ -12,6 +12,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import Image from 'next/image'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
+import { fetchPricingConfig } from '@/lib/pricing-api'
 
 // Professional gradient background with animated orbs
 const BackgroundAnimation = () => (
@@ -108,6 +109,7 @@ export function ProfessionalLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({})
+  const [freePoints, setFreePoints] = useState(10) // Default fallback
   
   const [formData, setFormData] = useState({
     email: '',
@@ -235,6 +237,20 @@ export function ProfessionalLoginPage() {
     }
   }
 
+  // Fetch free points configuration
+  useEffect(() => {
+    const fetchFreePoints = async () => {
+      try {
+        const config = await fetchPricingConfig()
+        setFreePoints(config.free_points_signup)
+      } catch (error) {
+        console.error('Failed to fetch pricing config, using fallback:', error)
+        // Keep default fallback value
+      }
+    }
+    fetchFreePoints()
+  }, [])
+
   // Load Apple Sign In SDK
   useEffect(() => {
     const script = document.createElement('script')
@@ -300,7 +316,7 @@ export function ProfessionalLoginPage() {
             <p className="text-white/70">
               {isLogin 
                 ? 'Continue your creative journey' 
-                : 'Start with 3 free premium credits'}
+                : `Start with ${freePoints} free premium credits`}
             </p>
           </motion.div>
 
@@ -534,7 +550,7 @@ export function ProfessionalLoginPage() {
           </div>
           <div className="flex items-center justify-center gap-2 text-white/70">
             <Check className="h-4 w-4 text-green-400" />
-            <span className="text-sm">3 premium credits on signup</span>
+            <span className="text-sm">{freePoints} premium credits on signup</span>
           </div>
           <div className="flex items-center justify-center gap-2 text-white/70">
             <Check className="h-4 w-4 text-green-400" />

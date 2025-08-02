@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card'
 import { Mail, Lock, User, ArrowLeft } from 'lucide-react'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { useAuth } from '@/contexts/AuthContext'
+import { fetchPricingConfig } from '@/lib/pricing-api'
 
 export function LoginPage() {
   const router = useRouter()
@@ -15,12 +16,27 @@ export function LoginPage() {
   const [isLogin, setIsLogin] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [freePoints, setFreePoints] = useState(10) // Default fallback
   
   const [formData, setFormData] = useState({
     email: '',
     password: '',
     fullName: ''
   })
+
+  // Fetch free points configuration
+  useEffect(() => {
+    const fetchFreePoints = async () => {
+      try {
+        const config = await fetchPricingConfig()
+        setFreePoints(config.free_points_signup)
+      } catch (error) {
+        console.error('Failed to fetch pricing config, using fallback:', error)
+        // Keep default fallback value
+      }
+    }
+    fetchFreePoints()
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -74,7 +90,7 @@ export function LoginPage() {
             <p className="text-gray-600 mt-2">
               {isLogin 
                 ? 'Sign in to continue processing images' 
-                : 'Get 10 free credits after email verification'}
+                : `Get ${freePoints} free credits after email verification`}
             </p>
           </div>
 
@@ -216,7 +232,7 @@ export function LoginPage() {
           className="mt-4 text-center text-sm text-gray-600"
         >
           <p>✨ Free users get watermarked extractions</p>
-          <p>🎁 Sign up for 3 free credits (no watermark)</p>
+          <p>🎁 Sign up for {freePoints} free credits (no watermark)</p>
         </motion.div>
       </motion.div>
     </div>

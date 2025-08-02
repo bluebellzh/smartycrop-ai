@@ -60,7 +60,7 @@ export function usePricing() {
 export const HOW_POINTS_WORK = [
   '1 point = 1 watermark-free extraction',
   'Points never expire', 
-  'Get 3 free points when you sign up',
+  'Get 10 free points when you sign up',
   'Anonymous users get watermarked results for free'
 ]
 
