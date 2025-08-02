@@ -207,7 +207,7 @@ const sections = [
           "Free tier includes watermarked results and limited monthly usage",
           "Paid plans remove watermarks and increase usage limits",
           "Subscriptions automatically renew unless cancelled",
-          "Prices are in Canadian dollars unless otherwise specified",
+          "Prices are in US dollars unless otherwise specified",
           "We may change prices with 30 days advance notice",
           "Applicable taxes will be added to all prices",
         ],
@@ -276,7 +276,7 @@ const sections = [
       },
       {
         subtitle: "Liability Cap",
-        text: "IN NO EVENT SHALL OUR AGGREGATE LIABILITY EXCEED THE GREATER OF ONE HUNDRED CANADIAN DOLLARS (CAD $100) OR THE AMOUNT YOU PAID US IN THE TWELVE MONTHS PRECEDING THE CLAIM.",
+        text: "IN NO EVENT SHALL OUR AGGREGATE LIABILITY EXCEED THE GREATER OF ONE HUNDRED US DOLLARS (USD $100) OR THE AMOUNT YOU PAID US IN THE TWELVE MONTHS PRECEDING THE CLAIM.",
       },
     ],
   },
