@@ -116,6 +116,12 @@ export function ProfessionalLoginPage() {
     password: '',
     fullName: ''
   })
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+
+  // Reset checkbox when switching between login/signup
+  useEffect(() => {
+    setAcceptedTerms(false)
+  }, [isLogin])
 
   // Field validation
   const validateField = (field: string, value: string) => {
@@ -165,6 +171,12 @@ export function ProfessionalLoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    
+    // Check terms acceptance for signup
+    if (!isLogin && !acceptedTerms) {
+      setError('Please accept the Terms of Service and Privacy Policy to continue')
+      return
+    }
     
     // Validate all fields
     Object.keys(formData).forEach(field => {
@@ -448,9 +460,46 @@ export function ProfessionalLoginPage() {
               </motion.div>
             )}
 
+            {/* Terms and Privacy Policy Checkbox for Signup */}
+            {!isLogin && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-start space-x-3"
+              >
+                <input
+                  type="checkbox"
+                  id="acceptTermsPro"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-1 h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded bg-white/20 backdrop-blur"
+                />
+                <label htmlFor="acceptTermsPro" className="text-sm text-white/80">
+                  I agree to the{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-white hover:text-purple-200 underline font-medium"
+                  >
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-white hover:text-purple-200 underline font-medium"
+                  >
+                    Privacy Policy
+                  </a>
+                </label>
+              </motion.div>
+            )}
+
             <motion.button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || (!isLogin && !acceptedTerms)}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold py-3 px-4 rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"

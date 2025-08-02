@@ -369,6 +369,32 @@ export default function ExtractPage() {
                 </p>
               </div>
 
+              {/* Terms and Privacy Notice */}
+              <div className="mt-4 text-center">
+                <p className="text-xs text-gray-500">
+                  By uploading an image or URL you agree to our{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-600 hover:text-indigo-500 underline"
+                  >
+                    Terms of Service
+                  </a>
+                  . To learn more about how<br />
+                  SmartyCrop handles your personal data, check our{' '}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-600 hover:text-indigo-500 underline"
+                  >
+                    Privacy Policy
+                  </a>
+                  .
+                </p>
+              </div>
+
               {/* Authentication Notice */}
               {!user && (
                 <motion.div

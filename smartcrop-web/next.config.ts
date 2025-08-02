@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   transpilePackages: ['@stripe/stripe-js', '@stripe/react-stripe-js'],
+  experimental: {
+    // Fix for React Server Components bundler issues
+    serverComponentsExternalPackages: ['sharp', 'onnxruntime-node'],
+  },
   images: {
     remotePatterns: [
       {

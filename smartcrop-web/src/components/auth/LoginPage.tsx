@@ -23,6 +23,12 @@ export function LoginPage() {
     password: '',
     fullName: ''
   })
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+
+  // Reset checkbox when switching between login/signup
+  useEffect(() => {
+    setAcceptedTerms(false)
+  }, [isLogin])
 
   // Fetch free points configuration
   useEffect(() => {
@@ -42,6 +48,13 @@ export function LoginPage() {
     e.preventDefault()
     setError('')
     setIsLoading(true)
+
+    // Check terms acceptance for signup
+    if (!isLogin && !acceptedTerms) {
+      setError('Please accept the Terms of Service and Privacy Policy to continue')
+      setIsLoading(false)
+      return
+    }
 
     try {
       if (isLogin) {
@@ -163,10 +176,43 @@ export function LoginPage() {
               </motion.p>
             )}
 
+            {/* Terms and Privacy Policy Checkbox for Signup */}
+            {!isLogin && (
+              <div className="flex items-start space-x-2">
+                <input
+                  type="checkbox"
+                  id="acceptTerms"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-1 h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                />
+                <label htmlFor="acceptTerms" className="text-sm text-gray-600">
+                  I agree to the{' '}
+                  <a
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-600 hover:text-indigo-500 underline"
+                  >
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-indigo-600 hover:text-indigo-500 underline"
+                  >
+                    Privacy Policy
+                  </a>
+                </label>
+              </div>
+            )}
+
             <Button
               type="submit"
-              disabled={isLoading}
-              className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
+              disabled={isLoading || (!isLogin && !acceptedTerms)}
+              className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 disabled:opacity-50"
             >
               {isLoading ? 'Loading...' : (isLogin ? 'Sign In' : 'Create Account')}
             </Button>
