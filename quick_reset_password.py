@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Quick password reset for ddd@gmail.com"""
 import asyncio
+import os
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy import text
 from passlib.context import CryptContext
@@ -8,7 +9,7 @@ from passlib.context import CryptContext
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 async def reset_admin_password():
-    DATABASE_URL = "postgresql+asyncpg://postgres:postgres@localhost:5432/iconextractor"
+    DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/iconextractor")
     engine = create_async_engine(DATABASE_URL)
     
     async with AsyncSession(engine) as session:

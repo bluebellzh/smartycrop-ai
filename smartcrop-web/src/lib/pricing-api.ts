@@ -52,7 +52,11 @@ export async function fetchPricingConfig(): Promise<PricingConfig> {
   try {
     return await apiClient.request<PricingConfig>('/pricing/config')
   } catch (error) {
-    console.error('Failed to fetch pricing config from API, using fallback:', error)
+    // Silently fall back to default config if backend is unavailable
+    if (process.env.NODE_ENV === 'development' && 
+        !(error instanceof Error && error.message.includes('Network error'))) {
+      console.error('Failed to fetch pricing config from API, using fallback:', error)
+    }
     
     // Fallback configuration
     const fallbackFreePoints = 10

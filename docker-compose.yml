@@ -3,9 +3,9 @@ services:
   postgres:
     image: postgres:15-alpine
     environment:
-      POSTGRES_DB: smartycrop
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${DB_NAME:-smartycrop}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       TZ: America/New_York
       PGTZ: America/New_York
     ports:
@@ -42,7 +42,7 @@ services:
       - "8000:8000"
     environment:
       # Database
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/smartycrop
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres/${DB_NAME:-smartycrop}
       
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -129,7 +129,7 @@ services:
       dockerfile: Dockerfile
     environment:
       # Database
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/smartycrop
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres/${DB_NAME:-smartycrop}
       
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -188,7 +188,7 @@ services:
       dockerfile: Dockerfile
     environment:
       # Database
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres/smartycrop
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres/${DB_NAME:-smartycrop}
       
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -262,7 +262,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+      - NEXT_PUBLIC_APPLE_CLIENT_ID=${NEXT_PUBLIC_APPLE_CLIENT_ID:-}
     volumes:
       - ./smartcrop-web:/app
       - /app/node_modules

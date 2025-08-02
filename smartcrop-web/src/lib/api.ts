@@ -281,10 +281,14 @@ export class APIClient {
         timestamp: new Date().toISOString()
       }
       
-      console.error('Fetch error:', errorDetails)
-      
-      // Log the actual error separately for debugging
-      console.error('Original error:', error)
+      // Only log fetch errors in development and if not a common network error
+      if (process.env.NODE_ENV === 'development' && 
+          !(error instanceof TypeError && error.message === 'Failed to fetch')) {
+        console.error('Fetch error:', errorDetails)
+        
+        // Log the actual error separately for debugging
+        console.error('Original error:', error)
+      }
       
       // Check if it's a network error (e.g., server not running)
       if (error instanceof TypeError && error.message === 'Failed to fetch') {

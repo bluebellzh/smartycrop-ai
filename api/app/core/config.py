@@ -4,6 +4,7 @@ Application configuration using Pydantic Settings
 from typing import Optional, List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
+import os
 
 
 class Settings(BaseSettings):
@@ -34,7 +35,22 @@ class Settings(BaseSettings):
     api_base_url: Optional[str] = None  # Base URL for generating file URLs
 
     # Database
-    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost/iconextractor"
+    db_user: str = "postgres"
+    db_password: str = "postgres"
+    db_host: str = "localhost"
+    db_port: int = 5432
+    db_name: str = "iconextractor"
+    
+    @property
+    def database_url(self) -> str:
+        """Construct database URL from individual components or use DATABASE_URL env var"""
+        # Check if DATABASE_URL is explicitly set in environment
+        env_database_url = os.getenv("DATABASE_URL")
+        if env_database_url:
+            return env_database_url
+        
+        # Otherwise, construct from individual components
+        return f"postgresql+asyncpg://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
     database_pool_size: int = 20
     database_max_overflow: int = 40
 

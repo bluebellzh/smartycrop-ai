@@ -4,6 +4,7 @@ Reset admin password or create new admin user
 """
 import asyncio
 import sys
+import os
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from passlib.context import CryptContext
@@ -12,8 +13,8 @@ from passlib.context import CryptContext
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 async def reset_password(email: str, new_password: str):
-    # Database URL from docker-compose
-    DATABASE_URL = "postgresql+asyncpg://postgres:postgres@localhost:5432/iconextractor"
+    # Database URL from environment or default
+    DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/iconextractor")
     
     # Create engine
     engine = create_async_engine(DATABASE_URL)
@@ -47,8 +48,8 @@ async def reset_password(email: str, new_password: str):
     await engine.dispose()
 
 async def create_admin_user(email: str, password: str, full_name: str = "Admin User"):
-    # Database URL from docker-compose
-    DATABASE_URL = "postgresql+asyncpg://postgres:postgres@localhost:5432/iconextractor"
+    # Database URL from environment or default
+    DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/iconextractor")
     
     # Create engine
     engine = create_async_engine(DATABASE_URL)

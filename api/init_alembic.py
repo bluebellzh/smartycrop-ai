@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 async def init_alembic():
     # Get database URL from environment
-    database_url = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:admin123@localhost:5432/iconextractor")
+    database_url = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/iconextractor")
     
     # Create engine
     engine = create_async_engine(database_url)

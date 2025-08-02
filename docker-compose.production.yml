@@ -49,7 +49,7 @@ services:
     env_file:
       - .env.production
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/smartycrop
+      - DATABASE_URL=postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-admin123}@postgres:5432/${DB_NAME:-smartycrop}
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -93,7 +93,7 @@ services:
     env_file:
       - .env.production
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/smartycrop
+      - DATABASE_URL=postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-admin123}@postgres:5432/${DB_NAME:-smartycrop}
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -127,7 +127,7 @@ services:
     env_file:
       - .env.production
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:admin123@postgres:5432/smartycrop
+      - DATABASE_URL=postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-admin123}@postgres:5432/${DB_NAME:-smartycrop}
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/1
       - CELERY_RESULT_BACKEND=redis://redis:6379/2

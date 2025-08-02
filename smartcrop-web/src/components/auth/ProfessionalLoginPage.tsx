@@ -256,7 +256,7 @@ export function ProfessionalLoginPage() {
         const config = await fetchPricingConfig()
         setFreePoints(config.free_points_signup)
       } catch (error) {
-        console.error('Failed to fetch pricing config, using fallback:', error)
+        // Silently use fallback value - error is already handled in fetchPricingConfig
         // Keep default fallback value
       }
     }
@@ -276,7 +276,7 @@ export function ProfessionalLoginPage() {
           clientId: appleClientId,
           scope: 'name email',
           redirectURI: window.location.origin + '/auth/apple/callback',
-          usePopup: true,
+          usePopup: false,
         })
       }
     }
