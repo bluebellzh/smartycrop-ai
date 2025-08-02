@@ -602,7 +602,7 @@ async def purchase_points(
         )
         
         return PaymentIntentResponse(
-            payment_intent_id=result["payment_id"],
+            payment_intent_id=result["stripe_payment_intent_id"],
             client_secret=result["client_secret"],
             amount=result["amount"] / 100,  # Convert cents to dollars
             currency=result["currency"],
@@ -721,7 +721,9 @@ async def complete_payment(
     # Find the payment with matching payment_intent_id
     payment = None
     for p in payments:
-        if p.product_details and p.product_details.get('payment_intent_id') == payment_intent_id:
+        # Check both product_details (for subscription payments) and stripe_payment_intent_id field (for points purchases)
+        if (p.product_details and p.product_details.get('payment_intent_id') == payment_intent_id) or \
+           (hasattr(p, 'stripe_payment_intent_id') and p.stripe_payment_intent_id == payment_intent_id):
             payment = p
             break
     
@@ -737,7 +739,7 @@ async def complete_payment(
     
     if payment.type == "points":
         # Add points to user balance
-        points_to_add = payment.product_details.get("quantity", 0) if payment.product_details else 0
+        points_to_add = payment.product_details.get("points", 0) if payment.product_details else 0
         current_user.points_balance += points_to_add
         
         # Create points transaction record

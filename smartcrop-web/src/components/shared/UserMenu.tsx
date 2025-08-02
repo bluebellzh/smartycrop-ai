@@ -45,6 +45,7 @@ export function UserMenu() {
                     src={user.avatar_url}
                     alt={user.full_name || user.email}
                     fill
+                    sizes="40px"
                     className="rounded-full object-cover shadow-lg"
                     onError={(e) => {
                       // Hide the image and show the fallback
@@ -92,6 +93,7 @@ export function UserMenu() {
                   src={user.avatar_url}
                   alt={user.full_name || user.email}
                   fill
+                  sizes="32px"
                   className="rounded-full object-cover"
                   onError={(e) => {
                     const imgElement = e.target as HTMLImageElement;

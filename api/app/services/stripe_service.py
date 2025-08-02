@@ -225,6 +225,7 @@ class StripeService:
             return {
                 "client_secret": intent.client_secret,
                 "payment_id": str(payment.id),
+                "stripe_payment_intent_id": intent.id,
                 "amount": amount_cents,
                 "currency": "usd"
             }

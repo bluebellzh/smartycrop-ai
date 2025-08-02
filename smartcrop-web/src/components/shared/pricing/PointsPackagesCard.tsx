@@ -10,6 +10,7 @@ import { apiClient } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { motion } from 'framer-motion'
 import { Coins, Star } from 'lucide-react'
+import { PaymentModal } from '@/components/payment/PaymentModal'
 
 interface PointsPackagesCardProps {
   user?: { points_balance: number } | null
@@ -31,6 +32,12 @@ export function PointsPackagesCard({
     points: number
     price: number
   }>({ open: false, points: 0, price: 0 })
+  const [paymentModal, setPaymentModal] = useState<{
+    open: boolean
+    clientSecret: string
+    amount: number
+    points: number
+  }>({ open: false, clientSecret: '', amount: 0, points: 0 })
   const [pointsPackages, setPointsPackages] = useState<PointsPackage[]>([])
   const [pricingConfig, setPricingConfig] = useState<PricingConfig | null>(null)
   const [loadingPricing, setLoadingPricing] = useState(true)
@@ -73,7 +80,7 @@ export function PointsPackagesCard({
   }
 
   const confirmPurchase = async () => {
-    const { points } = confirmDialog
+    const { points, price } = confirmDialog
     setPurchasing(prev => ({ ...prev, [points]: true }))
     
     try {
@@ -88,14 +95,16 @@ export function PointsPackagesCard({
       // Create payment intent
       const paymentIntent = await apiClient.purchasePoints(points)
       
-      // For demo purposes, immediately complete the payment
-      await apiClient.completePayment(paymentIntent.payment_intent_id)
+      // Show Stripe payment modal
+      setPaymentModal({
+        open: true,
+        clientSecret: paymentIntent.client_secret,
+        amount: price * 100, // Convert to cents
+        points: points
+      })
       
-      toast.success(`Successfully purchased ${points} points!`)
-      
-      if (onPurchaseComplete) {
-        onPurchaseComplete()
-      }
+      // Close confirmation dialog
+      setConfirmDialog({ open: false, points: 0, price: 0 })
     } catch (error) {
       console.error('Purchase failed:', error)
       const errorMessage = error instanceof Error ? error.message : 'Failed to purchase points'
@@ -105,12 +114,35 @@ export function PointsPackagesCard({
         toast.error(errorMessage.includes('expired') ? errorMessage : 'Please sign in to purchase points')
         window.location.href = '/login'
       } else {
-        toast.error(`Failed to purchase points: ${errorMessage}`)
+        toast.error(`Failed to create payment: ${errorMessage}`)
       }
     } finally {
       setPurchasing(prev => ({ ...prev, [points]: false }))
-      setConfirmDialog({ open: false, points: 0, price: 0 })
     }
+  }
+
+  const handlePaymentSuccess = async () => {
+    const { points } = paymentModal
+    try {
+      // Close the modal first
+      setPaymentModal({ open: false, clientSecret: '', amount: 0, points: 0 })
+      toast.success(`Successfully purchased ${points} points!`)
+      
+      // Add a small delay to ensure webhook has processed
+      // This gives the backend time to update the user's points
+      setTimeout(async () => {
+        if (onPurchaseComplete) {
+          await onPurchaseComplete()
+        }
+      }, 2000) // 2 second delay
+    } catch (error) {
+      console.error('Error after payment:', error)
+    }
+  }
+
+  const handlePaymentError = (error: string) => {
+    console.error('Payment error:', error)
+    setPaymentModal({ open: false, clientSecret: '', amount: 0, points: 0 })
   }
 
   return (
@@ -223,6 +255,18 @@ export function PointsPackagesCard({
         confirmText="Purchase"
         cancelText="Cancel"
         onConfirm={confirmPurchase}
+      />
+
+      <PaymentModal
+        open={paymentModal.open}
+        onOpenChange={(open) => !open && setPaymentModal({ open: false, clientSecret: '', amount: 0, points: 0 })}
+        clientSecret={paymentModal.clientSecret}
+        amount={paymentModal.amount}
+        currency="USD"
+        title="Complete Your Purchase"
+        description={`Purchasing ${paymentModal.points} points`}
+        onSuccess={handlePaymentSuccess}
+        onError={handlePaymentError}
       />
     </>
   )
