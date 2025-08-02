@@ -46,10 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const userData = await apiClient.getCurrentUser()
           setUser(userData)
         } catch (error) {
-          // Invalid token, clear it
+          // Invalid token or network error, clear auth state
           localStorage.removeItem('access_token')
           localStorage.removeItem('refresh_token')
           apiClient.setToken(null)
+          // Don't log errors for expected scenarios like expired tokens
+          if (error instanceof Error && !error.message.includes('Authentication required')) {
+            console.error('Auth check failed:', error.message)
+          }
         }
       }
       setIsLoading(false)

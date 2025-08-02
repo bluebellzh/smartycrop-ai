@@ -309,15 +309,17 @@ export class APIClient {
         }
       }
       
-      // Log detailed error info
-      console.error('API Error Response:', {
-        status: response.status,
-        statusText: response.statusText,
-        url: response.url,
-        errorDetail,
-        hasToken: !!this.token,
-        tokenFromStorage: typeof window !== 'undefined' ? !!localStorage.getItem('access_token') : false
-      })
+      // Only log errors for non-401 responses or when in development
+      if (response.status !== 401 && process.env.NODE_ENV === 'development') {
+        console.error('API Error Response:', {
+          status: response.status,
+          statusText: response.statusText,
+          url: response.url,
+          errorDetail,
+          hasToken: !!this.token,
+          tokenFromStorage: typeof window !== 'undefined' ? !!localStorage.getItem('access_token') : false
+        })
+      }
       
       // Handle 401 Unauthorized - token expired
       if (response.status === 401) {
