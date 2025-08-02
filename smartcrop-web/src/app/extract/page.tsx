@@ -370,8 +370,8 @@ export default function ExtractPage() {
               </div>
 
               {/* Terms and Privacy Notice */}
-              <div className="mt-4 text-center">
-                <p className="text-xs text-gray-500">
+              <div className="mt-4 text-center px-4">
+                <p className="text-xs text-gray-500 leading-relaxed">
                   By uploading an image or URL you agree to our{' '}
                   <a
                     href="/terms"
@@ -381,8 +381,7 @@ export default function ExtractPage() {
                   >
                     Terms of Service
                   </a>
-                  . To learn more about how<br />
-                  SmartyCrop handles your personal data, check our{' '}
+                  . To learn more about how SmartyCrop handles your personal data, check our{' '}
                   <a
                     href="/privacy"
                     target="_blank"
