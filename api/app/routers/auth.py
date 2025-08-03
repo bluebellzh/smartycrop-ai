@@ -41,6 +41,7 @@ from app.models.schemas import (
 from app.services.email import send_verification_email, send_password_reset_email
 from app.services.email_service import EmailService
 from app.services.email_verification import EmailVerificationService
+from app.services.password_reset_service import PasswordResetService
 from app.core.auth import get_current_user
 
 logger = structlog.get_logger()
@@ -804,14 +805,46 @@ async def forgot_password(
     db: AsyncSession = Depends(get_db)
 ):
     """Request password reset"""
+    # Initialize services
+    email_service = EmailService(
+        smtp_host=settings.smtp_host,
+        smtp_port=settings.smtp_port,
+        smtp_user=settings.smtp_user,
+        smtp_password=settings.smtp_password,
+        from_email=settings.smtp_from_address,
+        from_name=settings.smtp_from_name,
+        use_tls=settings.smtp_use_tls
+    )
+    reset_service = PasswordResetService(email_service)
+    
+    # Check rate limiting
+    can_request, next_allowed = await reset_service.can_request_reset(request.email)
+    
+    if not can_request:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many password reset requests. Please try again later.",
+            headers={"X-Next-Allowed-At": next_allowed.isoformat() if next_allowed else ""}
+        )
+    
+    # Record attempt
+    await reset_service.record_reset_attempt(request.email)
+    
     # Find user
     stmt = select(User).where(User.email == request.email)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
     
     if user:
-        # Send password reset email
-        await send_password_reset_email(user.email, user.id)
+        # Only send email for users with email auth provider or users who have set a password
+        if user.auth_provider == AuthProvider.EMAIL or user.password_hash:
+            # Send password reset email
+            await reset_service.send_reset_email(user, db)
+        else:
+            # OAuth-only users without password can't reset password
+            logger.info("Password reset requested for OAuth-only user", 
+                       email=request.email, 
+                       auth_provider=user.auth_provider)
     
     # Always return success to prevent email enumeration
     return {"message": "If the email exists, a password reset link has been sent"}
@@ -823,7 +856,60 @@ async def reset_password(
     db: AsyncSession = Depends(get_db)
 ):
     """Reset password with token"""
-    # TODO: Implement password reset token validation
-    # This requires a token generation and storage system
+    # Initialize services
+    email_service = EmailService(
+        smtp_host=settings.smtp_host,
+        smtp_port=settings.smtp_port,
+        smtp_user=settings.smtp_user,
+        smtp_password=settings.smtp_password,
+        from_email=settings.smtp_from_address,
+        from_name=settings.smtp_from_name,
+        use_tls=settings.smtp_use_tls
+    )
+    reset_service = PasswordResetService(email_service)
     
-    return {"message": "Password reset successfully"}
+    # Validate password strength
+    if len(request.new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 8 characters long"
+        )
+    
+    if not any(c in request.new_password for c in "!@#$%^&*(),.?\":{}|<>"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must contain at least one special character"
+        )
+    
+    # Reset password
+    user = await reset_service.reset_password(request.token, request.new_password, db)
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset token"
+        )
+    
+    # Create tokens for auto-login after password reset
+    tokens = create_user_tokens(user)
+    
+    # Convert user to response format
+    user_dict = {
+        "id": str(user.id),
+        "email": user.email,
+        "email_verified": user.email_verified,
+        "full_name": user.full_name,
+        "avatar_url": user.avatar_url,
+        "auth_provider": user.auth_provider.value if hasattr(user.auth_provider, 'value') else user.auth_provider,
+        "status": user.status.value if hasattr(user.status, 'value') else user.status,
+        "role": user.role,
+        "points_balance": user.points_balance,
+        "created_at": user.created_at,
+        "last_login_at": user.last_login_at
+    }
+    
+    return AuthTokenResponse(
+        access_token=tokens["access_token"],
+        refresh_token=tokens["refresh_token"],
+        user=UserResponse.model_validate(user_dict)
+    )

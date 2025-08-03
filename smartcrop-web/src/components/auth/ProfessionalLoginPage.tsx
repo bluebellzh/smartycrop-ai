@@ -60,28 +60,27 @@ const BackgroundAnimation = () => (
   </div>
 )
 
-// Password strength indicator
+// Password strength indicator with requirement checklist
 const PasswordStrength = ({ password }: { password: string }) => {
-  const getStrength = () => {
-    if (!password) return 0
-    let strength = 0
-    if (password.length > 7) strength++
-    if (password.match(/[a-z]/) && password.match(/[A-Z]/)) strength++
-    if (password.match(/[0-9]/)) strength++
-    if (password.match(/[^a-zA-Z0-9]/)) strength++
-    return strength
-  }
+  const requirements = [
+    { label: '8+ characters', met: password.length >= 8 },
+    { label: 'Uppercase letter', met: /[A-Z]/.test(password) },
+    { label: 'Lowercase letter', met: /[a-z]/.test(password) },
+    { label: 'Number', met: /[0-9]/.test(password) },
+    { label: 'Special character', met: /[!@#$%^&*(),.?":{}|<>]/.test(password) },
+  ]
 
-  const strength = getStrength()
-  const strengthText = ['Weak', 'Fair', 'Good', 'Strong'][strength - 1] || ''
-  const strengthColor = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500'][strength - 1] || 'bg-gray-300'
+  const metCount = requirements.filter(req => req.met).length
+  const strength = metCount
+  const strengthText = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong'][strength - 1] || 'Very Weak'
+  const strengthColor = ['bg-red-500', 'bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500'][strength - 1] || 'bg-gray-700'
 
   if (!password) return null
 
   return (
-    <div className="mt-2">
-      <div className="flex gap-1 mb-1">
-        {[...Array(4)].map((_, i) => (
+    <div className="mt-2 space-y-2">
+      <div className="flex gap-1">
+        {[...Array(5)].map((_, i) => (
           <div
             key={i}
             className={`h-1 flex-1 rounded-full transition-all duration-300 ${
@@ -90,9 +89,23 @@ const PasswordStrength = ({ password }: { password: string }) => {
           />
         ))}
       </div>
+      <div className="space-y-1">
+        {requirements.map((req, i) => (
+          <div key={i} className="flex items-center gap-1.5 text-xs">
+            {req.met ? (
+              <Check className="h-3 w-3 text-green-400" />
+            ) : (
+              <div className="h-3 w-3 rounded-full border border-gray-500" />
+            )}
+            <span className={req.met ? 'text-green-400' : 'text-gray-500'}>
+              {req.label}
+            </span>
+          </div>
+        ))}
+      </div>
       {strength > 0 && (
-        <p className={`text-xs mt-1 ${
-          strength === 4 ? 'text-green-400' : 'text-gray-400'
+        <p className={`text-xs ${
+          strength === 5 ? 'text-green-400' : 'text-gray-400'
         }`}>
           Password strength: {strengthText}
         </p>
@@ -153,6 +166,12 @@ export function ProfessionalLoginPage() {
             errors.password = 'Password must be at least 8 characters'
           } else if (!/[!@#$%^&*(),.?":{}|<>]/.test(value)) {
             errors.password = 'Password must contain a special character'
+          } else if (!/[A-Z]/.test(value)) {
+            errors.password = 'Password must contain at least one uppercase letter'
+          } else if (!/[a-z]/.test(value)) {
+            errors.password = 'Password must contain at least one lowercase letter'
+          } else if (!/[0-9]/.test(value)) {
+            errors.password = 'Password must contain at least one number'
           }
         }
         break
@@ -427,9 +446,19 @@ export function ProfessionalLoginPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-white/90 mb-2">
-                Password
-              </label>
+              <div className="flex justify-between items-center mb-2">
+                <label className="block text-sm font-medium text-white/90">
+                  Password
+                </label>
+                {isLogin && (
+                  <a
+                    href="/forgot-password"
+                    className="text-sm text-purple-400 hover:text-purple-300 transition-colors"
+                  >
+                    Forgot password?
+                  </a>
+                )}
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-3.5 h-5 w-5 text-white/50" />
                 <input

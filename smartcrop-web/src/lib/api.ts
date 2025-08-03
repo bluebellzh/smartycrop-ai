@@ -269,7 +269,7 @@ export class APIClient {
       response = await fetch(url, {
         ...options,
         headers,
-        credentials: 'include', // Include credentials for CORS requests
+        // Don't include credentials when using direct API calls with bearer tokens
       })
     } catch (error) {
       // Create a serializable error object
@@ -410,6 +410,26 @@ export class APIClient {
       method: 'POST',
       body: JSON.stringify({ email }),
     })
+  }
+
+  async forgotPassword(email: string) {
+    return this.request<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    })
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const response = await this.request<AuthResponse>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ 
+        token,
+        new_password: newPassword 
+      }),
+    })
+    
+    this.setToken(response.access_token)
+    return response
   }
 
   // User endpoints
@@ -916,3 +936,7 @@ export class APIClient {
 }
 
 export const apiClient = new APIClient()
+
+// Convenience exports for commonly used methods
+export const forgotPassword = (email: string) => apiClient.forgotPassword(email)
+export const resetPassword = (token: string, newPassword: string) => apiClient.resetPassword(token, newPassword)
