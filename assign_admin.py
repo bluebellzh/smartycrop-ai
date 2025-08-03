@@ -42,4 +42,4 @@ def assign_admin_role(email):
         print(f"❌ Error: {e}")
 
 if __name__ == "__main__":
-    assign_admin_role("ddd@gmail.com")
+    assign_admin_role("your-email@example.com")

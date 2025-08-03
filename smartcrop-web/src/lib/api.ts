@@ -244,7 +244,7 @@ export class APIClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const url = this.baseURL ? `${this.baseURL}${endpoint}` : `/api${endpoint}`
+    const url = this.baseURL ? `${this.baseURL}${endpoint}` : `/api/v1${endpoint}`
     
     // Refresh token from storage before each request
     if (typeof window !== 'undefined' && !this.token) {
@@ -327,19 +327,24 @@ export class APIClient {
       
       // Handle 401 Unauthorized - token expired
       if (response.status === 401) {
-        // Clear tokens
-        this.setToken(null)
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
+        // Skip token expiration handling for auth endpoints (login, register)
+        const isAuthEndpoint = endpoint === '/auth/login' || endpoint === '/auth/register'
+        
+        if (!isAuthEndpoint) {
+          // Clear tokens
+          this.setToken(null)
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('access_token')
+            localStorage.removeItem('refresh_token')
+          }
+          
+          // Call the token expired callback if set
+          if (this.onTokenExpired) {
+            this.onTokenExpired()
+          }
         }
         
-        // Call the token expired callback if set
-        if (this.onTokenExpired) {
-          this.onTokenExpired()
-        }
-        
-        throw new Error('Authentication required. Please log in.')
+        throw new Error(errorDetail || 'Authentication required. Please log in.')
       }
       
       // Handle 403 Forbidden  
