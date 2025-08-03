@@ -155,8 +155,8 @@ export default function BlogPage() {
                     </div>
                   </div>
                   <div className="p-8 md:p-12">
-                    <p className="text-gray-600 dark:text-gray-300 mb-6">
-                      {featuredPost.content}
+                    <p className="text-gray-600 dark:text-gray-300 mb-6 line-clamp-3">
+                      {featuredPost.excerpt}
                     </p>
                     <div className="flex flex-wrap gap-2 mb-6">
                       {featuredPost.tags.map((tag) => (

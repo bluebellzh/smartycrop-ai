@@ -32,9 +32,9 @@ export default function VerifyEmailTokenPage({ params }: { params: { token: stri
           setStatus('success')
           toast.success('Email verified successfully! You have received 10 free credits.')
           
-          // Redirect to dashboard after 2 seconds
+          // Redirect to extract page after 2 seconds
           setTimeout(() => {
-            router.push('/dashboard')
+            router.push('/extract')
           }, 2000)
         } else {
           const error = await response.json()

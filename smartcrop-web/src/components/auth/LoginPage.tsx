@@ -61,10 +61,13 @@ export function LoginPage() {
         await login(formData.email, formData.password)
         // Redirect is handled by AuthContext based on verification status
       } else {
+        console.log('Registering user...', formData)
         await register(formData.email, formData.password, formData.fullName)
+        console.log('Registration successful, should redirect to verify-email')
         // User will be redirected to verification page
       }
     } catch (err) {
+      console.error('Login/Register error:', err)
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
       setIsLoading(false)

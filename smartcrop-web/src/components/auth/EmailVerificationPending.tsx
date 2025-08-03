@@ -29,11 +29,11 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
         
         if (response.email_verified) {
           setIsVerified(true)
-          toast.success("Email Verified! Your email has been verified successfully. Redirecting to dashboard...")
+          toast.success("Email Verified! Your email has been verified successfully. Redirecting to extract page...")
           
           // Wait 2 seconds before redirecting
           setTimeout(() => {
-            router.push('/dashboard')
+            router.push('/extract')
           }, 2000)
         }
       } catch (error) {
@@ -102,7 +102,7 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
             </div>
           </div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Email Verified!</h2>
-          <p className="text-gray-600">Redirecting to dashboard...</p>
+          <p className="text-gray-600">Redirecting to extract page...</p>
         </motion.div>
       </div>
     )

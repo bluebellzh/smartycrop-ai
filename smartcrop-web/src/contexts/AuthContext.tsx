@@ -94,18 +94,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionStorage.setItem('verification_email', response.user.email)
       router.push('/verify-email')
     } else {
-      // Email is verified, redirect to dashboard
-      router.push('/dashboard')
+      // Email is verified, redirect to extract page
+      router.push('/extract')
     }
   }
 
   const register = async (email: string, password: string, fullName: string) => {
+    console.log('AuthContext: Starting registration...')
     const response = await apiClient.register(email, password, fullName)
+    console.log('AuthContext: Registration response:', response)
     setUser(response.user)
     localStorage.setItem('refresh_token', response.refresh_token)
     
     // Email verification is always required for new registrations
     sessionStorage.setItem('verification_email', response.user.email)
+    console.log('AuthContext: Redirecting to /verify-email')
     router.push('/verify-email')
   }
 
