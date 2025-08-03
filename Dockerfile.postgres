@@ -1,10 +1,8 @@
 # PostgreSQL with initialization scripts
 FROM postgres:15-alpine
 
-# Copy initialization scripts
+# Copy consolidated initialization script
 COPY init-db.sql /docker-entrypoint-initdb.d/01-init-db.sql
-COPY migrations/001_add_missing_columns.sql /docker-entrypoint-initdb.d/02-add-missing-columns.sql
-COPY migrations/005_make_mode_optional.sql /docker-entrypoint-initdb.d/03-make-mode-optional.sql
 
 # Set permissions
 RUN chmod 644 /docker-entrypoint-initdb.d/*.sql

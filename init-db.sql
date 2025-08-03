@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS extraction_jobs (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     api_key_id UUID,
     user_id UUID,
-    mode job_mode NOT NULL,
+    mode job_mode DEFAULT 'icon' NOT NULL,
     status job_status DEFAULT 'pending' NOT NULL,
     processing_step processing_step DEFAULT 'queued',
     source_url TEXT,
@@ -121,6 +121,10 @@ CREATE TABLE IF NOT EXISTS points_transactions (
     reference_id UUID,
     balance_before INTEGER,
     balance_after INTEGER NOT NULL,
+    payment_amount DECIMAL(10, 2),
+    currency VARCHAR(3) DEFAULT 'USD',
+    stripe_payment_intent_id VARCHAR(255),
+    transaction_metadata JSONB DEFAULT '{}',
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -186,6 +190,17 @@ CREATE TABLE IF NOT EXISTS oauth_states (
 
 -- Email verification tokens table
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
+    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    user_id UUID NOT NULL,
+    token VARCHAR(255) NOT NULL UNIQUE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    used_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Password reset tokens table
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     user_id UUID NOT NULL,
     token VARCHAR(255) NOT NULL UNIQUE,
@@ -273,6 +288,8 @@ CREATE INDEX IF NOT EXISTS idx_subscriptions_stripe_id ON subscriptions(stripe_s
 CREATE INDEX IF NOT EXISTS idx_points_tx_user_id ON points_transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_points_tx_created_at ON points_transactions(created_at);
 CREATE INDEX IF NOT EXISTS idx_points_tx_type ON points_transactions(transaction_type);
+CREATE INDEX IF NOT EXISTS idx_points_transactions_reference ON points_transactions(reference_type, reference_id);
+CREATE INDEX IF NOT EXISTS idx_points_transactions_stripe ON points_transactions(stripe_payment_intent_id);
 
 -- Payments indexes
 CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
@@ -290,6 +307,11 @@ CREATE INDEX IF NOT EXISTS idx_oauth_states_expires_at ON oauth_states(expires_a
 -- Email verification tokens indexes
 CREATE INDEX IF NOT EXISTS idx_email_tokens_user_id ON email_verification_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_email_tokens_expires_at ON email_verification_tokens(expires_at);
+
+-- Password reset tokens indexes
+CREATE INDEX IF NOT EXISTS idx_password_reset_token ON password_reset_tokens(token);
+CREATE INDEX IF NOT EXISTS idx_password_reset_user_id ON password_reset_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_password_reset_expires_at ON password_reset_tokens(expires_at);
 
 -- Email logs indexes
 CREATE INDEX IF NOT EXISTS idx_email_logs_to_email ON email_logs(to_email);
