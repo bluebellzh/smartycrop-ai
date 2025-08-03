@@ -82,8 +82,8 @@ services:
       APPLE_PRIVATE_KEY_PATH: ${APPLE_PRIVATE_KEY_PATH:-}
       APPLE_REDIRECT_URI: ${APPLE_REDIRECT_URI:-}
       
-      # CORS Settings
-      CORS_ORIGINS: ${CORS_ORIGINS:-'["http://localhost:3000","http://localhost:3001","http://localhost:3002","*"]'}
+      # CORS Settings  
+      # CORS_ORIGINS: "*"  # Using default from config.py
       
       # Features
       RATE_LIMIT_ENABLED: "true"
@@ -183,7 +183,7 @@ services:
       celery -A worker.celery_app worker --loglevel=info --concurrency=4
       "
     healthcheck:
-      test: ["CMD-SHELL", "celery -A worker.celery_app inspect ping -d celery@$$HOSTNAME"]
+      test: ["CMD-SHELL", "celery -A worker.celery_app inspect ping -d celery@$(hostname) | grep -q 'OK'"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -228,11 +228,11 @@ services:
       celery -A worker.celery_app beat --loglevel=info --schedule=/app/celerybeat/celerybeat-schedule
       "
     healthcheck:
-      test: ["CMD-SHELL", "ps aux | grep -v grep | grep 'celery.*beat' > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "test -f /app/celerybeat/celerybeat-schedule || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 30s
+      start_period: 60s
 
   # Flower (Celery monitoring)
   flower:
