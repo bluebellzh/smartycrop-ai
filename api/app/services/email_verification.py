@@ -118,7 +118,7 @@ class EmailVerificationService:
         
         # Build verification URL
         frontend_url = settings.frontend_url.rstrip('/')
-        verification_url = f"{frontend_url}/verify-email?token={token}"
+        verification_url = f"{frontend_url}/verify-email/{token}"
         
         # Send email
         subject = "Verify your SmartyCrop account"

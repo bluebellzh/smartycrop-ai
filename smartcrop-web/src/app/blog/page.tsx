@@ -1,6 +1,8 @@
 import { Metadata } from 'next'
+import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { createBlogPostSchema } from '@/lib/seo-schemas'
+import { blogPosts } from '@/lib/blog-posts'
 import { 
   Calendar,
   Clock,
@@ -9,7 +11,6 @@ import {
   Sparkles,
   Image,
   Users,
-  Zap,
   Shield,
   Globe
 } from 'lucide-react'
@@ -25,70 +26,6 @@ export const metadata: Metadata = {
     url: 'https://smartycrop.com/blog',
   },
 }
-
-const blogPosts = [
-  {
-    id: 1,
-    title: 'Introducing SmartyCrop: Revolutionary AI-Powered Image Processing',
-    excerpt: 'Discover how SmartyCrop is transforming the way creators and businesses process images with cutting-edge AI technology.',
-    content: `SmartyCrop represents a breakthrough in AI-powered image processing, offering professional-grade tools that are accessible to everyone. Our platform combines state-of-the-art machine learning models with an intuitive interface to deliver exceptional results.`,
-    category: 'Product Launch',
-    author: 'SmartyCrop Team',
-    date: '2025-12-01',
-    readTime: '5 min read',
-    image: '/blog/introducing-smartycrop.jpg',
-    tags: ['Product', 'AI', 'Launch'],
-    featured: true,
-  },
-  {
-    id: 2,
-    title: 'Master Background Removal: A Complete Guide',
-    excerpt: 'Learn professional techniques for perfect background removal using SmartyCrop\'s AI-powered tools.',
-    content: `Background removal is one of the most requested image editing tasks. With SmartyCrop, you can achieve professional results in seconds. Our AI understands complex edges, hair details, and transparent objects.`,
-    category: 'Tutorial',
-    author: 'Design Team',
-    date: '2025-11-28',
-    readTime: '8 min read',
-    image: '/blog/background-removal-guide.jpg',
-    tags: ['Tutorial', 'Background Removal', 'Tips'],
-  },
-  {
-    id: 3,
-    title: 'Icon Extraction Made Simple: From Apps to Assets',
-    excerpt: 'Extract high-quality icons from any source with SmartyCrop\'s specialized icon extraction mode.',
-    content: `Whether you're a UI designer, developer, or digital artist, extracting clean icons is crucial. SmartyCrop's icon extraction mode is specifically optimized for logos, app icons, and UI elements.`,
-    category: 'Feature Spotlight',
-    author: 'Product Team',
-    date: '2025-11-25',
-    readTime: '6 min read',
-    image: '/blog/icon-extraction.jpg',
-    tags: ['Icons', 'Design', 'Feature'],
-  },
-  {
-    id: 5,
-    title: 'AI Portrait Mode: Professional Headshots in Seconds',
-    excerpt: 'Create stunning portrait photos with our AI-powered portrait background removal.',
-    content: `SmartyCrop's portrait mode uses advanced AI to detect faces and bodies, preserving every detail while removing backgrounds. Perfect for professional headshots, social media profiles, and ID photos.`,
-    category: 'Feature Spotlight',
-    author: 'AI Team',
-    date: '2025-11-15',
-    readTime: '5 min read',
-    image: '/blog/portrait-mode.jpg',
-    tags: ['Portrait', 'AI', 'Photography'],
-  },
-  {
-    id: 6,
-    title: 'SmartyCrop vs Traditional Tools: Why AI Wins',
-    excerpt: 'Compare SmartyCrop\'s AI approach with traditional image editing tools and see the difference.',
-    content: `Traditional image editing requires manual selection, hours of work, and professional skills. SmartyCrop's AI understands image context, recognizes objects, and delivers results that often exceed manual editing.`,
-    category: 'Comparison',
-    author: 'Research Team',
-    date: '2025-11-10',
-    readTime: '10 min read',
-    image: '/blog/ai-comparison.jpg',
-    tags: ['AI', 'Comparison', 'Technology'],
-  },
-]
 
 export default function BlogPage() {
   const featuredPost = blogPosts.find(post => post.featured)
@@ -231,13 +168,13 @@ export default function BlogPage() {
                         </span>
                       ))}
                     </div>
-                    <a
+                    <Link
                       href={`/blog/${featuredPost.id}`}
                       className="inline-flex items-center text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
                     >
                       Read Full Article
                       <ArrowRight className="ml-2 w-4 h-4" />
-                    </a>
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -279,12 +216,12 @@ export default function BlogPage() {
                         <span className="mx-2">•</span>
                         <span>{post.date}</span>
                       </div>
-                      <a
+                      <Link
                         href={`/blog/${post.id}`}
                         className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
                       >
                         <ArrowRight className="w-5 h-5" />
-                      </a>
+                      </Link>
                     </div>
                   </div>
                 </article>
