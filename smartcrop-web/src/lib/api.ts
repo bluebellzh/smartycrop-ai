@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1'
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || ''
 
 export interface User {
   id: string
@@ -244,7 +244,7 @@ export class APIClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const url = `${this.baseURL}${endpoint}`
+    const url = this.baseURL ? `${this.baseURL}${endpoint}` : `/api${endpoint}`
     
     // Refresh token from storage before each request
     if (typeof window !== 'undefined' && !this.token) {
@@ -420,22 +420,45 @@ export class APIClient {
       headers['Authorization'] = `Bearer ${this.token}`
     }
 
-    const response = await fetch(`${this.baseURL}/extractions/`, {
+    const url = this.baseURL ? `${this.baseURL}/extractions/` : '/api/extractions/'
+    const response = await fetch(url, {
       method: 'POST',
       headers,
       body: formData,
+      redirect: 'follow', // Explicitly follow redirects
     })
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ detail: 'An error occurred' }))
+      let errorDetail = 'An error occurred'
+      let errorData: any = null
+      
+      try {
+        errorData = await response.json()
+        errorDetail = errorData.detail || errorData.message || errorDetail
+      } catch (e) {
+        // Response might not be JSON
+        try {
+          errorDetail = await response.text()
+        } catch (textError) {
+          errorDetail = `HTTP error! status: ${response.status}`
+        }
+      }
+      
+      console.error('Extraction submission failed:', {
+        status: response.status,
+        statusText: response.statusText,
+        errorDetail,
+        errorData,
+        url: response.url
+      })
       
       // Handle validation errors
-      if (response.status === 422 && Array.isArray(error.detail)) {
-        const messages = error.detail.map((err: { msg: string }) => err.msg).join(', ')
+      if (response.status === 422 && errorData && Array.isArray(errorData.detail)) {
+        const messages = errorData.detail.map((err: { msg: string }) => err.msg).join(', ')
         throw new Error(messages)
       }
       
-      throw new Error(error.detail || `HTTP error! status: ${response.status}`)
+      throw new Error(errorDetail || `HTTP error! status: ${response.status}`)
     }
 
     const data = await response.json()
@@ -663,7 +686,8 @@ export class APIClient {
       headers['Authorization'] = `Bearer ${this.token}`
     }
 
-    const response = await fetch(`${this.baseURL}/extractions/${jobId}/background`, {
+    const url = this.baseURL ? `${this.baseURL}/extractions/${jobId}/background` : `/api/extractions/${jobId}/background`
+    const response = await fetch(url, {
       method: 'POST',
       headers,
       body: formData,
@@ -754,8 +778,9 @@ export class APIClient {
     }
 
     try {
-      // Note: baseURL already includes /api/v1
-      const response = await fetch(`${this.baseURL}/config`, {
+      // Construct URL properly for both proxy and direct modes
+      const url = this.baseURL ? `${this.baseURL}/config` : `/api/config`
+      const response = await fetch(url, {
         method: 'GET',
         headers,
       })

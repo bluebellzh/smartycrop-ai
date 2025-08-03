@@ -11,6 +11,7 @@ interface AuthContextType {
   register: (email: string, password: string, fullName: string) => Promise<void>
   logout: () => void
   refreshUser: () => Promise<void>
+  handleOAuthCallback: (accessToken: string, refreshToken: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -124,8 +125,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const handleOAuthCallback = async (accessToken: string, refreshToken: string) => {
+    // Store tokens
+    localStorage.setItem('access_token', accessToken)
+    localStorage.setItem('refresh_token', refreshToken)
+    apiClient.setToken(accessToken)
+    
+    try {
+      // Fetch user data
+      const userData = await apiClient.getCurrentUser()
+      setUser(userData)
+      
+      // Check if email is verified
+      if (!userData.email_verified) {
+        sessionStorage.setItem('verification_email', userData.email)
+        router.push('/verify-email')
+      } else {
+        router.push('/dashboard')
+      }
+    } catch (error) {
+      console.error('Failed to load user after OAuth:', error)
+      // Clear tokens on error
+      localStorage.removeItem('access_token')
+      localStorage.removeItem('refresh_token')
+      apiClient.setToken(null)
+      throw error
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, refreshUser, handleOAuthCallback }}>
       {children}
     </AuthContext.Provider>
   )

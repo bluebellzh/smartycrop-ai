@@ -328,8 +328,11 @@ async def get_job_status(
         result_url = None
         intermediate_result_url = None
 
-        if job.status == JobStatus.COMPLETED.value:
-            result_url = f"/api/v1/extractions/{job_id}/results"
+        if job.status == JobStatusDB.COMPLETED:
+            # Use the API base URL from settings or default to the request's base URL
+            settings = get_settings()
+            base_url = settings.api_base_url or "http://localhost:8000"
+            result_url = f"{base_url}/api/v1/extractions/{job_id}/results"
 
             # Check if this is a background removal job with intermediate result
             if (

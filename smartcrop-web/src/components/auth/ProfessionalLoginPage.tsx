@@ -13,6 +13,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import Image from 'next/image'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { fetchPricingConfig } from '@/lib/pricing-api'
+import { getBackendUrl } from '@/lib/config'
 
 // Professional gradient background with animated orbs
 const BackgroundAnimation = () => (
@@ -102,7 +103,7 @@ const PasswordStrength = ({ password }: { password: string }) => {
 
 export function ProfessionalLoginPage() {
   const router = useRouter()
-  const { login, register } = useAuth()
+  const { login, register, user, handleOAuthCallback } = useAuth()
   const [isLogin, setIsLogin] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
@@ -122,6 +123,13 @@ export function ProfessionalLoginPage() {
   useEffect(() => {
     setAcceptedTerms(false)
   }, [isLogin])
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (user) {
+      router.push('/dashboard')
+    }
+  }, [user, router])
 
   // Field validation
   const validateField = (field: string, value: string) => {
@@ -206,7 +214,9 @@ export function ProfessionalLoginPage() {
 
   const handleOAuth = (provider: 'google' | 'facebook') => {
     const redirectUri = encodeURIComponent(window.location.origin + '/auth/callback')
-    window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/auth/oauth/${provider}?redirect_uri=${redirectUri}`
+    // For OAuth providers that need server-side handling, we need the actual backend URL
+    const backendUrl = getBackendUrl()
+    window.location.href = `${backendUrl}/api/v1/auth/oauth/${provider}?redirect_uri=${redirectUri}`
   }
 
   const handleAppleSignIn = async () => {
@@ -220,7 +230,12 @@ export function ProfessionalLoginPage() {
       const data = await AppleID.auth.signIn()
       
       // Send the authorization data to your backend
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/oauth/apple`, {
+      // Use proxy endpoint when NEXT_PUBLIC_API_URL is empty
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL ? 
+        `${process.env.NEXT_PUBLIC_API_URL}/api/v1/auth/oauth/apple` : 
+        '/api/auth/oauth/apple'
+      
+      const response = await fetch(apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -239,9 +254,9 @@ export function ProfessionalLoginPage() {
       
       // Handle the authentication response
       if (result.access_token) {
-        localStorage.setItem('access_token', result.access_token)
-        localStorage.setItem('refresh_token', result.refresh_token)
-        router.push('/extract')
+        await handleOAuthCallback(result.access_token, result.refresh_token)
+      } else {
+        throw new Error('No access token received')
       }
     } catch (error) {
       console.error('Apple Sign In error:', error)
@@ -270,13 +285,13 @@ export function ProfessionalLoginPage() {
     script.async = true
     script.onload = () => {
       const AppleID = (window as any).AppleID
-      const appleClientId = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID
+      const appleClientId = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID || 'com.smartycrop'
       if (AppleID && appleClientId) {
         AppleID.auth.init({
           clientId: appleClientId,
           scope: 'name email',
-          redirectURI: window.location.origin + '/auth/apple/callback',
-          usePopup: false,
+          redirectURI: process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI || 'https://app.smartycrop.com/auth/apple/callback',
+          usePopup: true,
         })
       }
     }

@@ -223,7 +223,19 @@ export default function StepPage({ params }: StepPageProps) {
           
           const formData = new FormData()
           formData.append('file', jobData.uploadedFile)
-          formData.append('mode', mode)
+          // Map frontend mode to backend mode
+          const backendMode = mode === 'portrait' ? 'portrait_removal' : 
+                             mode === 'object' ? 'object_segmentation' :
+                             mode === 'icon' ? 'icon_extraction' : mode
+          
+          // Validate backend mode
+          const validModes = ['portrait_removal', 'object_segmentation', 'icon_extraction']
+          if (!validModes.includes(backendMode)) {
+            console.error('Invalid backend mode:', backendMode, 'for frontend mode:', mode)
+            throw new Error(`Invalid extraction mode: ${mode}`)
+          }
+          
+          formData.append('mode', backendMode)
           
           // Add grid configuration for icon mode
           if (mode === 'icon' && jobData.gridConfig) {
@@ -251,6 +263,14 @@ export default function StepPage({ params }: StepPageProps) {
           setLocalJobData(updatedData)
         } catch (err) {
           console.error('Failed to submit extraction job:', err)
+          console.error('Error details:', {
+            error: err,
+            message: err instanceof Error ? err.message : 'Unknown error',
+            stack: err instanceof Error ? err.stack : undefined,
+            jobData,
+            mode,
+            backendMode
+          })
           setError(err instanceof Error ? err.message : 'Failed to submit extraction')
         } finally {
           setIsLoading(false)
@@ -284,12 +304,14 @@ export default function StepPage({ params }: StepPageProps) {
             jobId: status.jobId || (status as ExtractionJob & { job_id?: string }).job_id || jobData.jobId
           }
           
+          console.log('Normalized status:', normalizedStatus)
           setPollStatus(normalizedStatus)
           
           // Check for completed status (handle different cases)
-          const isCompleted = normalizedStatus.status?.toLowerCase() === 'completed' || 
-                            normalizedStatus.status?.toLowerCase() === 'complete' ||
-                            normalizedStatus.status === 'COMPLETED'
+          const statusLower = normalizedStatus.status?.toLowerCase() || ''
+          const isCompleted = statusLower === 'completed' || 
+                            statusLower === 'complete' ||
+                            statusLower === 'success'
           
           if (isCompleted) {
             console.log('Job completed! Getting results...')
@@ -333,7 +355,7 @@ export default function StepPage({ params }: StepPageProps) {
                 setError('Failed to get processing results. Please try again.')
               }
             }, 500)
-          } else if (normalizedStatus.status?.toLowerCase() === 'failed' || normalizedStatus.status === 'FAILED') {
+          } else if (statusLower === 'failed' || statusLower === 'error') {
             console.error('Job failed:', normalizedStatus.message)
             if (pollInterval) clearInterval(pollInterval)
             setError(normalizedStatus.message || 'Processing failed. Please try again.')
@@ -341,9 +363,19 @@ export default function StepPage({ params }: StepPageProps) {
             console.error('Polling timeout reached')
             if (pollInterval) clearInterval(pollInterval)
             setError('Processing is taking longer than expected. Please refresh the page.')
+          } else {
+            // Log the status for debugging
+            console.log(`Job still processing. Status: "${normalizedStatus.status}", Progress: ${normalizedStatus.progress}`)
           }
         } catch (err) {
           console.error('Poll error:', err)
+          console.error('Poll error details:', {
+            error: err,
+            message: err instanceof Error ? err.message : 'Unknown error',
+            jobId: jobData.jobId,
+            pollCount,
+            status: pollStatus
+          })
           // Don't immediately stop polling on error - might be temporary
           if (pollCount >= 3) {
             if (pollInterval) clearInterval(pollInterval)
