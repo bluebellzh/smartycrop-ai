@@ -124,10 +124,12 @@ export function ProfessionalLoginPage() {
     setAcceptedTerms(false)
   }, [isLogin])
 
-  // Redirect if already logged in
+  // Redirect if already logged in and verified
   useEffect(() => {
-    if (user) {
-      router.push('/dashboard')
+    if (user && user.email_verified) {
+      router.push('/extract')
+    } else if (user && !user.email_verified) {
+      router.push('/verify-email')
     }
   }, [user, router])
 
@@ -201,10 +203,11 @@ export function ProfessionalLoginPage() {
     try {
       if (isLogin) {
         await login(formData.email, formData.password)
+        // Redirect is handled by AuthContext based on verification status
       } else {
         await register(formData.email, formData.password, formData.fullName)
+        // User will be redirected to verification page by AuthContext
       }
-      router.push('/extract')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {

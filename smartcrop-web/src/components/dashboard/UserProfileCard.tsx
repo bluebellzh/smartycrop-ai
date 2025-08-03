@@ -69,9 +69,13 @@ export function UserProfileCard({ user, onUpdate }: UserProfileCardProps) {
                 <span className={`px-3 py-1 rounded-full text-xs font-medium ${getProviderColor(user.auth_provider)}`}>
                   {user.auth_provider}
                 </span>
-                {user.email_verified && (
+                {user.email_verified ? (
                   <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
                     ✓ Verified
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                    ⚠️ Unverified Email
                   </span>
                 )}
                 {user.role === 'admin' && (

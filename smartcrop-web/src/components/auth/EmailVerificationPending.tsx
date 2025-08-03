@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card'
 import { Mail, CheckCircle, RefreshCw, Clock, ArrowLeft } from 'lucide-react'
 import { toast } from '@/lib/toast'
 import { apiClient } from '@/lib/api'
+import { fetchPricingConfig } from '@/lib/pricing-api'
 
 interface EmailVerificationPendingProps {
   email: string
@@ -19,6 +20,22 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
   const [resendCooldown, setResendCooldown] = useState(0)
   const [isChecking, setIsChecking] = useState(false)
   const [isVerified, setIsVerified] = useState(false)
+  const [freePoints, setFreePoints] = useState(10) // fallback value
+
+  // Fetch pricing configuration on mount
+  useEffect(() => {
+    const loadPricingConfig = async () => {
+      try {
+        const config = await fetchPricingConfig()
+        setFreePoints(config.free_points_signup)
+      } catch (error) {
+        console.error('Failed to load pricing config:', error)
+        // Keep fallback value
+      }
+    }
+    
+    loadPricingConfig()
+  }, [])
 
   // Check verification status every 5 seconds
   useEffect(() => {
@@ -156,7 +173,7 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
             </div>
 
             <p className="text-sm text-gray-600 mb-8">
-              Click the link in the email to verify your account and receive your <strong>10 free credits</strong>.
+              Click the link in the email to verify your account and receive your <strong>{freePoints} free credits</strong>.
             </p>
 
             <div className="space-y-4">

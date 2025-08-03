@@ -7,11 +7,27 @@ import { Card } from '@/components/ui/card'
 import { CheckCircle, XCircle, Loader } from 'lucide-react'
 import { apiClient } from '@/lib/api'
 import { toast } from '@/lib/toast'
+import { fetchPricingConfig } from '@/lib/pricing-api'
 
 export default function VerifyEmailTokenPage({ params }: { params: { token: string } }) {
   const router = useRouter()
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [errorMessage, setErrorMessage] = useState('')
+  const [freePoints, setFreePoints] = useState(10) // fallback value
+
+  useEffect(() => {
+    const loadPricingConfig = async () => {
+      try {
+        const config = await fetchPricingConfig()
+        setFreePoints(config.free_points_signup)
+      } catch (error) {
+        console.error('Failed to load pricing config:', error)
+        // Keep fallback value
+      }
+    }
+    
+    loadPricingConfig()
+  }, [])
 
   useEffect(() => {
     const verifyEmail = async () => {
@@ -30,7 +46,7 @@ export default function VerifyEmailTokenPage({ params }: { params: { token: stri
           }
           
           setStatus('success')
-          toast.success('Email verified successfully! You have received 10 free credits.')
+          toast.success(`Email verified successfully! You have received ${freePoints} free credits.`)
           
           // Redirect to extract page after 2 seconds
           setTimeout(() => {
@@ -89,7 +105,7 @@ export default function VerifyEmailTokenPage({ params }: { params: { token: stri
                   Your email has been successfully verified.
                 </p>
                 <p className="text-sm text-gray-500">
-                  You've received 10 free credits. Redirecting to dashboard...
+                  You've received {freePoints} free credits. Redirecting to dashboard...
                 </p>
               </>
             )}

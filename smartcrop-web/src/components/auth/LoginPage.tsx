@@ -1,3 +1,7 @@
+/**
+ * @deprecated Use ProfessionalLoginPage instead
+ * This component is kept for reference but should not be used in production
+ */
 'use client'
 
 import { useState, useEffect } from 'react'
