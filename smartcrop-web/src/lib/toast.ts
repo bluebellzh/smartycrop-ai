@@ -2,11 +2,18 @@
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
+export interface ToastAction {
+  label: string
+  onClick: () => void
+  variant?: 'primary' | 'secondary'
+}
+
 export interface Toast {
   id: string
   type: ToastType
   message: string
   duration?: number
+  actions?: ToastAction[]
 }
 
 class ToastManager {

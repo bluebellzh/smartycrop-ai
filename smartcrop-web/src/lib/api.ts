@@ -352,6 +352,21 @@ export class APIClient {
         throw new Error(errorDetail || 'Access forbidden. Please check your permissions.')
       }
       
+      // Handle 429 Rate Limit Exceeded
+      if (response.status === 429) {
+        const retryAfter = response.headers.get('Retry-After')
+        const retryMessage = retryAfter 
+          ? `Too many requests. Please wait ${retryAfter} seconds before trying again.`
+          : 'Too many requests. Please wait a moment before trying again.'
+        
+        // Create a special rate limit error
+        const rateLimitError = new Error(errorDetail || retryMessage)
+        ;(rateLimitError as any).isRateLimit = true
+        ;(rateLimitError as any).retryAfter = retryAfter ? parseInt(retryAfter) : null
+        
+        throw rateLimitError
+      }
+      
       // Default error for other status codes
       throw new Error(errorDetail || `HTTP error! status: ${response.status}`)
     }
@@ -469,18 +484,42 @@ export class APIClient {
         }
       }
       
+      // Safe logging to avoid circular reference issues
+      const safeErrorData = errorData ? (() => {
+        try {
+          return JSON.stringify(errorData)
+        } catch (e) {
+          return `[Object: ${Object.keys(errorData).join(', ')}]`
+        }
+      })() : null
+
       console.error('Extraction submission failed:', {
-        status: response.status,
-        statusText: response.statusText,
-        errorDetail,
-        errorData,
-        url: response.url
+        status: response?.status || 'Unknown',
+        statusText: response?.statusText || 'Unknown', 
+        errorDetail: errorDetail || 'Unknown error',
+        errorData: safeErrorData,
+        url: response?.url || 'Unknown URL'
       })
       
       // Handle validation errors
       if (response.status === 422 && errorData && Array.isArray(errorData.detail)) {
         const messages = errorData.detail.map((err: { msg: string }) => err.msg).join(', ')
         throw new Error(messages)
+      }
+      
+      // Handle 429 Rate Limit Exceeded
+      if (response.status === 429) {
+        const retryAfter = response.headers.get('Retry-After')
+        const retryMessage = retryAfter 
+          ? `Too many requests. Please wait ${retryAfter} seconds before trying again.`
+          : 'Too many requests. Please wait a moment before trying again.'
+        
+        // Create a special rate limit error
+        const rateLimitError = new Error(errorDetail || retryMessage)
+        ;(rateLimitError as any).isRateLimit = true
+        ;(rateLimitError as any).retryAfter = retryAfter ? parseInt(retryAfter) : null
+        
+        throw rateLimitError
       }
       
       throw new Error(errorDetail || `HTTP error! status: ${response.status}`)

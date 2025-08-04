@@ -57,6 +57,12 @@ class IPRateLimitMiddleware:
         # Check if user is authenticated
         is_authenticated = bool(request.headers.get("Authorization"))
         
+        # For anonymous users, only apply rate limiting to POST requests
+        # GET requests should be unlimited for anonymous users to allow viewing results
+        if not is_authenticated and request.method != "POST":
+            await self.app(scope, receive, send)
+            return
+        
         # Get client IP
         client_ip = self._get_client_ip(request)
         
@@ -72,6 +78,7 @@ class IPRateLimitMiddleware:
             max_calls = self.authenticated_calls
             period = self.authenticated_period
         else:
+            # Anonymous users: only POST requests are rate limited
             max_calls = self.anonymous_calls
             period = self.anonymous_period
         

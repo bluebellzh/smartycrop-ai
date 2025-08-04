@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     # Security
     secret_key: str = "your-secret-key-change-this"
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 15
+    access_token_expire_minutes: int = 120  # 2 hours for better UX
     refresh_token_expire_days: int = 30
     
     # OAuth Settings
@@ -125,7 +125,7 @@ class Settings(BaseSettings):
     watermark_position: str = "diagonal"  # Default to diagonal
     
     # Enhanced Rate Limiting
-    rate_limit_anonymous_calls: int = 10  # Calls per period for anonymous
+    rate_limit_anonymous_calls: int = 3  # POST requests per period for anonymous users
     rate_limit_anonymous_period: int = 60  # Period in seconds
     rate_limit_authenticated_calls: int = 100  # Higher limit for authenticated
     rate_limit_authenticated_period: int = 60

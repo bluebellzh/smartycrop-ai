@@ -10,6 +10,8 @@ import { apiClient, type ExtractionJob } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
 import { AuthenticatedImage } from '@/components/AuthenticatedImage'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
+import { toast } from '@/lib/toast'
 import { 
   ArrowLeft, ArrowRight, Download, Grid3X3, 
   Palette, CheckCircle, XCircle, RefreshCw, Loader2,
@@ -87,6 +89,7 @@ export default function StepPage({ params }: StepPageProps) {
   const [jobData, setLocalJobData] = useState<JobData | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showRateLimitDialog, setShowRateLimitDialog] = useState(false)
   const [pollStatus, setPollStatus] = useState<{
     status: string
     progress?: number
@@ -268,10 +271,25 @@ export default function StepPage({ params }: StepPageProps) {
             message: err instanceof Error ? err.message : 'Unknown error',
             stack: err instanceof Error ? err.stack : undefined,
             jobData,
-            mode,
-            backendMode
+            mode
           })
-          setError(err instanceof Error ? err.message : 'Failed to submit extraction')
+          
+          // Handle rate limit errors specially
+          if (err instanceof Error && (err as any).isRateLimit) {
+            const message = 'Anonymous users have rate limits. Please wait a while to try, or sign up for unlimited extractions.'
+            
+            setError(message)
+            toast.warning(message, 4000)
+            
+            // Show confirmation dialog after a brief delay
+            setTimeout(() => {
+              setShowRateLimitDialog(true)
+            }, 1500)
+          } else {
+            setError(err instanceof Error ? err.message : 'Failed to submit extraction')
+            // Show error toast for other errors
+            toast.error(err instanceof Error ? err.message : 'Failed to submit extraction')
+          }
         } finally {
           setIsLoading(false)
         }
@@ -1993,6 +2011,18 @@ export default function StepPage({ params }: StepPageProps) {
           {renderStep()}
         </motion.div>
       </div>
+      
+      {/* Rate Limit Confirmation Dialog */}
+      <ConfirmationDialog
+        open={showRateLimitDialog}
+        onOpenChange={setShowRateLimitDialog}
+        title="Rate Limit Reached"
+        description="Anonymous users have rate limits. Would you like to sign up for unlimited extractions?"
+        confirmText="Sign Up"
+        cancelText="Go Home"
+        onConfirm={() => router.push('/login')}
+        onCancel={() => router.push('/')}
+      />
     </div>
   )
 }
