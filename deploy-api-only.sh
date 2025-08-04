@@ -60,7 +60,7 @@ docker run -d \
   -e SECRET_KEY=change_this_secret_key_for_production \
   -e LOG_LEVEL=INFO \
   -v iconextractor_temp_storage:/tmp/smartycrop \
-  -v iconextractor_ai_models:/root/.u2net \
+  -v smartycrop_ai_models:/root/.u2net \
   --restart unless-stopped \
   iconextractor-api-optimized
 
@@ -80,7 +80,7 @@ docker run -d \
   -e LOCAL_STORAGE_PATH=/tmp/smartycrop \
   -e C_FORCE_ROOT=true \
   -v iconextractor_temp_storage:/tmp/smartycrop \
-  -v iconextractor_ai_models:/root/.u2net \
+  -v smartycrop_ai_models:/root/.u2net \
   --restart unless-stopped \
   iconextractor-api-optimized \
   /app/worker_entrypoint.sh

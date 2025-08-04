@@ -95,8 +95,8 @@ done
 
 # Special case for the ai_models volume (keep as external reference)
 echo ""
-echo -e "${YELLOW}📌 Note: The ai_models volume is kept as 'iconextractor_ai_models' since it's an external volume with downloaded models.${NC}"
-echo -e "${YELLOW}   To rename it, you'll need to manually create 'smartycrop_ai_models' and copy the data.${NC}"
+echo -e "${YELLOW}📌 Note: The ai_models volume should now be 'smartycrop_ai_models'.${NC}"
+echo -e "${YELLOW}   If you still have 'iconextractor_ai_models', you can rename it using this script.${NC}"
 
 echo ""
 echo "✅ Migration complete!"

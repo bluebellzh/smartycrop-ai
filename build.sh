@@ -68,11 +68,11 @@ docker build -f Dockerfile -t iconextractor-api:latest .
 
 # Use docker-compose to build all services
 echo -e "\n${YELLOW}Building all services with docker-compose...${NC}"
-docker-compose -f $COMPOSE_FILE build
+docker compose -f $COMPOSE_FILE build
 
 # Start services
 echo -e "\n${YELLOW}Starting services...${NC}"
-docker-compose -f $COMPOSE_FILE up -d
+docker compose -f $COMPOSE_FILE up -d
 
 # Wait for services to be healthy
 echo -e "\n${YELLOW}Waiting for services to be healthy...${NC}"

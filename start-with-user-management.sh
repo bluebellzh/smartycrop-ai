@@ -3,7 +3,7 @@
 echo "Starting IconExtractor with User Management..."
 
 # Create external volume for AI models if it doesn't exist
-docker volume create iconextractor_ai_models 2>/dev/null || true
+docker volume create smartycrop_ai_models 2>/dev/null || true
 
 # Stop any running containers
 docker-compose down

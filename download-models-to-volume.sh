@@ -12,18 +12,18 @@ fi
 
 # Create volume if it doesn't exist
 echo "📦 Creating Docker volume for AI models..."
-docker volume create iconextractor_ai_models || true
+docker volume create smartycrop_ai_models || true
 
 # Check if models already exist in volume
 echo "🔍 Checking if models already exist..."
-MODELS_EXIST=$(docker run --rm -v iconextractor_ai_models:/root/.u2net alpine sh -c "ls -la /root/.u2net/*.onnx 2>/dev/null | wc -l" || echo "0")
+MODELS_EXIST=$(docker run --rm -v smartycrop_ai_models:/root/.u2net alpine sh -c "ls -la /root/.u2net/*.onnx 2>/dev/null | wc -l" || echo "0")
 
 if [ "$MODELS_EXIST" -ge "2" ]; then
     echo "✅ Models already exist in volume!"
     echo "   Found $MODELS_EXIST model files"
     
     # Show model details
-    docker run --rm -v iconextractor_ai_models:/root/.u2net alpine sh -c "
+    docker run --rm -v smartycrop_ai_models:/root/.u2net alpine sh -c "
         echo '📊 Model details:'
         for f in /root/.u2net/*.onnx; do
             if [ -f \"\$f\" ]; then
@@ -47,7 +47,7 @@ echo "   This will take a few minutes on first run..."
 
 # Download models using wget/curl - more reliable than Python dependencies
 docker run --rm \
-    -v iconextractor_ai_models:/root/.u2net \
+    -v smartycrop_ai_models:/root/.u2net \
     alpine:latest sh -c "
         echo '🔧 Installing download tools...'
         apk add --no-cache curl
@@ -83,10 +83,10 @@ docker run --rm \
 
 echo ""
 echo "✨ AI models successfully downloaded to Docker volume!"
-echo "📦 Volume name: iconextractor_ai_models"
+echo "📦 Volume name: smartycrop_ai_models"
 echo ""
 echo "🏃 Your builds will now be much faster!"
 echo "   Models will persist across container rebuilds"
 echo ""
 echo "💡 To remove models and free space:"
-echo "   docker volume rm iconextractor_ai_models"
+echo "   docker volume rm smartycrop_ai_models"
