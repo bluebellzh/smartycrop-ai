@@ -108,9 +108,9 @@ export default function ExtractPage() {
       const formData = new FormData()
       formData.append('file', uploadedFile)
       
-      // Map mode to correct API format
+      // Map mode to correct API format that backend expects
       const modeMapping: Record<ProcessingMode, string> = {
-        'icon': 'icon_extraction',
+        'icon': 'icon',
         'portrait': 'portrait_removal', 
         'object': 'object_segmentation'
       }

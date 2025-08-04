@@ -226,10 +226,10 @@ export default function StepPage({ params }: StepPageProps) {
           // Map frontend mode to backend mode
           const backendMode = mode === 'portrait' ? 'portrait_removal' : 
                              mode === 'object' ? 'object_segmentation' :
-                             mode === 'icon' ? 'icon_extraction' : mode
+                             mode === 'icon' ? 'icon' : mode
           
           // Validate backend mode
-          const validModes = ['portrait_removal', 'object_segmentation', 'icon_extraction']
+          const validModes = ['portrait_removal', 'object_segmentation', 'icon']
           if (!validModes.includes(backendMode)) {
             console.error('Invalid backend mode:', backendMode, 'for frontend mode:', mode)
             throw new Error(`Invalid extraction mode: ${mode}`)
