@@ -60,13 +60,26 @@ class IPRateLimitMiddleware:
         # Get client IP
         client_ip = self._get_client_ip(request)
         
-        # Select rate limit based on authentication
-        max_calls = self.authenticated_calls if is_authenticated else self.anonymous_calls
-        period = self.authenticated_period if is_authenticated else self.anonymous_period
+        # Special handling for auth endpoints - more lenient rate limiting
+        is_auth_endpoint = request.url.path.startswith("/api/v1/auth/")
+        
+        # Select rate limit based on endpoint type and authentication
+        if is_auth_endpoint:
+            # Auth endpoints get 30 requests per 5 minutes
+            max_calls = 30
+            period = 300
+        elif is_authenticated:
+            max_calls = self.authenticated_calls
+            period = self.authenticated_period
+        else:
+            max_calls = self.anonymous_calls
+            period = self.anonymous_period
         
         # Check rate limit
         now = time.time()
-        client_key = f"{client_ip}:{is_authenticated}"
+        # Include endpoint type in key so auth endpoints have separate rate limit bucket
+        endpoint_type = "auth" if is_auth_endpoint else "api"
+        client_key = f"{client_ip}:{endpoint_type}:{is_authenticated}"
         
         # Clean old entries for this client
         self.clients[client_key] = [
