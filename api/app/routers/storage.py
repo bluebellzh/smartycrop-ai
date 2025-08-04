@@ -69,11 +69,7 @@ async def serve_local_file(
         path=str(full_path), media_type=content_type, filename=full_path.name
     )
     
-    # Add CORS headers to allow cross-origin access
-    response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "*"
-    response.headers["Access-Control-Allow-Credentials"] = "true"
+    # CORS headers are handled by the global CORSMiddleware
     
     return response
 
@@ -83,11 +79,5 @@ async def options_local_file(file_path: str):
     """
     Handle OPTIONS preflight requests for CORS
     """
-    return Response(
-        headers={
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET, OPTIONS",
-            "Access-Control-Allow-Headers": "*",
-            "Access-Control-Allow-Credentials": "true",
-        }
-    )
+    # CORS headers are handled by the global CORSMiddleware
+    return Response(status_code=200)

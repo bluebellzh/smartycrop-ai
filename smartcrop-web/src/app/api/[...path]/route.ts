@@ -1,13 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-const API_BASE_URL = process.env.API_INTERNAL_URL || 'http://api:8000'
+// Proxy is disabled - using direct API calls via NEXT_PUBLIC_API_URL
+const PROXY_DISABLED = true
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
+  if (PROXY_DISABLED) {
+    return new NextResponse(
+      JSON.stringify({ 
+        error: 'API proxy is disabled', 
+        message: 'Please use direct API calls with NEXT_PUBLIC_API_URL' 
+      }), 
+      {
+        status: 501,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
+  }
+  
+  // Original proxy code (kept for reference but not executed)
   const { path } = await params
   const pathString = path.join('/')
+  const API_BASE_URL = process.env.API_INTERNAL_URL || 'http://api:8000'
   const url = `${API_BASE_URL}/api/v1/${pathString}${request.nextUrl.search}`
   
   console.log('Proxying GET request to:', url)
@@ -64,6 +80,18 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
+  if (PROXY_DISABLED) {
+    return new NextResponse(
+      JSON.stringify({ 
+        error: 'API proxy is disabled', 
+        message: 'Please use direct API calls with NEXT_PUBLIC_API_URL' 
+      }), 
+      {
+        status: 501,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
+  }
   const { path } = await params
   const pathString = path.join('/')
   // Always add trailing slash for extractions endpoint to avoid redirect
@@ -122,6 +150,18 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
+  if (PROXY_DISABLED) {
+    return new NextResponse(
+      JSON.stringify({ 
+        error: 'API proxy is disabled', 
+        message: 'Please use direct API calls with NEXT_PUBLIC_API_URL' 
+      }), 
+      {
+        status: 501,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
+  }
   const { path } = await params
   const pathString = path.join('/')
   const url = `${API_BASE_URL}/api/v1/${pathString}${request.nextUrl.search}`
@@ -151,6 +191,18 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
+  if (PROXY_DISABLED) {
+    return new NextResponse(
+      JSON.stringify({ 
+        error: 'API proxy is disabled', 
+        message: 'Please use direct API calls with NEXT_PUBLIC_API_URL' 
+      }), 
+      {
+        status: 501,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
+  }
   const { path } = await params
   const pathString = path.join('/')
   const url = `${API_BASE_URL}/api/v1/${pathString}${request.nextUrl.search}`
@@ -177,6 +229,18 @@ export async function OPTIONS(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
+  if (PROXY_DISABLED) {
+    return new NextResponse(
+      JSON.stringify({ 
+        error: 'API proxy is disabled', 
+        message: 'Please use direct API calls with NEXT_PUBLIC_API_URL' 
+      }), 
+      {
+        status: 501,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
+  }
   // Handle CORS preflight requests
   return new NextResponse(null, {
     status: 200,

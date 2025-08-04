@@ -25,6 +25,14 @@ const demoSets: DemoSet[] = [
     extractedPath: '/images/extracted/emoji-grid-1/',
     gridSize: { rows: 3, cols: 3 },
     description: 'Beautiful 3D-style emoji expressions'
+  },
+  {
+    id: 'ui-icons',
+    name: 'UI Icon Pack',
+    gridImage: '/images/demo-grids/ui-icons-grid.png',
+    extractedPath: '/images/extracted/ui-icons-grid/',
+    gridSize: { rows: 4, cols: 4 },
+    description: 'Modern interface icons for apps and websites'
   }
 ]
 
@@ -89,11 +97,53 @@ export function IconGridDemoEnhanced() {
           </p>
         </motion.div>
 
-        {/* Demo Description */}
+        {/* Demo Description with Navigation */}
         <div className="max-w-6xl mx-auto mb-8">
-          <div className="text-center">
-            <h3 className="font-semibold text-lg">{currentSet.name}</h3>
-            <p className="text-sm text-gray-600">{currentSet.description}</p>
+          <div className="flex items-center justify-between">
+            {/* Previous Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => switchDemoSet('prev')}
+              disabled={demoSets.length <= 1}
+              className="p-2"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </Button>
+
+            {/* Demo Info */}
+            <div className="text-center flex-1">
+              <h3 className="font-semibold text-lg">{currentSet.name}</h3>
+              <p className="text-sm text-gray-600">{currentSet.description}</p>
+              <div className="flex justify-center gap-2 mt-2">
+                {demoSets.map((_, index) => (
+                  <button
+                    key={index}
+                    onClick={() => {
+                      setShowExtracted(false)
+                      setCurrentSetIndex(index)
+                    }}
+                    className={`w-2 h-2 rounded-full transition-all ${
+                      index === currentSetIndex 
+                        ? 'bg-blue-600 w-6' 
+                        : 'bg-gray-300 hover:bg-gray-400'
+                    }`}
+                    aria-label={`Go to demo ${index + 1}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Next Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => switchDemoSet('next')}
+              disabled={demoSets.length <= 1}
+              className="p-2"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </Button>
           </div>
         </div>
 
