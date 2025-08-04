@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { Package } from 'lucide-react'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
+import Image from 'next/image'
 
 export function ObjectDemo() {
   const [isProcessing, setIsProcessing] = useState(false)
@@ -56,19 +57,37 @@ export function ObjectDemo() {
               {/* Demo Area */}
               <div className="space-y-4">
                 <div className="relative aspect-square bg-gradient-to-br from-gray-100 to-gray-200 rounded-2xl overflow-hidden">
-                  {/* Placeholder for object */}
-                  <div className="absolute inset-0 flex items-center justify-center">
+                  {/* Before/After Images */}
+                  <div className="absolute inset-0">
                     <motion.div
                       animate={isProcessing ? {
-                        scale: [1, 1.1, 1],
-                        rotate: [0, 5, -5, 0]
+                        scale: [1, 1.02, 1],
+                        opacity: [1, 0.9, 1]
                       } : {}}
                       transition={{
-                        duration: 0.5,
+                        duration: 0.8,
                         repeat: isProcessing ? Infinity : 0
                       }}
-                      className="w-32 h-32 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl shadow-lg"
-                    />
+                      className="relative w-full h-full"
+                    >
+                      {/* Before Image (with background) */}
+                      <Image
+                        src="/images/object-before.png"
+                        alt="Object with background"
+                        fill
+                        className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-0' : 'opacity-100'}`}
+                        priority
+                      />
+                      
+                      {/* After Image (background removed) */}
+                      <Image
+                        src="/images/object-after.png"
+                        alt="Object with background removed"
+                        fill
+                        className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-100' : 'opacity-0'}`}
+                        priority
+                      />
+                    </motion.div>
                   </div>
 
                   {/* Processing overlay */}
@@ -88,19 +107,20 @@ export function ObjectDemo() {
                   {/* Result overlay */}
                   {showResult && (
                     <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="absolute inset-0 bg-white/95 backdrop-blur flex items-center justify-center"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="absolute inset-0 pointer-events-none"
                     >
-                      <div className="text-center">
-                        <motion.div
-                          initial={{ scale: 0 }}
-                          animate={{ scale: 1 }}
-                          transition={{ type: "spring", stiffness: 200 }}
-                          className="w-32 h-32 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl shadow-2xl mb-4"
-                        />
-                        <p className="text-sm font-medium text-green-600">✓ Background Removed</p>
-                      </div>
+                      <motion.div
+                        initial={{ scale: 1.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.5 }}
+                        className="absolute bottom-4 left-1/2 transform -translate-x-1/2"
+                      >
+                        <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium">
+                          ✓ Background Removed
+                        </span>
+                      </motion.div>
                     </motion.div>
                   )}
                 </div>
