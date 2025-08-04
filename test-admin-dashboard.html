@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        pre { background: #f4f4f4; padding: 10px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>Admin Dashboard Debug Tool</h1>
+    
+    <div id="status" class="status info">Ready to test...</div>
+    
+    <div>
+        <button onclick="checkFrontendAPI()">1. Check Frontend API</button>
+        <button onclick="checkBackendAPI()">2. Check Backend API</button>
+        <button onclick="testLogin()">3. Test Admin Login</button>
+        <button onclick="testDashboard()">4. Test Dashboard Access</button>
+    </div>
+    
+    <h3>Results:</h3>
+    <pre id="output"></pre>
+    
+    <script>
+        const output = document.getElementById('output');
+        const status = document.getElementById('status');
+        
+        function log(message, data = null) {
+            const timestamp = new Date().toLocaleTimeString();
+            output.textContent += `[${timestamp}] ${message}\n`;
+            if (data) {
+                output.textContent += JSON.stringify(data, null, 2) + '\n';
+            }
+            output.textContent += '\n';
+        }
+        
+        function setStatus(message, type = 'info') {
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+        
+        async function checkFrontendAPI() {
+            output.textContent = '';
+            log('=== Checking Frontend API (port 3000) ===');
+            
+            try {
+                // Check if frontend is running
+                const response = await fetch('http://localhost:3000/api/v1/users/me', {
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('access_token') || 'no-token'}`
+                    }
+                });
+                
+                log(`Frontend API Status: ${response.status}`);
+                
+                if (response.status === 401) {
+                    setStatus('Frontend API is working but you need to login', 'info');
+                } else if (response.status === 501) {
+                    log('Frontend proxy is disabled (expected)');
+                    setStatus('Frontend proxy disabled - using direct API calls', 'info');
+                } else if (response.ok) {
+                    const data = await response.json();
+                    log('User data from frontend:', data);
+                    setStatus(`Authenticated via frontend as ${data.email}`, 'success');
+                }
+            } catch (error) {
+                log('Frontend API Error:', error.message);
+                setStatus('Frontend API not accessible', 'error');
+            }
+        }
+        
+        async function checkBackendAPI() {
+            output.textContent = '';
+            log('=== Checking Backend API (port 8000) ===');
+            
+            try {
+                // First check if API is running with health endpoint
+                const healthResponse = await fetch('http://localhost:8000/api/v1/health');
+                log(`Health endpoint status: ${healthResponse.status}`);
+                
+                // Then check the correct users/me endpoint
+                const response = await fetch('http://localhost:8000/api/v1/users/me', {
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('access_token') || 'no-token'}`
+                    }
+                });
+                
+                log(`Backend API Status: ${response.status}`);
+                log('CORS Headers:', {
+                    'access-control-allow-origin': response.headers.get('access-control-allow-origin')
+                });
+                
+                if (response.status === 401) {
+                    setStatus('Backend API is working but you need to login', 'info');
+                } else if (response.ok) {
+                    const data = await response.json();
+                    log('User data from backend:', data);
+                    setStatus(`Authenticated via backend as ${data.email}`, 'success');
+                }
+            } catch (error) {
+                log('Backend API Error:', error.message);
+                setStatus('Backend API not accessible - CORS might be blocking', 'error');
+            }
+        }
+        
+        async function testLogin() {
+            output.textContent = '';
+            log('=== Testing Admin Login ===');
+            
+            const email = 'crystalzhang@outlook.com';
+            const password = prompt('Enter password for crystalzhang@outlook.com:');
+            
+            if (!password) {
+                setStatus('Login cancelled', 'info');
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                log(`Login Response Status: ${response.status}`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('Login successful:', {
+                        user: data.user,
+                        token_length: data.access_token?.length
+                    });
+                    
+                    // Store tokens
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('refresh_token', data.refresh_token);
+                    
+                    setStatus(`Logged in as ${data.user.email} (Role: ${data.user.role})`, 'success');
+                } else {
+                    const error = await response.json();
+                    log('Login failed:', error);
+                    setStatus('Login failed: ' + error.detail, 'error');
+                }
+            } catch (error) {
+                log('Login Error:', error.message);
+                setStatus('Login request failed', 'error');
+            }
+        }
+        
+        async function testDashboard() {
+            output.textContent = '';
+            log('=== Testing Admin Dashboard Access ===');
+            
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                setStatus('No access token found. Please login first.', 'error');
+                return;
+            }
+            
+            try {
+                // Test direct backend access
+                log('Testing direct backend access...');
+                const backendResponse = await fetch('http://localhost:8000/api/v1/admin/dashboard', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                log(`Backend Dashboard Status: ${backendResponse.status}`);
+                
+                if (backendResponse.ok) {
+                    const data = await backendResponse.json();
+                    log('Dashboard data received:', {
+                        stats: data.stats,
+                        users_count: data.recent_users?.length,
+                        extractions_count: data.recent_extractions?.length,
+                        health: data.system_health
+                    });
+                    setStatus('✅ Admin dashboard is working correctly!', 'success');
+                } else if (backendResponse.status === 403) {
+                    setStatus('User does not have admin role', 'error');
+                } else if (backendResponse.status === 401) {
+                    setStatus('Authentication token expired or invalid', 'error');
+                } else {
+                    const error = await backendResponse.text();
+                    log('Dashboard Error:', error);
+                    setStatus('Dashboard access failed', 'error');
+                }
+            } catch (error) {
+                log('Dashboard Error:', error.message);
+                setStatus('Dashboard request failed', 'error');
+            }
+        }
+        
+        // Check current auth state on load
+        window.onload = () => {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                log('Found access token in localStorage');
+                setStatus('Access token found. Click buttons to test.', 'info');
+            } else {
+                log('No access token found');
+                setStatus('No access token. Please login first (button 3).', 'info');
+            }
+        };
+    </script>
+</body>
+</html>

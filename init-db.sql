@@ -9,6 +9,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 DROP TYPE IF EXISTS job_status CASCADE;
 DROP TYPE IF EXISTS job_mode CASCADE;
 DROP TYPE IF EXISTS processing_step CASCADE;
+DROP TYPE IF EXISTS processingstep CASCADE;
+DROP TYPE IF EXISTS extraction_mode CASCADE;
 DROP TYPE IF EXISTS output_format CASCADE;
 DROP TYPE IF EXISTS auth_provider CASCADE;
 DROP TYPE IF EXISTS payment_status CASCADE;
@@ -19,6 +21,8 @@ DROP TYPE IF EXISTS subscription_plan CASCADE;
 CREATE TYPE job_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'cancelled');
 CREATE TYPE job_mode AS ENUM ('icon', 'grid', 'batch');
 CREATE TYPE processing_step AS ENUM ('queued', 'downloading', 'extracting', 'optimizing', 'uploading', 'completed');
+CREATE TYPE processingstep AS ENUM ('SINGLE', 'BACKGROUND_REMOVAL', 'BACKGROUND_APPLICATION', 'COMPLETED');
+CREATE TYPE extraction_mode AS ENUM ('icon_extraction', 'portrait_removal', 'object_segmentation', 'background_replace');
 CREATE TYPE output_format AS ENUM ('original', 'png', 'jpg', 'webp', 'svg');
 CREATE TYPE auth_provider AS ENUM ('local', 'google', 'apple');
 CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'succeeded', 'failed', 'cancelled', 'refunded');
@@ -141,6 +145,8 @@ CREATE TABLE IF NOT EXISTS payments (
     stripe_payment_intent_id VARCHAR(255) UNIQUE,
     stripe_payment_method_id VARCHAR(255),
     stripe_event_id VARCHAR(255),
+    plan_id VARCHAR(50),
+    subscription_id UUID,
     product_type VARCHAR(50),
     product_details JSONB DEFAULT '{}',
     ip_address VARCHAR(45),
@@ -150,7 +156,8 @@ CREATE TABLE IF NOT EXISTS payments (
     error_message TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     completed_at TIMESTAMP WITH TIME ZONE,
-    CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payments_subscription_id FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE SET NULL
 );
 
 -- Webhook deliveries table
@@ -283,6 +290,8 @@ CREATE INDEX IF NOT EXISTS idx_jobs_webhook_url ON extraction_jobs(webhook_url) 
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user_id ON subscriptions(user_id);
 CREATE INDEX IF NOT EXISTS idx_subscriptions_status ON subscriptions(status);
 CREATE INDEX IF NOT EXISTS idx_subscriptions_stripe_id ON subscriptions(stripe_subscription_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_created_at ON subscriptions(created_at);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_cancelled_at ON subscriptions(cancelled_at);
 
 -- Points transactions indexes
 CREATE INDEX IF NOT EXISTS idx_points_tx_user_id ON points_transactions(user_id);
@@ -296,6 +305,9 @@ CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
 CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
 CREATE INDEX IF NOT EXISTS idx_payments_stripe_id ON payments(stripe_payment_intent_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_stripe_event_id ON payments(stripe_event_id) WHERE stripe_event_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_payments_created_at ON payments(created_at);
+CREATE INDEX IF NOT EXISTS idx_payments_plan_id ON payments(plan_id);
+CREATE INDEX IF NOT EXISTS idx_payments_subscription_id ON payments(subscription_id);
 
 -- Webhook deliveries indexes
 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_job_id ON webhook_deliveries(job_id);

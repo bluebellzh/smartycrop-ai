@@ -39,11 +39,11 @@ done
 
 # Set compose file based on mode
 if [ "$PRODUCTION" = true ]; then
-    COMPOSE_FILE="docker-compose.production.yml"
-    echo -e "\n${YELLOW}Using production configuration${NC}"
+    COMPOSE_FILE="docker-compose.prod.yml"
+    echo -e "\n${YELLOW}Using production configuration (docker-compose.prod.yml)${NC}"
 else
     COMPOSE_FILE="docker-compose.yml"
-    echo -e "\n${YELLOW}Using development configuration${NC}"
+    echo -e "\n${YELLOW}Using development configuration (docker-compose.yml)${NC}"
 fi
 
 # Clean build

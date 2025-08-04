@@ -55,8 +55,9 @@ COPY . .
 COPY worker/startup.py /app/worker/startup.py
 COPY worker_entrypoint.sh /app/worker_entrypoint.sh
 COPY entrypoint.sh /app/entrypoint.sh
+COPY entrypoint_production.sh /app/entrypoint_production.sh
 COPY init_alembic.py /app/init_alembic.py
-RUN chmod +x /app/worker_entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/worker_entrypoint.sh /app/entrypoint.sh /app/entrypoint_production.sh
 
 # Create necessary directories
 RUN mkdir -p /tmp/smartycrop
