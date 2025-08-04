@@ -72,7 +72,7 @@ export function PortraitDemoSimple() {
                     >
                       {/* Before Image (with background) */}
                       <Image
-                        src="/images/portrait-before.jpg"
+                        src="/images/portrait-before.png"
                         alt="Portrait with background"
                         fill
                         className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-0' : 'opacity-100'}`}

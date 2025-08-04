@@ -40,7 +40,7 @@ const modes: Mode[] = [
       'Preserves fine details like hair and edges',
       'Custom background replacement options'
     ],
-    beforeImage: '/images/portrait-before.jpg',
+    beforeImage: '/images/portrait-before.png',
     afterImage: '/images/portrait-after.jpg',
     cta: { text: 'Try Portrait Mode', href: '/extract?mode=portrait' },
     icon: User
