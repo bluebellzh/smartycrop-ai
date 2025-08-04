@@ -117,15 +117,15 @@ class Settings(BaseSettings):
     analytics_aggregation_interval: int = 3600  # 1 hour in seconds
     
     # User Credits Configuration
-    signup_bonus_credits: int = 10  # Configurable signup bonus
-    anonymous_free_limit: int = 3   # Free watermarked extractions
+    signup_bonus_credits: int = 5  # Configurable signup bonus
+    anonymous_free_limit: int = 5   # Free watermarked extractions
     watermark_enabled: bool = True
     watermark_text: str = "smartycrop.com"
     watermark_opacity: float = 0.7
     watermark_position: str = "diagonal"  # Default to diagonal
     
     # Enhanced Rate Limiting
-    rate_limit_anonymous_calls: int = 3  # POST requests per period for anonymous users
+    rate_limit_anonymous_calls: int = 5  # POST requests per period for anonymous users
     rate_limit_anonymous_period: int = 60  # Period in seconds
     rate_limit_authenticated_calls: int = 100  # Higher limit for authenticated
     rate_limit_authenticated_period: int = 60

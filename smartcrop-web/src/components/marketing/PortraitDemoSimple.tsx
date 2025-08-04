@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { User } from 'lucide-react'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
+import Image from 'next/image'
 
 export function PortraitDemoSimple() {
   const [isProcessing, setIsProcessing] = useState(false)
@@ -56,29 +57,36 @@ export function PortraitDemoSimple() {
               {/* Demo Area */}
               <div className="space-y-4">
                 <div className="relative aspect-square bg-gradient-to-br from-gray-100 to-gray-200 rounded-2xl overflow-hidden">
-                  {/* Placeholder portrait */}
-                  <div className="absolute inset-0 flex items-center justify-center">
+                  {/* Before/After Images */}
+                  <div className="absolute inset-0">
                     <motion.div
                       animate={isProcessing ? {
-                        scale: [1, 1.05, 1],
-                        opacity: [1, 0.8, 1]
+                        scale: [1, 1.02, 1],
+                        opacity: [1, 0.9, 1]
                       } : {}}
                       transition={{
                         duration: 0.8,
                         repeat: isProcessing ? Infinity : 0
                       }}
-                      className="relative"
+                      className="relative w-full h-full"
                     >
-                      {/* Simple portrait representation */}
-                      <div className="w-32 h-40 bg-gradient-to-b from-amber-200 to-amber-300 rounded-t-full rounded-b-3xl relative">
-                        <div className="absolute top-8 left-1/2 transform -translate-x-1/2 w-20 h-20 bg-amber-100 rounded-full" />
-                        <div className="absolute top-12 left-8 w-2 h-2 bg-gray-800 rounded-full" />
-                        <div className="absolute top-12 right-8 w-2 h-2 bg-gray-800 rounded-full" />
-                        <div className="absolute top-20 left-1/2 transform -translate-x-1/2 w-8 h-1 bg-pink-400 rounded-full" />
-                      </div>
-                      {!showResult && (
-                        <div className="absolute inset-0 bg-gradient-to-br from-green-200/40 to-blue-200/40 rounded-2xl -z-10 scale-150" />
-                      )}
+                      {/* Before Image (with background) */}
+                      <Image
+                        src="/images/portrait-before.jpg"
+                        alt="Portrait with background"
+                        fill
+                        className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-0' : 'opacity-100'}`}
+                        priority
+                      />
+                      
+                      {/* After Image (background removed) */}
+                      <Image
+                        src="/images/portrait-after.png"
+                        alt="Portrait with background removed"
+                        fill
+                        className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-100' : 'opacity-0'}`}
+                        priority
+                      />
                     </motion.div>
                   </div>
 
