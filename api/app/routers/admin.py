@@ -19,7 +19,7 @@ from app.models.schemas import (
     AdminUserListResponse, AdminUserDetailsResponse, AdminUserUpdateRequest,
     AdminUserSearchRequest, AdminSystemStatsResponse, AdminDashboardResponse,
     AdminActionLogResponse, AdminBulkActionRequest, AdminBulkActionResponse,
-    UserRole, UserStatus
+    UserRole, UserStatus, PaymentResponse
 )
 from app.models.settings import (
     SystemSettingsResponse, SystemSettingsUpdate, 
@@ -229,7 +229,7 @@ async def get_admin_dashboard(
             "user_email": job.user.email if job.user else "anonymous",
             "status": job.status,
             "created_at": job.created_at,
-            "processing_time": job.processing_time,
+            "processing_time": job.processing_time_ms / 1000.0 if job.processing_time_ms else None,
             "is_watermarked": job.is_watermarked
         }
         for job in recent_extractions_result.scalars().all()
@@ -279,13 +279,27 @@ async def get_admin_dashboard(
             total_points_used=abs(points_used)
         ))
     
+    # Convert payments to response format
+    payments_list = []
+    for payment in recent_payments:
+        payments_list.append(PaymentResponse(
+            id=str(payment.id),
+            type=payment.type,
+            amount=payment.amount,
+            currency=payment.currency,
+            status=payment.status,
+            product_type=payment.product_type,
+            created_at=payment.created_at,
+            completed_at=payment.completed_at
+        ))
+    
     logger.info("Admin dashboard accessed", admin_user_id=str(admin_user.id))
     
     return AdminDashboardResponse(
         stats=stats,
         recent_users=users_list,
         recent_extractions=recent_extractions,
-        recent_payments=recent_payments,
+        recent_payments=payments_list,
         system_health=system_health
     )
 

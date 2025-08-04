@@ -5,16 +5,21 @@ import { CheckCircle, AlertCircle, XCircle, Database, Server, HardDrive } from '
 
 interface SystemHealthProps {
   health: {
-    database: string
-    redis: string
-    storage: string
+    services?: {
+      database?: { status: string; message: string }
+      redis?: { status: string; message: string }
+      storage?: { status: string; message: string }
+      [key: string]: { status: string; message: string } | undefined
+    }
     last_check: string
+    overall_status?: string
   }
 }
 
 export function SystemHealth({ health }: SystemHealthProps) {
   const getHealthIcon = (status: string) => {
-    switch (status.toLowerCase()) {
+    const statusLower = (status || 'unknown').toLowerCase()
+    switch (statusLower) {
       case 'healthy':
         return <CheckCircle className="h-4 w-4 text-green-600" />
       case 'warning':
@@ -35,43 +40,49 @@ export function SystemHealth({ health }: SystemHealthProps) {
       unhealthy: 'bg-red-100 text-red-800'
     }
     
+    const statusLower = (status || 'unknown').toLowerCase()
     return (
-      <span className={`px-2 py-1 text-xs font-medium rounded-full ${styles[status.toLowerCase() as keyof typeof styles] || 'bg-gray-100 text-gray-800'}`}>
-        {status}
+      <span className={`px-2 py-1 text-xs font-medium rounded-full ${styles[statusLower as keyof typeof styles] || 'bg-gray-100 text-gray-800'}`}>
+        {status || 'unknown'}
       </span>
     )
   }
 
-  const formatLastCheck = (dateString: string) => {
-    const date = new Date(dateString)
-    const now = new Date()
-    const diffMs = now.getTime() - date.getTime()
-    const diffMins = Math.floor(diffMs / (1000 * 60))
-    
-    if (diffMins < 1) return 'Just now'
-    if (diffMins < 60) return `${diffMins} minutes ago`
-    if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hours ago`
-    return date.toLocaleDateString()
+  const formatLastCheck = (dateString: string | undefined) => {
+    if (!dateString) return 'Unknown'
+    try {
+      const date = new Date(dateString)
+      const now = new Date()
+      const diffMs = now.getTime() - date.getTime()
+      const diffMins = Math.floor(diffMs / (1000 * 60))
+      
+      if (diffMins < 1) return 'Just now'
+      if (diffMins < 60) return `${diffMins} minutes ago`
+      if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hours ago`
+      return date.toLocaleDateString()
+    } catch (e) {
+      return 'Unknown'
+    }
   }
 
   const services = [
     {
       name: 'Database',
-      status: health.database,
+      status: health.services?.database?.status || 'unknown',
       icon: Database,
-      description: 'PostgreSQL connection'
+      description: health.services?.database?.message || 'PostgreSQL connection'
     },
     {
       name: 'Redis',
-      status: health.redis,
+      status: health.services?.redis?.status || 'unknown',
       icon: Server,
-      description: 'Cache and sessions'
+      description: health.services?.redis?.message || 'Cache and sessions'
     },
     {
       name: 'Storage',
-      status: health.storage,
+      status: health.services?.storage?.status || 'unknown',
       icon: HardDrive,
-      description: 'File storage system'
+      description: health.services?.storage?.message || 'File storage system'
     }
   ]
 

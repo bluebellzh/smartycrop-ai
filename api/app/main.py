@@ -15,7 +15,7 @@ from app.core.logging import setup_logging
 from app.routers import extractions, health, batch, storage, monitoring, stateless_background, auth, users, admin, webhooks
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
-from app.middleware.payment_security import PaymentSecurityMiddleware
+from app.middleware.payment_security_fixed import PaymentSecurityMiddleware
 from app.core.stripe_config import StripeConfig
 
 # Setup logging
@@ -83,28 +83,30 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
-# Add middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-app.add_middleware(GZipMiddleware, minimum_size=1000)
-
-# Add rate limiting middleware
-if settings.rate_limit_enabled:
-    from app.middleware.rate_limit import IPRateLimitMiddleware
-    app.add_middleware(IPRateLimitMiddleware)
-
-# Add payment security middleware
+# Add middleware (in reverse order of execution)
+# Payment security middleware (runs first)
 try:
     stripe_config = StripeConfig()
     app.add_middleware(PaymentSecurityMiddleware, config=stripe_config)
 except Exception as e:
     logger.warning(f"Payment security middleware not loaded: {str(e)}")
+
+# Rate limiting middleware
+if settings.rate_limit_enabled:
+    from app.middleware.rate_limit_fixed import IPRateLimitMiddleware
+    app.add_middleware(IPRateLimitMiddleware)
+
+# GZip compression
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# CORS middleware (runs last, handles OPTIONS)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=False,  # Using Bearer tokens, not cookies
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Include routers
 app.include_router(health.router, prefix=settings.api_v1_prefix, tags=["health"])
