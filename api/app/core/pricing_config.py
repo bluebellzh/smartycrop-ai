@@ -10,14 +10,14 @@ class PricingConfig(BaseSettings):
     """Pricing configuration from environment variables"""
     
     # Points packages
-    points_small_amount: int = Field(10, env="POINTS_PACKAGE_SMALL")
-    points_medium_amount: int = Field(50, env="POINTS_PACKAGE_MEDIUM") 
-    points_large_amount: int = Field(100, env="POINTS_PACKAGE_LARGE")
+    points_small_amount: int = Field(10, env="NEXT_PUBLIC_POINTS_PACKAGE_SMALL")
+    points_medium_amount: int = Field(50, env="NEXT_PUBLIC_POINTS_PACKAGE_MEDIUM") 
+    points_large_amount: int = Field(100, env="NEXT_PUBLIC_POINTS_PACKAGE_LARGE")
     
     # Prices in USD
-    points_small_price: Decimal = Field(Decimal("9.99"), env="POINTS_PRICE_SMALL")
-    points_medium_price: Decimal = Field(Decimal("39.99"), env="POINTS_PRICE_MEDIUM")
-    points_large_price: Decimal = Field(Decimal("79.99"), env="POINTS_PRICE_LARGE")
+    points_small_price: Decimal = Field(Decimal("2.99"), env="NEXT_PUBLIC_POINTS_PRICE_SMALL")
+    points_medium_price: Decimal = Field(Decimal("12.99"), env="NEXT_PUBLIC_POINTS_PRICE_MEDIUM")
+    points_large_price: Decimal = Field(Decimal("24.99"), env="NEXT_PUBLIC_POINTS_PRICE_LARGE")
     
     # Free points configuration  
     free_points_signup: int = Field(10, env="FREE_POINTS_SIGNUP")
