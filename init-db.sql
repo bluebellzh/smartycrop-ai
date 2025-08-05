@@ -121,8 +121,8 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 CREATE TABLE IF NOT EXISTS points_transactions (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     user_id UUID NOT NULL,
-    points INTEGER NOT NULL,
-    transaction_type VARCHAR(50) NOT NULL,
+    amount INTEGER NOT NULL,
+    type VARCHAR(50) NOT NULL,
     description TEXT,
     reference_type VARCHAR(50),
     reference_id UUID,
@@ -294,7 +294,7 @@ CREATE INDEX IF NOT EXISTS idx_subscriptions_cancelled_at ON subscriptions(cance
 -- Points transactions indexes
 CREATE INDEX IF NOT EXISTS idx_points_tx_user_id ON points_transactions(user_id);
 CREATE INDEX IF NOT EXISTS idx_points_tx_created_at ON points_transactions(created_at);
-CREATE INDEX IF NOT EXISTS idx_points_tx_type ON points_transactions(transaction_type);
+CREATE INDEX IF NOT EXISTS idx_points_tx_type ON points_transactions(type);
 CREATE INDEX IF NOT EXISTS idx_points_transactions_reference ON points_transactions(reference_type, reference_id);
 CREATE INDEX IF NOT EXISTS idx_points_transactions_stripe ON points_transactions(stripe_payment_intent_id);
 
