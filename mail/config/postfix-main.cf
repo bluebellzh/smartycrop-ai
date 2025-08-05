@@ -3,3 +3,7 @@
 smtpd_tls_security_level = may
 smtpd_use_tls = yes
 smtpd_tls_auth_only = no
+
+# Disable problematic TCP map lookups
+sender_canonical_maps = 
+recipient_canonical_maps =

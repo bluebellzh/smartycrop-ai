@@ -304,14 +304,14 @@ services:
       - ENABLE_FAIL2BAN=1
       - ENABLE_POSTGREY=1
       - ONE_DIR=1
-      - DMS_DEBUG=0
+      - DMS_DEBUG=1
       - OVERRIDE_HOSTNAME=mail.smartycrop.com
       - POSTMASTER_ADDRESS=postmaster@smartycrop.com
       - ENABLE_OPENDKIM=1
       - ENABLE_OPENDMARC=1
       - ENABLE_POLICYD_SPF=1
       - SPOOF_PROTECTION=1
-      - ENABLE_SRS=1
+      - ENABLE_SRS=0
       # TLS Configuration for STARTTLS
       - SSL_TYPE=self-signed
       - TLS_LEVEL=intermediate
@@ -320,15 +320,20 @@ services:
       # Custom Postfix configuration
       - POSTFIX_INET_PROTOCOLS=ipv4
       - DOVECOT_INET_PROTOCOLS=ipv4
+      # Fix SSL/TLS issues
+      - DOVECOT_TLS=yes
+      - POSTFIX_TLS=yes
+      # Allow local network SMTP
+      - PERMIT_DOCKER=network
     cap_add:
       - NET_ADMIN
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "sh", "-c", "ss -lntp | grep -E ':25\\s|:587\\s'"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
+      test: ["CMD", "sh", "-c", "ss -lntp | grep -E ':25\\s|:587\\s' && postfix status && doveconf -n > /dev/null"]
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
 
 volumes:
   postgres_data:
