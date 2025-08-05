@@ -240,16 +240,11 @@ CREATE TABLE IF NOT EXISTS watermark_configs (
 CREATE TABLE IF NOT EXISTS email_logs (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     to_email VARCHAR(255) NOT NULL,
-    from_email VARCHAR(255) NOT NULL,
-    subject VARCHAR(500) NOT NULL,
-    template_name VARCHAR(100),
-    template_data JSONB,
-    status VARCHAR(50) NOT NULL,
-    provider VARCHAR(50),
-    provider_message_id VARCHAR(255),
+    subject VARCHAR(255) NOT NULL,
+    message_id VARCHAR(255),
+    status VARCHAR(20) NOT NULL,
     error_message TEXT,
-    sent_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+    sent_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- Payment security events table for fraud tracking
@@ -331,7 +326,7 @@ CREATE INDEX IF NOT EXISTS idx_password_reset_expires_at ON password_reset_token
 -- Email logs indexes
 CREATE INDEX IF NOT EXISTS idx_email_logs_to_email ON email_logs(to_email);
 CREATE INDEX IF NOT EXISTS idx_email_logs_status ON email_logs(status);
-CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_email_logs_sent_at ON email_logs(sent_at);
 
 -- Payment security events indexes
 CREATE INDEX IF NOT EXISTS idx_payment_security_events_user_id ON payment_security_events(user_id);

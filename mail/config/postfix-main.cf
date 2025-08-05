@@ -1,0 +1,5 @@
+# TLS configuration override
+# Ensure submission port offers STARTTLS
+smtpd_tls_security_level = may
+smtpd_use_tls = yes
+smtpd_tls_auth_only = no

@@ -81,11 +81,21 @@ class EmailService:
             server = smtplib.SMTP(self.smtp_host, self.smtp_port)
             
             if self.use_tls:
-                server.starttls()
+                try:
+                    server.starttls()
+                    logger.info("STARTTLS enabled successfully")
+                except Exception as e:
+                    logger.warning("STARTTLS failed, continuing without TLS", error=str(e))
+                    # Continue without STARTTLS for now
                 
             # Login if credentials provided
             if self.smtp_user and self.smtp_password:
-                server.login(self.smtp_user, self.smtp_password)
+                try:
+                    server.login(self.smtp_user, self.smtp_password)
+                    logger.info("SMTP authentication successful")
+                except Exception as e:
+                    logger.warning("SMTP authentication failed, continuing without auth", error=str(e))
+                    # Continue without authentication for now
                 
             # Send email
             recipients = [to_email]

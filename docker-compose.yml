@@ -96,7 +96,7 @@ services:
       
       # Email Configuration
       SMTP_HOST: ${SMTP_HOST:-mail}
-      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_PORT: ${SMTP_PORT:-25}
       SMTP_USER: ${SMTP_USER:-noreply@smartycrop.com}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-YOUR_SMTP_PASSWORD}
       SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-noreply@smartycrop.com}
@@ -281,19 +281,6 @@ services:
       - api
     restart: unless-stopped
 
-  # MailHog for local email testing
-  mailhog:
-    image: mailhog/mailhog
-    ports:
-      - "1025:1025"  # SMTP server
-      - "8025:8025"  # Web UI
-    networks:
-      - default
-    healthcheck:
-      test: ["CMD", "echo", ""]
-      interval: 30s
-      timeout: 5s
-      retries: 3
 
   # Self-hosted Mail Server (Postfix + Dovecot)
   mail:
@@ -325,6 +312,14 @@ services:
       - ENABLE_POLICYD_SPF=1
       - SPOOF_PROTECTION=1
       - ENABLE_SRS=1
+      # TLS Configuration for STARTTLS
+      - SSL_TYPE=self-signed
+      - TLS_LEVEL=intermediate
+      - SMTP_ONLY=0
+      - ENABLE_MANAGESIEVE=0
+      # Custom Postfix configuration
+      - POSTFIX_INET_PROTOCOLS=ipv4
+      - DOVECOT_INET_PROTOCOLS=ipv4
     cap_add:
       - NET_ADMIN
     restart: unless-stopped
