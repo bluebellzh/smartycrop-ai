@@ -1,0 +1,18 @@
+# SmartyCrop Mail Server - Virtual Aliases
+# ========================================
+# Format: alias@domain.com destination@domain.com
+
+# Redirect ALL emails to your-email@example.com
+@smartycrop.com your-email@example.com
+
+# Specific aliases (these will override the catch-all above if needed)
+noreply@smartycrop.com your-email@example.com
+postmaster@smartycrop.com your-email@example.com
+admin@smartycrop.com your-email@example.com
+info@smartycrop.com your-email@example.com
+support@smartycrop.com your-email@example.com
+contact@smartycrop.com your-email@example.com
+hello@smartycrop.com your-email@example.com
+abuse@smartycrop.com your-email@example.com
+hostmaster@smartycrop.com your-email@example.com
+webmaster@smartycrop.com your-email@example.com

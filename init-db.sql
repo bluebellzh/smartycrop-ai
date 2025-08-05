@@ -24,7 +24,7 @@ CREATE TYPE processing_step AS ENUM ('queued', 'downloading', 'extracting', 'opt
 CREATE TYPE processingstep AS ENUM ('SINGLE', 'BACKGROUND_REMOVAL', 'BACKGROUND_APPLICATION', 'COMPLETED');
 CREATE TYPE extraction_mode AS ENUM ('icon_extraction', 'portrait_removal', 'object_segmentation', 'background_replace');
 CREATE TYPE output_format AS ENUM ('original', 'png', 'jpg', 'webp', 'svg');
-CREATE TYPE auth_provider AS ENUM ('local', 'google', 'apple');
+CREATE TYPE auth_provider AS ENUM ('email', 'google', 'apple', 'facebook');
 CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'succeeded', 'failed', 'cancelled', 'refunded');
 CREATE TYPE subscription_status AS ENUM ('active', 'cancelled', 'past_due', 'unpaid', 'trialing');
 CREATE TYPE subscription_plan AS ENUM ('free', 'starter', 'pro', 'enterprise');
@@ -46,25 +46,28 @@ CREATE TABLE IF NOT EXISTS api_keys (
     total_icons INTEGER DEFAULT 0
 );
 
--- Users table with OAuth and Stripe support
+-- Users table with OAuth and Stripe support (updated to match migrations)
 CREATE TABLE IF NOT EXISTS users (
-    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE,
+    email_verified BOOLEAN DEFAULT FALSE NOT NULL,
     password_hash VARCHAR(255),
-    name VARCHAR(255),
-    auth_provider auth_provider DEFAULT 'local' NOT NULL,
-    oauth_id VARCHAR(255),
-    avatar_url VARCHAR(500),
-    is_active BOOLEAN DEFAULT TRUE NOT NULL,
-    is_verified BOOLEAN DEFAULT FALSE NOT NULL,
+    full_name VARCHAR(255),
+    avatar_url TEXT,
+    auth_provider VARCHAR(50) DEFAULT 'email' NOT NULL,
+    auth_provider_id VARCHAR(255),
+    status VARCHAR(20) DEFAULT 'active' NOT NULL,
+    role VARCHAR(20) DEFAULT 'user' NOT NULL,
+    points_balance INTEGER DEFAULT 3 NOT NULL,
+    subscription_id UUID,
+    stripe_customer_id VARCHAR(255),
+    settings JSONB DEFAULT '{}'::jsonb,
+    preferences JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     last_login_at TIMESTAMP WITH TIME ZONE,
-    points_balance INTEGER DEFAULT 0 NOT NULL,
-    lifetime_points_earned INTEGER DEFAULT 0 NOT NULL,
-    lifetime_points_used INTEGER DEFAULT 0 NOT NULL,
-    stripe_customer_id VARCHAR(255),
-    CONSTRAINT email_oauth_unique UNIQUE (email, auth_provider)
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT check_auth_provider CHECK ((auth_provider = 'email' AND password_hash IS NOT NULL) OR (auth_provider IN ('google', 'apple', 'facebook') AND auth_provider_id IS NOT NULL))
 );
 
 -- Extraction jobs table

@@ -19,6 +19,10 @@ api/venv/
 *.swo
 .DS_Store
 
+# Mail server runtime data
+mail/maildata/
+mail/mailstate/
+
 # Logs
 *.log
 logs/

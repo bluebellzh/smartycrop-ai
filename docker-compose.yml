@@ -95,13 +95,13 @@ services:
       CLEANUP_ENABLED: "true"
       
       # Email Configuration
-      SMTP_HOST: ${SMTP_HOST:-mailhog}
-      SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-mail}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-noreply@smartycrop.com}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-YOUR_SMTP_PASSWORD}
       SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-noreply@smartycrop.com}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-SmartyCrop}
-      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       
       # Runware AI Configuration
       RUNWARE_API_KEY: ${RUNWARE_API_KEY:-}
@@ -294,6 +294,46 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # Self-hosted Mail Server (Postfix + Dovecot)
+  mail:
+    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    hostname: mail.smartycrop.com
+    domainname: smartycrop.com
+    container_name: smartycrop_mail
+    ports:
+      - "25:25"     # SMTP
+      - "143:143"   # IMAP
+      - "587:587"   # SMTP Submission
+      - "993:993"   # IMAPS
+    volumes:
+      - ./mail/maildata:/var/mail
+      - ./mail/mailstate:/var/mail-state
+      - ./mail/config:/tmp/docker-mailserver/
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - ENABLE_SPAMASSASSIN=1
+      - ENABLE_CLAMAV=0
+      - ENABLE_FAIL2BAN=1
+      - ENABLE_POSTGREY=1
+      - ONE_DIR=1
+      - DMS_DEBUG=0
+      - OVERRIDE_HOSTNAME=mail.smartycrop.com
+      - POSTMASTER_ADDRESS=postmaster@smartycrop.com
+      - ENABLE_OPENDKIM=1
+      - ENABLE_OPENDMARC=1
+      - ENABLE_POLICYD_SPF=1
+      - SPOOF_PROTECTION=1
+      - ENABLE_SRS=1
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "-c", "ss -lntp | grep -E ':25\\s|:587\\s'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
 volumes:
   postgres_data:
