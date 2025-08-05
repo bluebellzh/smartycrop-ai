@@ -1,0 +1,50 @@
+services:
+  # Override nginx service for API-only SSL
+  nginx:
+    image: nginx:alpine
+    container_name: smartycrop_nginx_api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.api.ssl.conf:/etc/nginx/nginx.conf:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+      - nginx_cache:/var/cache/nginx
+    depends_on:
+      - api
+    networks:
+      - smartycrop_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Certbot service for SSL certificate management
+  # Note: Auto-renewal is handled by systemd timer on host system
+  certbot:
+    image: certbot/certbot:latest
+    container_name: smartycrop_certbot
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+      - ./certbot/logs:/var/log/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do sleep 86400 & wait $${!}; done;'"
+    networks:
+      - smartycrop_network
+
+  # API service - ensure it uses the smartycrop_network
+  api:
+    container_name: smartycrop_api
+    networks:
+      - smartycrop_network
+
+volumes:
+  nginx_cache:
+    driver: local
+
+networks:
+  smartycrop_network:
+    external: true
