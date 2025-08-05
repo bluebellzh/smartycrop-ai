@@ -289,6 +289,8 @@ services:
       target: production
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.smartycrop.com}
+        NODE_ENV: production
+    image: smartycrop-frontend:production
     container_name: smartycrop_frontend
     env_file:
       - .env.production
@@ -318,6 +320,7 @@ services:
     volumes:
       - ./nginx.production.conf:/etc/nginx/nginx.conf:ro
       - ./ssl:/etc/nginx/ssl:ro
+      - ./certbot/www:/var/www/certbot:ro
       - nginx_cache:/var/cache/nginx
     depends_on:
       - api
