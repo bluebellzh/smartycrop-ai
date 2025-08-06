@@ -20,7 +20,7 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
   const [resendCooldown, setResendCooldown] = useState(0)
   const [isChecking, setIsChecking] = useState(false)
   const [isVerified, setIsVerified] = useState(false)
-  const [freePoints, setFreePoints] = useState(10) // fallback value
+  const [freePoints, setFreePoints] = useState(5) // fallback value
 
   // Fetch pricing configuration on mount
   useEffect(() => {
@@ -173,7 +173,7 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
             </div>
 
             <p className="text-sm text-gray-600 mb-8">
-              Click the link in the email to verify your account and receive your <strong>{freePoints} free credits</strong>.
+              Click the link in the email to verify your account and receive your <strong>5 free credits</strong>.
             </p>
 
             <div className="space-y-4">

@@ -20,7 +20,7 @@ class PricingConfig(BaseSettings):
     points_large_price: Decimal = Field(Decimal("28.99"), env="NEXT_PUBLIC_POINTS_PRICE_LARGE")
     
     # Free points configuration  
-    free_points_signup: int = Field(10, env="FREE_POINTS_SIGNUP")
+    free_points_signup: int = Field(5, env="FREE_POINTS_SIGNUP")
     
     model_config = {
         "env_file": ".env",
