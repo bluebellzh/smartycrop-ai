@@ -15,9 +15,9 @@ class PricingConfig(BaseSettings):
     points_large_amount: int = Field(100, env="NEXT_PUBLIC_POINTS_PACKAGE_LARGE")
     
     # Prices in USD
-    points_small_price: Decimal = Field(Decimal("2.99"), env="NEXT_PUBLIC_POINTS_PRICE_SMALL")
-    points_medium_price: Decimal = Field(Decimal("12.99"), env="NEXT_PUBLIC_POINTS_PRICE_MEDIUM")
-    points_large_price: Decimal = Field(Decimal("24.99"), env="NEXT_PUBLIC_POINTS_PRICE_LARGE")
+    points_small_price: Decimal = Field(Decimal("3.99"), env="NEXT_PUBLIC_POINTS_PRICE_SMALL")
+    points_medium_price: Decimal = Field(Decimal("17.99"), env="NEXT_PUBLIC_POINTS_PRICE_MEDIUM")
+    points_large_price: Decimal = Field(Decimal("28.99"), env="NEXT_PUBLIC_POINTS_PRICE_LARGE")
     
     # Free points configuration  
     free_points_signup: int = Field(10, env="FREE_POINTS_SIGNUP")
