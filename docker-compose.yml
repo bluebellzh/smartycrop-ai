@@ -22,8 +22,10 @@ services:
   # Redis
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    container_name: smartycrop_redis
+    # Remove external port binding for security - only accessible within Docker network
+    # ports:
+    #   - "6379:6379"
     volumes:
       - redis_data:/data
       - ./redis/redis.dev.conf:/usr/local/etc/redis/redis.conf:ro
