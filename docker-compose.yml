@@ -2,6 +2,8 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
+    networks:
+      - smartycrop_network
     environment:
       POSTGRES_DB: ${DB_NAME:-smartycrop}
       POSTGRES_USER: ${DB_USER:-postgres}
@@ -23,6 +25,8 @@ services:
   redis:
     image: redis:7-alpine
     container_name: smartycrop_redis
+    networks:
+      - smartycrop_network
     # Remove external port binding for security - only accessible within Docker network
     # ports:
     #   - "6379:6379"
@@ -147,6 +151,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    networks:
+      - smartycrop_network
 
   # Celery Worker
   worker:
@@ -192,6 +198,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks:
+      - smartycrop_network
     restart: unless-stopped
     command: >
       sh -c "
@@ -237,6 +245,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks:
+      - smartycrop_network
     restart: unless-stopped
     command: >
       sh -c "
@@ -266,6 +276,8 @@ services:
       - ./api:/app
     depends_on:
       - redis
+    networks:
+      - smartycrop_network
     restart: unless-stopped
     command: >
       sh -c "
@@ -297,6 +309,8 @@ services:
       - /app/node_modules
     depends_on:
       - api
+    networks:
+      - smartycrop_network
     restart: unless-stopped
 
 
@@ -345,6 +359,8 @@ services:
       - PERMIT_DOCKER=network
     cap_add:
       - NET_ADMIN
+    networks:
+      - smartycrop_network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "sh", "-c", "ss -lntp | grep -E ':25\\s|:587\\s' && postfix status && doveconf -n > /dev/null"]
@@ -371,5 +387,7 @@ volumes:
     name: smartycrop_ai_models
 
 networks:
-  default:
+  smartycrop_network:
+    driver: bridge
+    external: false
     name: smartycrop_network

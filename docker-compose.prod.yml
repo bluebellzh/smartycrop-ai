@@ -107,13 +107,15 @@ services:
       ENABLE_AI_MODELS: ${ENABLE_AI_MODELS:-true}
       
       # Email Configuration
-      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER}
-      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_HOST: ${SMTP_HOST:-mail}
+      SMTP_PORT: ${SMTP_PORT:-25}
+      SMTP_USER: ${SMTP_USER:-noreply@smartycrop.com}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-YOUR_SMTP_PASSWORD}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-noreply@smartycrop.com}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-SmartyCrop}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       FROM_EMAIL: ${FROM_EMAIL:-noreply@smartycrop.com}
       FROM_NAME: ${FROM_NAME:-SmartyCrop}
-      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       
       # AI Services
       RUNWARE_API_KEY: ${RUNWARE_API_KEY}
@@ -351,6 +353,61 @@ services:
       timeout: 10s
       retries: 3
 
+  # Self-hosted Mail Server (Postfix + Dovecot)
+  mail:
+    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    hostname: mail.smartycrop.com
+    domainname: smartycrop.com
+    container_name: smartycrop_mail
+    ports:
+      - "25:25"     # SMTP
+      - "143:143"   # IMAP
+      - "587:587"   # SMTP Submission
+      - "993:993"   # IMAPS
+    volumes:
+      - mail_data:/var/mail
+      - mail_state:/var/mail-state
+      - ./mail/config:/tmp/docker-mailserver/
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - ENABLE_SPAMASSASSIN=1
+      - ENABLE_CLAMAV=0
+      - ENABLE_FAIL2BAN=1
+      - ENABLE_POSTGREY=1
+      - ONE_DIR=1
+      - DMS_DEBUG=0
+      - OVERRIDE_HOSTNAME=mail.smartycrop.com
+      - POSTMASTER_ADDRESS=postmaster@smartycrop.com
+      - ENABLE_OPENDKIM=1
+      - ENABLE_OPENDMARC=1
+      - ENABLE_POLICYD_SPF=1
+      - SPOOF_PROTECTION=1
+      - ENABLE_SRS=0
+      # TLS Configuration for STARTTLS
+      - SSL_TYPE=letsencrypt
+      - TLS_LEVEL=intermediate
+      - SMTP_ONLY=0
+      - ENABLE_MANAGESIEVE=0
+      # Custom Postfix configuration
+      - POSTFIX_INET_PROTOCOLS=ipv4
+      - DOVECOT_INET_PROTOCOLS=ipv4
+      # SSL/TLS configuration
+      - DOVECOT_TLS=yes
+      - POSTFIX_TLS=yes
+      # Allow local network SMTP
+      - PERMIT_DOCKER=network
+    cap_add:
+      - NET_ADMIN
+    networks:
+      - smartycrop_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "-c", "ss -lntp | grep -E ':25\\s|:587\\s' && postfix status && doveconf -n > /dev/null"]
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
+
   # Cleanup Service
   cleanup:
     build:
@@ -396,6 +453,12 @@ volumes:
   ai_models:
     driver: local
   nginx_cache:
+    driver: local
+  mail_data:
+    driver: local
+  mail_state:
+    driver: local
+  mail_config:
     driver: local
 
 networks:
