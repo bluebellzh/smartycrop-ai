@@ -5,7 +5,7 @@ echo "🚀 Starting Icon Extractor - Production Mode (Docker Compose)"
 echo "============================================================"
 
 # Check if we're in the right directory
-if [ ! -f "docker-compose.production.yml" ]; then
+if [ ! -f "docker-compose.prod.yml" ]; then
     echo "❌ Error: Please run this script from the iconExtractor directory"
     exit 1
 fi
@@ -36,7 +36,7 @@ fi
 cleanup() {
     echo ""
     echo "🛑 Shutting down production services..."
-    docker-compose -f docker-compose.production.yml down
+    docker-compose -f docker-compose.prod.yml down
     echo "✅ Production services stopped"
     exit 0
 }
@@ -88,26 +88,26 @@ fi
 echo ""
 echo "🐳 Starting production services with Docker Compose..."
 
-# Check if docker-compose.production.yml exists
-if [ ! -f "docker-compose.production.yml" ]; then
-    echo "❌ docker-compose.production.yml not found"
+# Check if docker-compose.prod.yml exists
+if [ ! -f "docker-compose.prod.yml" ]; then
+    echo "❌ docker-compose.prod.yml not found"
     exit 1
 fi
 
 # Stop any existing containers
-docker-compose -f docker-compose.production.yml down 2>/dev/null || true
+docker-compose -f docker-compose.prod.yml down 2>/dev/null || true
 
 # Build and start all services
 echo "🔨 Building Docker images..."
-docker-compose -f docker-compose.production.yml build
+docker-compose -f docker-compose.prod.yml build
 
 echo "🚀 Starting services..."
-docker-compose -f docker-compose.production.yml up -d
+docker-compose -f docker-compose.prod.yml up -d
 
 # Scale workers if specified
 if [ -n "$CELERY_WORKERS" ]; then
     echo "📈 Scaling Celery workers to $CELERY_WORKERS..."
-    docker-compose -f docker-compose.production.yml up -d --scale celery_worker=$CELERY_WORKERS
+    docker-compose -f docker-compose.prod.yml up -d --scale celery_worker=$CELERY_WORKERS
 fi
 
 # Wait for services to be ready
@@ -119,7 +119,7 @@ for i in {1..60}; do
     fi
     if [ $i -eq 60 ]; then
         echo "❌ API failed to start after 60 seconds"
-        echo "Check logs with: docker-compose -f docker-compose.production.yml logs api"
+        echo "Check logs with: docker-compose -f docker-compose.prod.yml logs api"
         exit 1
     fi
     sleep 1
@@ -147,11 +147,11 @@ echo "  - Nginx: Reverse proxy (port 80)"
 echo "  - Frontend: React application"
 echo ""
 echo "📊 Management Commands:"
-echo "  - View logs: docker-compose -f docker-compose.production.yml logs -f"
-echo "  - View specific service: docker-compose -f docker-compose.production.yml logs -f api"
-echo "  - Stop all services: docker-compose -f docker-compose.production.yml down"
-echo "  - Restart a service: docker-compose -f docker-compose.production.yml restart api"
-echo "  - Scale workers: docker-compose -f docker-compose.production.yml up -d --scale celery_worker=4"
+echo "  - View logs: docker-compose -f docker-compose.prod.yml logs -f"
+echo "  - View specific service: docker-compose -f docker-compose.prod.yml logs -f api"
+echo "  - Stop all services: docker-compose -f docker-compose.prod.yml down"
+echo "  - Restart a service: docker-compose -f docker-compose.prod.yml restart api"
+echo "  - Scale workers: docker-compose -f docker-compose.prod.yml up -d --scale celery_worker=4"
 echo ""
 echo "🧪 Test the API (3-mode structure):"
 echo "# Icon Extraction:"

@@ -57,9 +57,9 @@ class StripeConfig(Settings):
                "stripe_points_large_price_id", "stripe_monthly_plan_price_id", 
                "stripe_annual_plan_price_id")
     def validate_price_ids(cls, v: str) -> str:
-        """Validate Stripe price ID format"""
-        if v and not v.startswith("price_"):
-            raise ValueError("Invalid Stripe price ID format")
+        """Validate Stripe price/product ID format"""
+        if v and not (v.startswith("price_") or v.startswith("prod_")):
+            raise ValueError("Invalid Stripe price/product ID format")
         return v
     
     @validator("payment_allowed_origins")

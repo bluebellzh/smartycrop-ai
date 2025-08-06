@@ -843,7 +843,7 @@ export class APIClient {
 
     try {
       // Construct URL properly for both proxy and direct modes
-      const url = this.baseURL ? `${this.baseURL}/config` : `/api/config`
+      const url = this.baseURL ? `${this.baseURL}/config` : `/api/v1/config`
       const response = await fetch(url, {
         method: 'GET',
         headers,

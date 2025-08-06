@@ -29,11 +29,11 @@ echo -e "${GREEN}Frontend .env.production updated with API key${NC}"
 
 # Rebuild frontend
 echo -e "${YELLOW}Rebuilding frontend...${NC}"
-docker-compose -f docker-compose.production.yml build frontend --no-cache
+docker-compose -f docker-compose.prod.yml build frontend --no-cache
 
 # Restart services
 echo -e "${YELLOW}Restarting services...${NC}"
-docker-compose -f docker-compose.production.yml up -d
+docker-compose -f docker-compose.prod.yml up -d
 
 # Wait for services
 echo -e "${YELLOW}Waiting for services to start...${NC}"

@@ -3,6 +3,10 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Accept build arguments for environment variables
+ARG NEXT_PUBLIC_API_URL
+ARG NODE_ENV=production
+
 # Copy package files
 COPY package*.json ./
 
@@ -15,6 +19,7 @@ COPY . .
 
 # Build the application with production environment
 ENV NODE_ENV=production
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 RUN npm run build
 
 # Production stage
@@ -28,11 +33,8 @@ ENV NODE_ENV=production
 # Copy package files
 COPY package*.json ./
 
-# Install only production dependencies
+# Install only production dependencies (now includes TypeScript)
 RUN npm ci --only=production
-
-# Install TypeScript for Next.js runtime (required for next.config.ts)
-RUN npm install --save-dev typescript @types/node
 
 # Copy built application
 COPY --from=builder /app/.next ./.next

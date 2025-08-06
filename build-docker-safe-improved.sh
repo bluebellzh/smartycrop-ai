@@ -81,7 +81,7 @@ start_docker() {
 # Check if we should use production compose file
 COMPOSE_FILE="docker-compose.yml"
 if [ "$1" == "--production" ]; then
-    COMPOSE_FILE="docker-compose.production.yml"
+    COMPOSE_FILE="docker-compose.prod.yml"
     echo -e "${YELLOW}Using production configuration${NC}"
 fi
 

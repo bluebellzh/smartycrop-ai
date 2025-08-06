@@ -109,7 +109,7 @@ else
     fi
     
     # Build with production compose
-    if docker-compose -f docker-compose.production.yml build $BUILD_ARGS \
+    if docker-compose -f docker-compose.prod.yml build $BUILD_ARGS \
         --build-arg PIP_TIMEOUT=600 \
         --build-arg PIP_RETRIES=5 \
         $BUILD_SERVICES; then
@@ -156,7 +156,7 @@ echo "✅ ProductionOptimizedExtractorV2 with smart loading"
 echo ""
 echo "Next steps:"
 echo "1. Stop current services: docker-compose down"
-echo "2. Start production services: docker-compose -f docker-compose.production.yml up -d"
+echo "2. Start production services: docker-compose -f docker-compose.prod.yml up -d"
 echo "3. Test the endpoint: curl -X POST http://localhost:8000/api/v1/extractions/ ..."
 echo ""
 echo "Quick test (if services are running):"

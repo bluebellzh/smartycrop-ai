@@ -39,7 +39,7 @@ async def apply_background_instant(
         # Download the processed image
         if image_url.startswith("/"):
             # It's a local storage path
-            key = image_url.strip("/").replace("api/v1/storage/local/", "")
+            key = image_url.strip("/").replace("storage/local/", "")
             image_data = await storage_service.download_file(key)
         else:
             # It's a full URL

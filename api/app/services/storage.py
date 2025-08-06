@@ -473,7 +473,7 @@ class LocalStorageService(StorageService):
         # For local storage, return a direct access URL
         # This assumes we'll add an endpoint to serve local files
         base_url = settings.api_base_url or "http://localhost:8000"
-        return f"{base_url}/api/v1/storage/local/{key}"
+        return f"{base_url}/storage/local/{key}"
 
     async def generate_upload_url(
         self, key: str, content_type: str = "image/png", expires_in: int = None

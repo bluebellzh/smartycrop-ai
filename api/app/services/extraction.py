@@ -309,6 +309,9 @@ class ExtractionService:
         from app.core.config import get_settings
         settings = get_settings()
         base_url = settings.api_base_url or "http://localhost:8000"
+        # Remove /api/v1 from base_url if it exists to avoid double path
+        if base_url.endswith('/api/v1'):
+            base_url = base_url[:-7]  # Remove '/api/v1'
         return f"{base_url}/api/v1/extractions/{job_id}/download/{format}"
 
     async def _stream_icons_zip(self, job: ExtractionJob, storage_service):

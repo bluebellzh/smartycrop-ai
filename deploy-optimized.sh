@@ -15,7 +15,7 @@ NC='\033[0m'
 
 # Default values
 ACTION="deploy"
-COMPOSE_FILE="docker-compose.production.yml"
+COMPOSE_FILE="docker-compose.prod.yml"
 BUILD_FIRST=false
 RESTART_ONLY=false
 
@@ -102,7 +102,7 @@ case $ACTION in
         echo -e "${BLUE}🚀 Deploying Icon Extractor${NC}"
         echo "================================"
         
-        if [ "$COMPOSE_FILE" = "docker-compose.production.yml" ]; then
+        if [ "$COMPOSE_FILE" = "docker-compose.prod.yml" ]; then
             echo -e "${YELLOW}Using production configuration with optimized images${NC}"
         else
             echo -e "${YELLOW}Using development configuration${NC}"
@@ -112,7 +112,7 @@ case $ACTION in
         # Build if requested
         if [ "$BUILD_FIRST" = true ]; then
             echo -e "${YELLOW}🔨 Building images...${NC}"
-            if [ "$COMPOSE_FILE" = "docker-compose.production.yml" ]; then
+            if [ "$COMPOSE_FILE" = "docker-compose.prod.yml" ]; then
                 # Use optimized build for production
                 ./build-production-optimized.sh --api-only
             else

@@ -12,7 +12,7 @@ echo -e "${GREEN}Rebuilding frontend with fixes...${NC}"
 
 # Stop frontend container
 echo -e "${YELLOW}Stopping frontend container...${NC}"
-docker-compose -f docker-compose.production.yml stop frontend
+docker-compose -f docker-compose.prod.yml stop frontend
 
 # Remove old frontend image
 echo -e "${YELLOW}Removing old frontend image...${NC}"
@@ -20,22 +20,22 @@ docker rmi iconextractor-frontend:latest 2>/dev/null || true
 
 # Rebuild frontend
 echo -e "${YELLOW}Building frontend with latest changes...${NC}"
-docker-compose -f docker-compose.production.yml build frontend --no-cache
+docker-compose -f docker-compose.prod.yml build frontend --no-cache
 
 # Start frontend
 echo -e "${YELLOW}Starting frontend...${NC}"
-docker-compose -f docker-compose.production.yml up -d frontend
+docker-compose -f docker-compose.prod.yml up -d frontend
 
 # Wait for frontend to be ready
 echo -e "${YELLOW}Waiting for frontend to start...${NC}"
 sleep 10
 
 # Check if frontend is healthy
-if docker-compose -f docker-compose.production.yml ps frontend | grep -q "Up"; then
+if docker-compose -f docker-compose.prod.yml ps frontend | grep -q "Up"; then
     echo -e "${GREEN}✓ Frontend is running${NC}"
 else
     echo -e "${RED}✗ Frontend failed to start${NC}"
-    docker-compose -f docker-compose.production.yml logs frontend --tail 50
+    docker-compose -f docker-compose.prod.yml logs frontend --tail 50
 fi
 
 echo -e "${GREEN}Frontend rebuild complete!${NC}"

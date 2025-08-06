@@ -75,9 +75,19 @@ CREATE TABLE IF NOT EXISTS extraction_jobs (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     api_key_id UUID,
     user_id UUID,
-    mode job_mode DEFAULT 'icon' NOT NULL,
+    mode extraction_mode DEFAULT 'icon_extraction' NOT NULL,
     status job_status DEFAULT 'pending' NOT NULL,
-    processing_step processing_step DEFAULT 'queued',
+    processing_step processingstep DEFAULT 'SINGLE',
+    -- Additional fields from database
+    current_step processingstep,
+    step_progress INTEGER DEFAULT 0,
+    processing_options JSONB DEFAULT '{}',
+    original_filename VARCHAR(255),
+    original_file_key VARCHAR(500),
+    processed_file_key VARCHAR(500),
+    watermarked BOOLEAN DEFAULT FALSE,
+    points_used INTEGER DEFAULT 0,
+    -- Legacy fields for backward compatibility
     source_url TEXT,
     source_image_path TEXT,
     grid_size INTEGER,
@@ -89,12 +99,32 @@ CREATE TABLE IF NOT EXISTS extraction_jobs (
     error_message TEXT,
     processing_time_ms INTEGER,
     total_icons_extracted INTEGER DEFAULT 0,
+    -- Timestamps
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    started_at TIMESTAMP WITH TIME ZONE,
     completed_at TIMESTAMP WITH TIME ZONE,
+    -- Job configuration
+    image_url VARCHAR(1000),
+    image_key VARCHAR(500),
+    grid_rows INTEGER,
+    grid_cols INTEGER,
+    custom_grid_lines JSONB,
+    export_formats JSONB DEFAULT '[]',
+    -- Background replacement fields
+    intermediate_result JSONB,
+    background_config JSONB,
+    parent_job_id UUID,
+    -- Progress tracking
+    progress FLOAT DEFAULT 0.0,
+    -- Metadata
+    user_metadata JSONB,
+    celery_task_id VARCHAR(200),
+    is_watermarked BOOLEAN DEFAULT FALSE,
     CONSTRAINT fk_api_key FOREIGN KEY (api_key_id) REFERENCES api_keys(id) ON DELETE SET NULL,
     CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT check_source CHECK (source_url IS NOT NULL OR source_image_path IS NOT NULL)
+    CONSTRAINT fk_parent_job FOREIGN KEY (parent_job_id) REFERENCES extraction_jobs(id) ON DELETE SET NULL,
+    CONSTRAINT check_source CHECK (source_url IS NOT NULL OR source_image_path IS NOT NULL OR image_key IS NOT NULL)
 );
 
 -- Subscriptions table
@@ -273,7 +303,7 @@ CREATE INDEX IF NOT EXISTS idx_api_keys_is_active ON api_keys(is_active);
 
 -- Users indexes
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-CREATE INDEX IF NOT EXISTS idx_users_oauth_id ON users(oauth_id);
+CREATE INDEX IF NOT EXISTS idx_users_auth_provider_id ON users(auth_provider_id);
 CREATE INDEX IF NOT EXISTS idx_users_auth_provider ON users(auth_provider);
 CREATE INDEX IF NOT EXISTS idx_users_stripe_customer_id ON users(stripe_customer_id);
 
@@ -283,6 +313,10 @@ CREATE INDEX IF NOT EXISTS idx_jobs_user_id ON extraction_jobs(user_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON extraction_jobs(status);
 CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON extraction_jobs(created_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_webhook_url ON extraction_jobs(webhook_url) WHERE webhook_url IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_job_status_created ON extraction_jobs(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_job_api_key ON extraction_jobs(api_key_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_job_parent ON extraction_jobs(parent_job_id);
+CREATE INDEX IF NOT EXISTS idx_extraction_jobs_user_id ON extraction_jobs(user_id);
 
 -- Subscriptions indexes
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user_id ON subscriptions(user_id);

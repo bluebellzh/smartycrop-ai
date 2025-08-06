@@ -20,13 +20,13 @@ fi
 
 # Stop main services
 echo -e "${YELLOW}Stopping main services...${NC}"
-docker-compose -f docker-compose.production.yml down
+docker-compose -f docker-compose.prod.yml down
 
 # Optional: Remove volumes (uncomment if needed)
 # echo -e "${YELLOW}Remove volumes? (y/N)${NC}"
 # read -r response
 # if [[ "$response" =~ ^([yY][eE][sS]|[yY])$ ]]; then
-#     docker-compose -f docker-compose.production.yml down -v
+#     docker-compose -f docker-compose.prod.yml down -v
 #     echo -e "${RED}Volumes removed!${NC}"
 # fi
 

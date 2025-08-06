@@ -31,7 +31,7 @@ load_env() {
 check_services() {
     echo -e "${YELLOW}Checking current services...${NC}"
     
-    if ! docker-compose -f docker-compose.production.yml ps | grep -q "Up"; then
+    if ! docker-compose -f docker-compose.prod.yml ps | grep -q "Up"; then
         echo -e "${RED}No services are running. Please use deploy-production.sh for initial deployment.${NC}"
         exit 1
     fi
@@ -80,7 +80,7 @@ pull_latest() {
 build_images() {
     echo -e "${YELLOW}Building new Docker images...${NC}"
     
-    docker-compose -f docker-compose.production.yml build --no-cache api celery_worker
+    docker-compose -f docker-compose.prod.yml build --no-cache api celery_worker
     
     echo -e "${GREEN}Images built!${NC}"
 }
@@ -89,7 +89,7 @@ build_images() {
 run_migrations() {
     echo -e "${YELLOW}Running database migrations...${NC}"
     
-    docker-compose -f docker-compose.production.yml run --rm api \
+    docker-compose -f docker-compose.prod.yml run --rm api \
         python -m alembic upgrade head
     
     echo -e "${GREEN}Migrations completed!${NC}"
@@ -100,7 +100,7 @@ update_workers() {
     echo -e "${YELLOW}Updating Celery workers...${NC}"
     
     # Scale down workers gradually
-    current_workers=$(docker-compose -f docker-compose.production.yml ps -q celery_worker | wc -l)
+    current_workers=$(docker-compose -f docker-compose.prod.yml ps -q celery_worker | wc -l)
     
     if [ "$current_workers" -gt 1 ]; then
         # Rolling update for multiple workers
@@ -108,20 +108,20 @@ update_workers() {
             echo "Updating worker $i/$current_workers..."
             
             # Stop one worker
-            docker-compose -f docker-compose.production.yml stop celery_worker
+            docker-compose -f docker-compose.prod.yml stop celery_worker
             
             # Start with new image
-            docker-compose -f docker-compose.production.yml up -d --scale celery_worker=$i celery_worker
+            docker-compose -f docker-compose.prod.yml up -d --scale celery_worker=$i celery_worker
             
             # Wait for health
             sleep 5
         done
         
         # Scale back to original count
-        docker-compose -f docker-compose.production.yml up -d --scale celery_worker=$current_workers celery_worker
+        docker-compose -f docker-compose.prod.yml up -d --scale celery_worker=$current_workers celery_worker
     else
         # Simple restart for single worker
-        docker-compose -f docker-compose.production.yml restart celery_worker
+        docker-compose -f docker-compose.prod.yml restart celery_worker
     fi
     
     echo -e "${GREEN}Workers updated!${NC}"
@@ -132,12 +132,12 @@ update_api() {
     echo -e "${YELLOW}Updating API service...${NC}"
     
     # Start new API container
-    docker-compose -f docker-compose.production.yml up -d --no-deps --scale api=2 api
+    docker-compose -f docker-compose.prod.yml up -d --no-deps --scale api=2 api
     
     # Wait for new container to be healthy
     echo "Waiting for new API container to be healthy..."
     for i in $(seq 1 $HEALTH_CHECK_RETRIES); do
-        if docker-compose -f docker-compose.production.yml exec -T api curl -f http://localhost:8000/health >/dev/null 2>&1; then
+        if docker-compose -f docker-compose.prod.yml exec -T api curl -f http://localhost:8000/health >/dev/null 2>&1; then
             echo -e "${GREEN}New API container is healthy!${NC}"
             break
         fi
@@ -145,7 +145,7 @@ update_api() {
         if [ $i -eq $HEALTH_CHECK_RETRIES ]; then
             echo -e "${RED}New API container failed health check!${NC}"
             # Rollback
-            docker-compose -f docker-compose.production.yml up -d --no-deps --scale api=1 api
+            docker-compose -f docker-compose.prod.yml up -d --no-deps --scale api=1 api
             exit 1
         fi
         
@@ -153,7 +153,7 @@ update_api() {
     done
     
     # Remove old container
-    docker-compose -f docker-compose.production.yml up -d --no-deps --scale api=1 api
+    docker-compose -f docker-compose.prod.yml up -d --no-deps --scale api=1 api
     
     echo -e "${GREEN}API service updated!${NC}"
 }
@@ -163,16 +163,16 @@ update_other_services() {
     echo -e "${YELLOW}Updating other services...${NC}"
     
     # Update Celery Beat
-    docker-compose -f docker-compose.production.yml up -d --no-deps celery_beat
+    docker-compose -f docker-compose.prod.yml up -d --no-deps celery_beat
     
     # Update Flower
-    docker-compose -f docker-compose.production.yml up -d --no-deps flower
+    docker-compose -f docker-compose.prod.yml up -d --no-deps flower
     
     # Update cleanup service
-    docker-compose -f docker-compose.production.yml up -d --no-deps cleanup
+    docker-compose -f docker-compose.prod.yml up -d --no-deps cleanup
     
     # Update Nginx
-    docker-compose -f docker-compose.production.yml up -d --no-deps nginx
+    docker-compose -f docker-compose.prod.yml up -d --no-deps nginx
     
     echo -e "${GREEN}Other services updated!${NC}"
 }
@@ -209,9 +209,9 @@ verify_update() {
     fi
     
     # Check all services are running
-    if docker-compose -f docker-compose.production.yml ps | grep -q "Exit"; then
+    if docker-compose -f docker-compose.prod.yml ps | grep -q "Exit"; then
         echo -e "${RED}Some services have exited!${NC}"
-        docker-compose -f docker-compose.production.yml ps
+        docker-compose -f docker-compose.prod.yml ps
         exit 1
     fi
     
@@ -234,7 +234,7 @@ show_summary() {
     # Show running services
     echo ""
     echo "Running services:"
-    docker-compose -f docker-compose.production.yml ps --format "table {{.Name}}\t{{.Status}}"
+    docker-compose -f docker-compose.prod.yml ps --format "table {{.Name}}\t{{.Status}}"
     
     echo ""
     echo "Post-update checklist:"

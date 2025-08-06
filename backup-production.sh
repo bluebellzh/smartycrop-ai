@@ -32,7 +32,7 @@ fi
 backup_database() {
     echo -e "${YELLOW}Backing up PostgreSQL database...${NC}"
     
-    docker-compose -f docker-compose.production.yml exec -T postgres \
+    docker-compose -f docker-compose.prod.yml exec -T postgres \
         pg_dump -U ${DB_USER:-postgres} ${DB_NAME:-iconextractor} \
         > "${BACKUP_DIR}/${BACKUP_NAME}_postgres.sql"
     
@@ -47,14 +47,14 @@ backup_redis() {
     echo -e "${YELLOW}Backing up Redis data...${NC}"
     
     # Trigger Redis backup
-    docker-compose -f docker-compose.production.yml exec -T redis \
+    docker-compose -f docker-compose.prod.yml exec -T redis \
         redis-cli BGSAVE
     
     # Wait for backup to complete
     sleep 5
     
     # Copy Redis dump
-    docker-compose -f docker-compose.production.yml cp \
+    docker-compose -f docker-compose.prod.yml cp \
         redis:/data/dump.rdb "${BACKUP_DIR}/${BACKUP_NAME}_redis.rdb"
     
     echo -e "${GREEN}Redis backup completed!${NC}"

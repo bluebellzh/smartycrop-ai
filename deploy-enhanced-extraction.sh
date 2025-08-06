@@ -22,7 +22,7 @@ if [ "$1" != "--production" ]; then
     COMPOSE_FILE="docker-compose.yml"
 else
     echo -e "${YELLOW}⚠️  Production mode deployment${NC}"
-    COMPOSE_FILE="docker-compose.production.yml"
+    COMPOSE_FILE="docker-compose.prod.yml"
     
     # Check for production env file
     if [ ! -f ".env.production" ]; then
@@ -123,7 +123,7 @@ echo ""
 
 if [ "$1" == "--production" ]; then
     echo -e "${YELLOW}⚠️  Production deployment complete${NC}"
-    echo "Monitor logs with: docker-compose -f docker-compose.production.yml logs -f"
+    echo "Monitor logs with: docker-compose -f docker-compose.prod.yml logs -f"
 else
     echo -e "${GREEN}✅ Development deployment complete${NC}"
     echo "Monitor logs with: docker-compose logs -f"

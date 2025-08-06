@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --production)
             USE_PRODUCTION=true
-            COMPOSE_FILE="docker-compose.production.yml"
+            COMPOSE_FILE="docker-compose.prod.yml"
             shift
             ;;
         --api-only)

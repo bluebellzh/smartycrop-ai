@@ -18,7 +18,7 @@ echo ""
 
 # Check if running in production mode
 if [ "$1" == "--production" ]; then
-    COMPOSE_FILE="docker-compose.production.yml"
+    COMPOSE_FILE="docker-compose.prod.yml"
     WORKER_SERVICE="celery_worker"
 else
     COMPOSE_FILE="docker-compose.yml"
@@ -110,7 +110,7 @@ echo "Test the extraction again through the UI."
 echo ""
 
 if [ "$1" == "--production" ]; then
-    echo "Monitor with: docker-compose -f docker-compose.production.yml logs -f celery_worker"
+    echo "Monitor with: docker-compose -f docker-compose.prod.yml logs -f celery_worker"
 else
     echo "Monitor with: docker-compose logs -f worker"
 fi

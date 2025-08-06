@@ -20,7 +20,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --production)
-            COMPOSE_FILE="docker-compose.production.yml"
+            COMPOSE_FILE="docker-compose.prod.yml"
             shift
             ;;
         *)

@@ -155,7 +155,7 @@ class LocalStorageService:
         Get presigned URL for file access
         For local storage, return a direct file path
         """
-        return f"/api/v1/storage/local/{key}"
+        return f"/storage/local/{key}"
 
     async def get_upload_url(
         self, key: str, content_type: str = None, expires_in: int = 3600

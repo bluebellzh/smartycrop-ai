@@ -29,18 +29,18 @@ export DB_USER=${DB_USER:-postgres}
 export DB_NAME=${DB_NAME:-iconextractor}
 
 # Clean up any existing containers
-docker-compose -f docker-compose.production.yml down --volumes || true
+docker-compose -f docker-compose.prod.yml down --volumes || true
 
 # Build images
-docker-compose -f docker-compose.production.yml build --no-cache
+docker-compose -f docker-compose.prod.yml build --no-cache
 
 # Start postgres
-docker-compose -f docker-compose.production.yml up -d postgres
+docker-compose -f docker-compose.prod.yml up -d postgres
 
 # Wait for postgres to be ready
 echo "Waiting for PostgreSQL to be ready..."
 for i in {1..30}; do
-    if docker-compose -f docker-compose.production.yml exec -T postgres pg_isready -U ${DB_USER} > /dev/null 2>&1; then
+    if docker-compose -f docker-compose.prod.yml exec -T postgres pg_isready -U ${DB_USER} > /dev/null 2>&1; then
         echo "PostgreSQL is ready!"
         break
     fi
@@ -49,25 +49,25 @@ for i in {1..30}; do
 done
 
 # Verify PostgreSQL is actually ready
-if ! docker-compose -f docker-compose.production.yml exec -T postgres pg_isready -U ${DB_USER} > /dev/null 2>&1; then
+if ! docker-compose -f docker-compose.prod.yml exec -T postgres pg_isready -U ${DB_USER} > /dev/null 2>&1; then
     echo "Error: PostgreSQL failed to start properly"
-    docker-compose -f docker-compose.production.yml logs postgres
+    docker-compose -f docker-compose.prod.yml logs postgres
     exit 1
 fi
 
 # Drop and recreate database
 echo "Recreating database..."
-docker-compose -f docker-compose.production.yml exec -T postgres psql -U ${DB_USER} -c "DROP DATABASE IF EXISTS ${DB_NAME};" || true
-docker-compose -f docker-compose.production.yml exec -T postgres psql -U ${DB_USER} -c "DROP DATABASE IF EXISTS template_${DB_NAME};" || true
-docker-compose -f docker-compose.production.yml exec -T postgres psql -U ${DB_USER} -c "CREATE DATABASE ${DB_NAME};"
+docker-compose -f docker-compose.prod.yml exec -T postgres psql -U ${DB_USER} -c "DROP DATABASE IF EXISTS ${DB_NAME};" || true
+docker-compose -f docker-compose.prod.yml exec -T postgres psql -U ${DB_USER} -c "DROP DATABASE IF EXISTS template_${DB_NAME};" || true
+docker-compose -f docker-compose.prod.yml exec -T postgres psql -U ${DB_USER} -c "CREATE DATABASE ${DB_NAME};"
 
 # Run migrations
 echo "Running migrations..."
-docker-compose -f docker-compose.production.yml run --rm api python -m alembic upgrade head
+docker-compose -f docker-compose.prod.yml run --rm api python -m alembic upgrade head
 
 # Start all services
 echo "Starting services..."
-docker-compose -f docker-compose.production.yml up -d
+docker-compose -f docker-compose.prod.yml up -d
 
 echo "Deployment complete!"
 echo "API available at: http://localhost:8000"

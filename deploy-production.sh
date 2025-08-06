@@ -67,10 +67,10 @@ build_images() {
     echo -e "${YELLOW}Building Docker images...${NC}"
     
     # Stop existing containers if running
-    docker-compose -f docker-compose.production.yml down 2>/dev/null || true
+    docker-compose -f docker-compose.prod.yml down 2>/dev/null || true
     
     # Build with no cache to ensure fresh build
-    docker-compose -f docker-compose.production.yml build --no-cache
+    docker-compose -f docker-compose.prod.yml build --no-cache
     
     echo -e "${GREEN}Images built successfully!${NC}"
 }
@@ -80,7 +80,7 @@ init_database() {
     echo -e "${YELLOW}Initializing database...${NC}"
     
     # Start only postgres service
-    docker-compose -f docker-compose.production.yml up -d postgres
+    docker-compose -f docker-compose.prod.yml up -d postgres
     
     # Wait for postgres to be ready
     echo "Waiting for PostgreSQL to be ready..."
@@ -88,11 +88,11 @@ init_database() {
     
     # Drop and recreate database to ensure clean state
     echo -e "${YELLOW}Recreating database for clean state...${NC}"
-    docker-compose -f docker-compose.production.yml exec -T postgres psql -U postgres -c "DROP DATABASE IF EXISTS iconextractor;"
-    docker-compose -f docker-compose.production.yml exec -T postgres psql -U postgres -c "CREATE DATABASE iconextractor;"
+    docker-compose -f docker-compose.prod.yml exec -T postgres psql -U postgres -c "DROP DATABASE IF EXISTS iconextractor;"
+    docker-compose -f docker-compose.prod.yml exec -T postgres psql -U postgres -c "CREATE DATABASE iconextractor;"
     
     # Run migrations
-    docker-compose -f docker-compose.production.yml run --rm api python -m alembic upgrade head
+    docker-compose -f docker-compose.prod.yml run --rm api python -m alembic upgrade head
     
     echo -e "${GREEN}Database initialized!${NC}"
 }
@@ -105,11 +105,11 @@ start_services() {
     docker network create iconextractor_network 2>/dev/null || true
     
     # Start core services
-    docker-compose -f docker-compose.production.yml up -d
+    docker-compose -f docker-compose.prod.yml up -d
     
     # Scale Celery workers
     echo -e "${YELLOW}Scaling Celery workers to ${CELERY_WORKERS:-2}...${NC}"
-    docker-compose -f docker-compose.production.yml up -d --scale celery_worker=${CELERY_WORKERS:-2}
+    docker-compose -f docker-compose.prod.yml up -d --scale celery_worker=${CELERY_WORKERS:-2}
     
     # Start monitoring if enabled
     if [ "${ENABLE_MONITORING}" = "true" ]; then
@@ -132,12 +132,12 @@ health_check() {
         echo -e "${GREEN}API health check passed!${NC}"
     else
         echo -e "${RED}API health check failed!${NC}"
-        echo "Check logs with: docker-compose -f docker-compose.production.yml logs api"
+        echo "Check logs with: docker-compose -f docker-compose.prod.yml logs api"
         exit 1
     fi
     
     # Check Redis
-    if docker-compose -f docker-compose.production.yml exec -T redis redis-cli ping | grep -q PONG; then
+    if docker-compose -f docker-compose.prod.yml exec -T redis redis-cli ping | grep -q PONG; then
         echo -e "${GREEN}Redis health check passed!${NC}"
     else
         echo -e "${RED}Redis health check failed!${NC}"
@@ -145,7 +145,7 @@ health_check() {
     fi
     
     # Check PostgreSQL
-    if docker-compose -f docker-compose.production.yml exec -T postgres pg_isready -U postgres | grep -q "accepting connections"; then
+    if docker-compose -f docker-compose.prod.yml exec -T postgres pg_isready -U postgres | grep -q "accepting connections"; then
         echo -e "${GREEN}PostgreSQL health check passed!${NC}"
     else
         echo -e "${RED}PostgreSQL health check failed!${NC}"
@@ -158,7 +158,7 @@ create_api_key() {
     echo -e "${YELLOW}Creating initial API key...${NC}"
     
     # Create API key
-    docker-compose -f docker-compose.production.yml exec -T api python manage_api_keys.py create "production-key" --rate-limit 1000
+    docker-compose -f docker-compose.prod.yml exec -T api python manage_api_keys.py create "production-key" --rate-limit 1000
     
     echo -e "${GREEN}API key created! Save it securely.${NC}"
 }
@@ -184,7 +184,7 @@ show_info() {
     
     echo ""
     echo "Useful commands:"
-    echo "- View logs: docker-compose -f docker-compose.production.yml logs -f"
+    echo "- View logs: docker-compose -f docker-compose.prod.yml logs -f"
     echo "- Stop services: ./stop-production.sh"
     echo "- Backup data: ./backup-production.sh"
     echo "- Update deployment: ./update-production.sh"

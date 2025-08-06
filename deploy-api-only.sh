@@ -29,14 +29,14 @@ fi
 
 # Stop existing API services
 echo -e "${YELLOW}🛑 Stopping existing API services...${NC}"
-docker-compose -f docker-compose.production.yml stop api celery_worker || true
-docker-compose -f docker-compose.production.yml rm -f api celery_worker || true
+docker-compose -f docker-compose.prod.yml stop api celery_worker || true
+docker-compose -f docker-compose.prod.yml rm -f api celery_worker || true
 
 # Start core services
 echo -e "${YELLOW}🚀 Starting backend services...${NC}"
 
 # Start dependencies first
-docker-compose -f docker-compose.production.yml up -d postgres redis
+docker-compose -f docker-compose.prod.yml up -d postgres redis
 
 # Wait for database
 echo -e "${YELLOW}⏳ Waiting for database...${NC}"
@@ -87,7 +87,7 @@ docker run -d \
 
 # Start other services
 echo -e "${YELLOW}🚀 Starting other services...${NC}"
-docker-compose -f docker-compose.production.yml up -d celery_beat
+docker-compose -f docker-compose.prod.yml up -d celery_beat
 
 # Wait for services to be ready
 echo -e "${YELLOW}⏳ Waiting for services to be ready...${NC}"

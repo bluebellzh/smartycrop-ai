@@ -22,7 +22,7 @@ COMPOSE_FILE="docker-compose.yml"
 WORKER_SERVICE="worker"
 
 if [ "$1" == "--production" ]; then
-    COMPOSE_FILE="docker-compose.production.yml"
+    COMPOSE_FILE="docker-compose.prod.yml"
     WORKER_SERVICE="celery_worker"
     echo -e "${YELLOW}Production mode${NC}"
 else

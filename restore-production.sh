@@ -86,7 +86,7 @@ start_services() {
     echo -e "${YELLOW}Starting required services...${NC}"
     
     # Start only postgres and redis for restore
-    docker-compose -f docker-compose.production.yml up -d postgres redis
+    docker-compose -f docker-compose.prod.yml up -d postgres redis
     
     # Wait for services to be ready
     echo "Waiting for services to be ready..."
@@ -100,15 +100,15 @@ restore_database() {
     echo -e "${YELLOW}Restoring PostgreSQL database...${NC}"
     
     # Drop existing database and recreate
-    docker-compose -f docker-compose.production.yml exec -T postgres \
+    docker-compose -f docker-compose.prod.yml exec -T postgres \
         psql -U ${DB_USER:-postgres} -c "DROP DATABASE IF EXISTS ${DB_NAME:-iconextractor};"
     
-    docker-compose -f docker-compose.production.yml exec -T postgres \
+    docker-compose -f docker-compose.prod.yml exec -T postgres \
         psql -U ${DB_USER:-postgres} -c "CREATE DATABASE ${DB_NAME:-iconextractor};"
     
     # Restore from backup
     gunzip -c "${BACKUP_DIR}/${BACKUP_NAME}_postgres.sql.gz" | \
-        docker-compose -f docker-compose.production.yml exec -T postgres \
+        docker-compose -f docker-compose.prod.yml exec -T postgres \
         psql -U ${DB_USER:-postgres} ${DB_NAME:-iconextractor}
     
     echo -e "${GREEN}Database restored!${NC}"
@@ -119,14 +119,14 @@ restore_redis() {
     echo -e "${YELLOW}Restoring Redis data...${NC}"
     
     # Stop Redis to replace dump file
-    docker-compose -f docker-compose.production.yml stop redis
+    docker-compose -f docker-compose.prod.yml stop redis
     
     # Copy backup file to Redis volume
-    docker-compose -f docker-compose.production.yml cp \
+    docker-compose -f docker-compose.prod.yml cp \
         "${BACKUP_DIR}/${BACKUP_NAME}_redis.rdb" redis:/data/dump.rdb
     
     # Start Redis
-    docker-compose -f docker-compose.production.yml start redis
+    docker-compose -f docker-compose.prod.yml start redis
     
     # Wait for Redis to load data
     sleep 5
@@ -139,7 +139,7 @@ verify_restore() {
     echo -e "${YELLOW}Verifying restoration...${NC}"
     
     # Check PostgreSQL
-    if docker-compose -f docker-compose.production.yml exec -T postgres \
+    if docker-compose -f docker-compose.prod.yml exec -T postgres \
         pg_isready -U ${DB_USER:-postgres} >/dev/null 2>&1; then
         echo -e "${GREEN}PostgreSQL: OK${NC}"
     else
@@ -148,7 +148,7 @@ verify_restore() {
     fi
     
     # Check Redis
-    if docker-compose -f docker-compose.production.yml exec -T redis \
+    if docker-compose -f docker-compose.prod.yml exec -T redis \
         redis-cli ping | grep -q PONG; then
         echo -e "${GREEN}Redis: OK${NC}"
     else
@@ -157,7 +157,7 @@ verify_restore() {
     fi
     
     # Check table count in database
-    table_count=$(docker-compose -f docker-compose.production.yml exec -T postgres \
+    table_count=$(docker-compose -f docker-compose.prod.yml exec -T postgres \
         psql -U ${DB_USER:-postgres} ${DB_NAME:-iconextractor} -t -c \
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';")
     

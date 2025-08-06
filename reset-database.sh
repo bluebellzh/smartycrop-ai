@@ -30,7 +30,7 @@ fi
 # Determine compose file
 COMPOSE_FILE="docker-compose.yml"
 if [ "$1" == "--production" ]; then
-    COMPOSE_FILE="docker-compose.production.yml"
+    COMPOSE_FILE="docker-compose.prod.yml"
     echo -e "${RED}⚠️  PRODUCTION MODE - Be extra careful!${NC}"
     read -p "Type 'RESET PRODUCTION' to confirm: " PROD_CONFIRM
     if [ "$PROD_CONFIRM" != "RESET PRODUCTION" ]; then

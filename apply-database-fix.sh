@@ -18,7 +18,7 @@ echo ""
 # Determine compose file
 COMPOSE_FILE="docker-compose.yml"
 if [ "$1" == "--production" ]; then
-    COMPOSE_FILE="docker-compose.production.yml"
+    COMPOSE_FILE="docker-compose.prod.yml"
 fi
 
 # Step 1: Restart API to apply the fix
