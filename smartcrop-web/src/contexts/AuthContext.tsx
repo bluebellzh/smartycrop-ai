@@ -144,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionStorage.setItem('verification_email', userData.email)
         router.push('/verify-email')
       } else {
-        router.push('/dashboard')
+        router.push('/extract')
       }
     } catch (error) {
       console.error('Failed to load user after OAuth:', error)

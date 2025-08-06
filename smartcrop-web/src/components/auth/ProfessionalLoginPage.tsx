@@ -246,43 +246,68 @@ export function ProfessionalLoginPage() {
       // Load Apple Sign In SDK
       const AppleID = (window as any).AppleID
       if (!AppleID) {
-        throw new Error('Apple Sign In not available')
+        throw new Error('Apple Sign In SDK not loaded')
       }
 
-      const data = await AppleID.auth.signIn()
+      console.log('Initiating Apple Sign In...')
       
-      // Send the authorization data to your backend
-      // Use proxy endpoint when NEXT_PUBLIC_API_URL is empty
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL ? 
-        `${process.env.NEXT_PUBLIC_API_URL}/auth/oauth/apple` : 
-        '/api/v1/auth/oauth/apple'
-      
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          id_token: data.authorization.id_token,
-          authorization_code: data.authorization.code,
-        }),
-      })
+      try {
+        const data = await AppleID.auth.signIn()
+        console.log('Apple Sign In response:', data)
+        
+        if (!data?.authorization?.id_token || !data?.authorization?.code) {
+          console.error('Missing authorization data from Apple:', data)
+          throw new Error('Invalid response from Apple Sign In')
+        }
+        
+        // Send the authorization data to your backend
+        // Use proxy endpoint when NEXT_PUBLIC_API_URL is empty
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL ? 
+          `${process.env.NEXT_PUBLIC_API_URL}/auth/oauth/apple` : 
+          '/api/v1/auth/oauth/apple'
+        
+        console.log('Sending to backend:', apiUrl)
+        
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            id_token: data.authorization.id_token,
+            authorization_code: data.authorization.code,
+          }),
+        })
 
-      if (!response.ok) {
-        throw new Error('Apple authentication failed')
-      }
+        if (!response.ok) {
+          const errorText = await response.text()
+          console.error('Backend authentication failed:', response.status, errorText)
+          throw new Error(`Apple authentication failed: ${response.status}`)
+        }
 
-      const result = await response.json()
-      
-      // Handle the authentication response
-      if (result.access_token) {
-        await handleOAuthCallback(result.access_token, result.refresh_token)
-      } else {
-        throw new Error('No access token received')
+        const result = await response.json()
+        console.log('Backend response:', result)
+        
+        // Handle the authentication response
+        if (result.access_token) {
+          await handleOAuthCallback(result.access_token, result.refresh_token)
+        } else {
+          throw new Error('No access token received from backend')
+        }
+      } catch (appleError: any) {
+        // Handle Apple SDK specific errors
+        if (appleError?.error) {
+          console.error('Apple SDK error:', appleError.error)
+          if (appleError.error === 'popup_closed_by_user') {
+            return // User cancelled, don't show error
+          }
+          throw new Error(`Apple Sign In error: ${appleError.error}`)
+        }
+        throw appleError
       }
     } catch (error) {
       console.error('Apple Sign In error:', error)
-      setError('Apple Sign In failed. Please try again.')
+      setError(error instanceof Error ? error.message : 'Apple Sign In failed. Please try again.')
     }
   }
 
@@ -312,7 +337,7 @@ export function ProfessionalLoginPage() {
         AppleID.auth.init({
           clientId: appleClientId,
           scope: 'name email',
-          redirectURI: process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI || 'https://api.smartycrop.com/api/v1/auth/oauth/apple',
+          redirectURI: process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI || `${window.location.origin}/auth/apple/callback`,
           usePopup: true,
         })
       }
