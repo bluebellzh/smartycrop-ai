@@ -26,7 +26,7 @@ CREATE TYPE extraction_mode AS ENUM ('icon_extraction', 'portrait_removal', 'obj
 CREATE TYPE output_format AS ENUM ('original', 'png', 'jpg', 'webp', 'svg');
 CREATE TYPE auth_provider AS ENUM ('email', 'google', 'apple', 'facebook');
 CREATE TYPE user_status AS ENUM ('active', 'suspended', 'deleted');
-CREATE TYPE payment_status AS ENUM ('pending', 'completed', 'failed', 'refunded');
+CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'succeeded', 'completed', 'failed', 'cancelled', 'refunded');
 CREATE TYPE subscription_status AS ENUM ('active', 'cancelled', 'expired', 'past_due');
 
 -- Create tables
