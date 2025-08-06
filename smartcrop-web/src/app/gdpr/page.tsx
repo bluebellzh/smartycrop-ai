@@ -65,7 +65,7 @@ const gdprRights = [
     details: [
       "Export your data in machine-readable format",
       "Transfer data directly to another service",
-      "Includes data you've provided to us",
+      "Includes data you&apos;ve provided to us",
       "Available for automated processing data only",
     ],
   },
@@ -101,7 +101,7 @@ const dataProcessing = [
     items: [
       {
         basis: "Consent",
-        description: "You've given clear consent for specific purposes",
+        description: "You&apos;ve given clear consent for specific purposes",
       },
       {
         basis: "Contract",
@@ -190,7 +190,7 @@ export default function GDPRPage() {
               </h2>
               <p className="text-gray-600 text-center max-w-2xl mx-auto">
                 Under GDPR, you have specific rights regarding your personal
-                data. We're committed to facilitating the exercise of these
+                data. We&apos;re committed to facilitating the exercise of these
                 rights.
               </p>
             </div>
@@ -405,7 +405,7 @@ export default function GDPRPage() {
                     <span className="font-semibold">Response Time:</span> We
                     will respond to your request within 30 days. In complex
                     cases, we may extend this by an additional 60 days, but
-                    we'll inform you of any delays and the reasons.
+                    we&apos;ll inform you of any delays and the reasons.
                   </p>
                 </div>
               </div>
@@ -422,7 +422,7 @@ export default function GDPRPage() {
                     Right to Lodge a Complaint
                   </h3>
                   <p className="text-gray-600">
-                    If you're not satisfied with how we handle your request, you
+                    If you&apos;re not satisfied with how we handle your request, you
                     have the right to lodge a complaint with your local
                     supervisory authority. You can find your local authority at{" "}
                     <a

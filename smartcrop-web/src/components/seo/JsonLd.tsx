@@ -1,7 +1,7 @@
 import Script from 'next/script'
 
 interface JsonLdProps {
-  data: Record<string, any>
+  data: Record<string, unknown>
 }
 
 export function JsonLd({ data }: JsonLdProps) {
@@ -10,7 +10,7 @@ export function JsonLd({ data }: JsonLdProps) {
       id="json-ld"
       type="application/ld+json"
       dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-      strategy="beforeInteractive"
+      strategy="afterInteractive"
     />
   )
 }

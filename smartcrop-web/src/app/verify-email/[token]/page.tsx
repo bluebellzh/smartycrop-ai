@@ -105,7 +105,7 @@ export default function VerifyEmailTokenPage({ params }: { params: { token: stri
                   Your email has been successfully verified.
                 </p>
                 <p className="text-sm text-gray-500">
-                  You've received {freePoints} free credits. Redirecting to dashboard...
+                  You&apos;ve received {freePoints} free credits. Redirecting to dashboard...
                 </p>
               </>
             )}

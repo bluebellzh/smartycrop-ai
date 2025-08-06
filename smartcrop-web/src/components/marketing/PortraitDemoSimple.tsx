@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import Link from 'next/link'
 import { User } from 'lucide-react'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
@@ -159,9 +160,9 @@ export function PortraitDemoSimple() {
                     variant="outline"
                     asChild
                   >
-                    <a href="/extract?mode=portrait">
+                    <Link href="/extract?mode=portrait">
                       Start Removing
-                    </a>
+                    </Link>
                   </Button>
                 </div>
               </div>

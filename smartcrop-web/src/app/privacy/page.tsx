@@ -223,7 +223,7 @@ export default function PrivacyPage() {
             <div className="mt-8 text-center">
               <p className="text-sm text-gray-500">
                 We may update this Privacy Policy from time to time. We will notify you of any changes 
-                by posting the new Privacy Policy on this page and updating the "Last updated" date.
+                by posting the new Privacy Policy on this page and updating the &quot;Last updated&quot; date.
               </p>
             </div>
           </div>

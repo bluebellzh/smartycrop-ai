@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { motion } from "framer-motion"
@@ -127,10 +128,10 @@ export function ModeShowcase() {
                       asChild
                       className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
                     >
-                      <a href={mode.cta.href}>
+                      <Link href={mode.cta.href}>
                         {mode.cta.text}
                         <ArrowRight className="ml-2 h-4 w-4" />
-                      </a>
+                      </Link>
                     </Button>
                   </div>
 

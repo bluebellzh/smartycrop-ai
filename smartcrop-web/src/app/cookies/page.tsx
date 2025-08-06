@@ -164,7 +164,7 @@ export default function CookiesPage() {
         {/* Introduction Sections */}
         <section className="px-4 sm:px-6 lg:px-8 pb-12">
           <div className="max-w-4xl mx-auto">
-            {sections.map((section, index) => (
+            {sections.map((section) => (
               <div key={section.id} className="mb-10">
                 <div className="flex items-start gap-4 mb-4">
                   <div className="p-2 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg flex-shrink-0">
@@ -193,12 +193,12 @@ export default function CookiesPage() {
               </h2>
               <p className="text-gray-600 text-center max-w-2xl mx-auto">
                 We use different types of cookies to optimize your experience.
-                Here's a detailed breakdown:
+                Here&apos;s a detailed breakdown:
               </p>
             </div>
 
             <div className="space-y-6">
-              {cookieTypes.map((type, index) => (
+              {cookieTypes.map((type) => (
                 <div
                   key={type.id}
                   className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"

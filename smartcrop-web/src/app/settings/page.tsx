@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,17 +13,12 @@ import { useAuth } from '@/contexts/AuthContext'
 import { apiClient } from '@/lib/api'
 import { 
   User, 
-  Bell, 
-  Shield, 
   Key,
-  Globe,
   Download,
   Upload,
   Save,
   AlertCircle,
   Check,
-  Mail,
-  Smartphone,
   Monitor,
   Moon,
   Sun
@@ -81,7 +77,7 @@ export default function SettingsPage() {
     }
   })
   
-  const [loading, setLoading] = useState(false)
+  // const [loading, setLoading] = useState(false) // Unused
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
   const [activeTab, setActiveTab] = useState('profile')
@@ -119,7 +115,7 @@ export default function SettingsPage() {
       
       setMessage({ type: 'success', text: 'Settings saved successfully!' })
       setTimeout(() => setMessage(null), 3000)
-    } catch (error) {
+    } catch {
       setMessage({ type: 'error', text: 'Failed to save settings' })
     } finally {
       setSaving(false)
@@ -130,7 +126,7 @@ export default function SettingsPage() {
     try {
       // TODO: Implement data export
       console.log('Exporting user data...')
-    } catch (error) {
+    } catch {
       setMessage({ type: 'error', text: 'Failed to export data' })
     }
   }
@@ -209,9 +205,11 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-4">
                   <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center">
                     {settings.profile.avatarUrl ? (
-                      <img 
+                      <Image 
                         src={settings.profile.avatarUrl} 
                         alt="Avatar" 
+                        width={80}
+                        height={80}
                         className="w-full h-full rounded-full object-cover"
                       />
                     ) : (

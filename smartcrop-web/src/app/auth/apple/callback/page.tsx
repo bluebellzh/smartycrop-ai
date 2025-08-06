@@ -16,8 +16,8 @@ export default function AppleCallbackPage() {
         const hashParams = new URLSearchParams(window.location.hash.substring(1))
         const queryParams = new URLSearchParams(window.location.search)
         
-        let idToken = hashParams.get('id_token') || queryParams.get('id_token')
-        let code = hashParams.get('code') || queryParams.get('code')
+        const idToken = hashParams.get('id_token') || queryParams.get('id_token')
+        const code = hashParams.get('code') || queryParams.get('code')
         const state = hashParams.get('state') || queryParams.get('state')
         const error = hashParams.get('error') || queryParams.get('error')
 

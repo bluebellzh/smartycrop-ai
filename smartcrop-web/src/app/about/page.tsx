@@ -1,8 +1,8 @@
 import { Metadata } from 'next'
+import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { organizationSchema } from '@/lib/seo-schemas'
 import { 
-  Users, 
   Target, 
   Zap, 
   Shield,
@@ -101,7 +101,7 @@ export default function AboutPage() {
                 </div>
                 <h3 className="text-xl font-semibold mb-2 text-gray-900 dark:text-white">Innovation</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  Continuously pushing the boundaries of what's possible with AI image processing
+                  Continuously pushing the boundaries of what&apos;s possible with AI image processing
                 </p>
               </div>
               <div className="text-center">
@@ -183,12 +183,12 @@ export default function AboutPage() {
               Join thousands of users who trust SmartyCrop for their image processing needs.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <a
+              <Link
                 href="/extract"
                 className="inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-blue-600 bg-white hover:bg-gray-50 transition-colors"
               >
                 Try It Free
-              </a>
+              </Link>
               <a
                 href="/pricing"
                 className="inline-flex items-center justify-center px-6 py-3 border border-white text-base font-medium rounded-md text-white hover:bg-white hover:text-blue-600 transition-colors"

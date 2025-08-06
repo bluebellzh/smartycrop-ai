@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import Link from 'next/link'
 import { User, Download, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
@@ -300,10 +301,10 @@ export function PortraitDemo() {
             className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-8 py-6 rounded-2xl font-semibold shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-200"
             asChild
           >
-            <a href="/extract?mode=portrait">
+            <Link href="/extract?mode=portrait">
               Try Portrait Mode Now
               <SmartyCropLogo size={20} className="ml-2" />
-            </a>
+            </Link>
           </Button>
           
           <p className="mt-4 text-sm text-gray-600">

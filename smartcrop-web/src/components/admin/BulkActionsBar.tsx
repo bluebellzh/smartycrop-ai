@@ -8,7 +8,7 @@ import { X, Ban, CheckCircle, DollarSign } from 'lucide-react'
 
 interface BulkActionsBarProps {
   selectedCount: number
-  onBulkAction: (action: 'suspend' | 'activate' | 'adjust_points', parameters?: any) => Promise<void>
+  onBulkAction: (action: 'suspend' | 'activate' | 'adjust_points', parameters?: { adjustment?: number }) => Promise<void>
   onClearSelection: () => void
 }
 

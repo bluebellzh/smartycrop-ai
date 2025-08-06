@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion'
 import { Navigation } from '@/components/marketing/Navigation'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
-import { Code2, Rocket, Clock, Bell, ArrowLeft } from 'lucide-react'
+import { Code2, Rocket, Clock, Bell, ArrowLeft, Check } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,7 +23,7 @@ export default function ApiDocsPage() {
     
     // Simulate subscription
     setSubscribed(true)
-    toast.success('You\'ll be notified when our API docs are ready!')
+    toast.success('You&apos;ll be notified when our API docs are ready!')
     setEmail('')
   }
 
@@ -110,7 +110,7 @@ export default function ApiDocsPage() {
               transition={{ duration: 0.5, delay: 0.5 }}
               className="text-xl text-gray-600 mb-12 max-w-2xl mx-auto leading-relaxed"
             >
-              We're crafting comprehensive API documentation to help you integrate SmartyCrop's powerful image processing capabilities into your applications.
+              We&apos;re crafting comprehensive API documentation to help you integrate SmartyCrop&apos;s powerful image processing capabilities into your applications.
             </motion.p>
 
             {/* Features grid */}
@@ -199,7 +199,7 @@ export default function ApiDocsPage() {
                       <Check className="w-8 h-8 text-green-600" />
                     </div>
                     <p className="text-green-600 font-medium">
-                      You're on the list!
+                      You&apos;re on the list!
                     </p>
                   </motion.div>
                 )}

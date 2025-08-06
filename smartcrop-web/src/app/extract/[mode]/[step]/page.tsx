@@ -69,8 +69,8 @@ const getJobData = (): JobData | null => {
   const parsed = JSON.parse(data)
   
   // Try to get the uploaded file from the global variable (for icon mode)
-  if ((window as any).__uploadedFile && parsed.uploadedFileName === (window as any).__uploadedFile.name) {
-    parsed.uploadedFile = (window as any).__uploadedFile
+  if ((window as Record<string, unknown>).__uploadedFile && parsed.uploadedFileName === ((window as Record<string, unknown>).__uploadedFile as File).name) {
+    parsed.uploadedFile = (window as Record<string, unknown>).__uploadedFile as File
   }
   
   return parsed
@@ -275,7 +275,7 @@ export default function StepPage({ params }: StepPageProps) {
           })
           
           // Handle rate limit errors specially
-          if (err instanceof Error && (err as any).isRateLimit) {
+          if (err instanceof Error && 'isRateLimit' in err && (err as Error & { isRateLimit: boolean }).isRateLimit) {
             const message = 'Anonymous users have rate limits. Please wait a while to try, or sign up for unlimited extractions.'
             
             setError(message)
@@ -683,7 +683,7 @@ export default function StepPage({ params }: StepPageProps) {
       // Import the background service
       const { BackgroundService } = await import('@/lib/backgroundService')
       
-      const backgroundConfig: any = {
+      const backgroundConfig = {
         type: backgroundType,
         value: backgroundColor,
         gradientStart: gradientConfig.start,
@@ -798,6 +798,7 @@ export default function StepPage({ params }: StepPageProps) {
                       style={{ cursor: isDragging ? 'grabbing' : 'default' }}
                     >
                       {jobData?.previewUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           ref={imageRef}
                           src={jobData.previewUrl}

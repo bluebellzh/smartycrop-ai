@@ -173,7 +173,7 @@ export interface AdminDashboardResponse {
 export interface AdminBulkActionRequest {
   user_ids: string[]
   action: 'suspend' | 'activate' | 'delete' | 'adjust_points'
-  parameters?: { [key: string]: any }
+  parameters?: { adjustment?: number; [key: string]: unknown }
 }
 
 export interface AdminBulkActionResponse {

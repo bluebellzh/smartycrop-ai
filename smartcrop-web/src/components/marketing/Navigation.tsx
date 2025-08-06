@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { Menu, X } from "lucide-react"
@@ -118,7 +119,7 @@ export function Navigation() {
               asChild
               className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white"
             >
-              <a href="/extract">Start Free</a>
+              <Link href="/extract">Start Free</Link>
             </Button>
           </div>
         </div>

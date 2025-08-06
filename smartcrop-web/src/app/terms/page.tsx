@@ -11,8 +11,6 @@ import {
   Users,
   Globe,
   Camera,
-  Ban,
-  Clock,
   MessageSquare,
   Gavel,
   ShieldAlert,
@@ -23,7 +21,7 @@ import { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Terms of Service - SmartyCrop",
   description:
-    "Read SmartyCrop's Terms of Service to understand your rights and responsibilities when using our AI-powered image processing service.",
+    "Read SmartyCrop&apos;s Terms of Service to understand your rights and responsibilities when using our AI-powered image processing service.",
 };
 
 const sections = [
@@ -476,12 +474,12 @@ export default function TermsPage() {
           <div className="max-w-4xl mx-auto">
             <div className="prose prose-lg max-w-none">
               <p className="text-gray-600 leading-relaxed">
-                Welcome to SmartyCrop ("SmartyCrop", "we", "us", or "our"). 
-                These Terms of Service ("Terms") constitute a legally binding agreement 
+                Welcome to SmartyCrop (&quot;SmartyCrop&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;). 
+                These Terms of Service (&quot;Terms&quot;) constitute a legally binding agreement 
                 between you and Cloveria Inc., a corporation incorporated under the laws 
                 of Ontario, Canada, concerning your access to and use of the SmartyCrop 
                 website, mobile applications, API, and any other software or services 
-                offered by SmartyCrop (collectively, the "Service").
+                offered by SmartyCrop (collectively, the &quot;Service&quot;).
               </p>
               <p className="text-gray-600 leading-relaxed mt-4">
                 By accessing or using our Service, you agree to be bound by these Terms. 
@@ -621,7 +619,7 @@ export default function TermsPage() {
               </p>
               <p className="text-xs text-gray-500 mt-4">
                 These Terms of Service are available in both English and French.
-                La version française de ces conditions d'utilisation est disponible sur demande.
+                La version française de ces conditions d&apos;utilisation est disponible sur demande.
               </p>
             </div>
           </div>

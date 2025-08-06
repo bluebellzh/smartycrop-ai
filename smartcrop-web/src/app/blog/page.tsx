@@ -114,13 +114,13 @@ export default function BlogPage() {
             </div>
 
             <div className="text-center">
-              <a
+              <Link
                 href="/extract"
                 className="inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 transition-colors"
               >
                 Try All Features Free
                 <ArrowRight className="ml-2 w-5 h-5" />
-              </a>
+              </Link>
             </div>
           </div>
         </section>

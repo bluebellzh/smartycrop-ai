@@ -191,6 +191,7 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
   }
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={objectUrl}
       alt={alt}

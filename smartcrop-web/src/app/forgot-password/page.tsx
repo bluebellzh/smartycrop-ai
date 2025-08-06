@@ -98,7 +98,7 @@ export default function ForgotPasswordPage() {
             
             <p className="text-white/70 text-center mb-6">
               If an account exists with <span className="font-semibold text-white">{email}</span>, 
-              we've sent a password reset link to your email address.
+              we&apos;ve sent a password reset link to your email address.
             </p>
             
             <p className="text-white/60 text-sm text-center mb-8">
@@ -115,7 +115,7 @@ export default function ForgotPasswordPage() {
               </Button>
               
               <p className="text-center text-sm text-white/60">
-                Didn't receive an email?{' '}
+                Didn&apos;t receive an email?{' '}
                 <button
                   onClick={() => {
                     setIsSuccess(false)
@@ -171,7 +171,7 @@ export default function ForgotPasswordPage() {
               Forgot Password?
             </h1>
             <p className="text-white/70">
-              No worries, we'll send you reset instructions
+              No worries, we&apos;ll send you reset instructions
             </p>
           </motion.div>
 

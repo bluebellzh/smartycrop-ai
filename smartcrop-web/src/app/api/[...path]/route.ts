@@ -103,7 +103,7 @@ export async function POST(
   try {
     // Check if the request is FormData
     const contentType = request.headers.get('content-type') || ''
-    let body: any
+    let body: FormData | string
     
     if (contentType.includes('multipart/form-data')) {
       // For FormData, we need to pass it as-is
@@ -226,8 +226,8 @@ export async function DELETE(
 }
 
 export async function OPTIONS(
-  request: NextRequest,
-  { params }: { params: Promise<{ path: string[] }> }
+  _request: NextRequest,
+  { params: _params }: { params: Promise<{ path: string[] }> }
 ) {
   if (PROXY_DISABLED) {
     return new NextResponse(
