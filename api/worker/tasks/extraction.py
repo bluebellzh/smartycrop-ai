@@ -431,11 +431,11 @@ def extract_icons_sync(
     logger.info(f"Processing mode: {mode}")
     
     # Check if we should use Runware for portrait mode
-    if mode == "portrait_removal":
+    if mode in ("portrait_removal", "portrait"):
         from app.core.config import get_settings
         settings = get_settings()
         
-        if settings.enable_runware_portrait and settings.runware_api_key:
+        if settings.runware_api_key:
             try:
                 logger.info("Using Runware Bria RMBG 2.0 for portrait background removal")
                 return process_portrait_with_runware_sync(image_path, output_dir, job_data)

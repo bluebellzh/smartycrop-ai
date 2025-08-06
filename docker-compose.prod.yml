@@ -162,6 +162,8 @@ services:
       - .env.production
     command: /app/worker_entrypoint.sh
     environment:
+      # Force Runware to be enabled
+      ENABLE_RUNWARE_PORTRAIT: "true"
       # Database
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-admin123}@postgres/${DB_NAME:-smartycrop}
       
@@ -190,7 +192,6 @@ services:
       # AI Services
       ENABLE_AI_MODELS: ${ENABLE_AI_MODELS:-true}
       RUNWARE_API_KEY: ${RUNWARE_API_KEY}
-      ENABLE_RUNWARE_PORTRAIT: ${ENABLE_RUNWARE_PORTRAIT:-true}
       RUNWARE_MODEL: ${RUNWARE_MODEL:-runware:110@1}
       
       # Celery specific
@@ -289,6 +290,8 @@ services:
       target: production
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://www.smartycrop.com/api/v1}
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_APPLE_CLIENT_ID: ${NEXT_PUBLIC_APPLE_CLIENT_ID}
         NODE_ENV: production
     image: smartycrop-frontend:production
     container_name: smartycrop_frontend

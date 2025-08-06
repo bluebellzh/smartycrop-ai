@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     # Redis
     redis_url: str = "redis://localhost:6379/0"
     redis_pool_size: int = 10
+    cache_ttl: int = 3600  # Cache TTL in seconds (1 hour)
 
     # Celery
     celery_broker_url: str = "redis://localhost:6379/1"
@@ -153,7 +154,7 @@ class Settings(BaseSettings):
     runware_http_url: str = "https://api.runware.ai/v1"
     runware_ws_url: str = "wss://ws-api.runware.ai/v1"
     runware_model: str = "runware:110@1"  # Bria RMBG 2.0
-    enable_runware_portrait: bool = False
+    enable_runware_portrait: bool = True
     runware_cost_limit_per_day: float = 10.0  # Daily cost limit in USD
     
     # Email Configuration

@@ -13,9 +13,9 @@ DROP TYPE IF EXISTS processingstep CASCADE;
 DROP TYPE IF EXISTS extraction_mode CASCADE;
 DROP TYPE IF EXISTS output_format CASCADE;
 DROP TYPE IF EXISTS auth_provider CASCADE;
+DROP TYPE IF EXISTS user_status CASCADE;
 DROP TYPE IF EXISTS payment_status CASCADE;
 DROP TYPE IF EXISTS subscription_status CASCADE;
-DROP TYPE IF EXISTS subscription_plan CASCADE;
 
 -- Create enum types
 CREATE TYPE job_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'cancelled');
@@ -25,9 +25,9 @@ CREATE TYPE processingstep AS ENUM ('SINGLE', 'BACKGROUND_REMOVAL', 'BACKGROUND_
 CREATE TYPE extraction_mode AS ENUM ('icon_extraction', 'portrait_removal', 'object_segmentation', 'background_replace');
 CREATE TYPE output_format AS ENUM ('original', 'png', 'jpg', 'webp', 'svg');
 CREATE TYPE auth_provider AS ENUM ('email', 'google', 'apple', 'facebook');
-CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'succeeded', 'failed', 'cancelled', 'refunded');
-CREATE TYPE subscription_status AS ENUM ('active', 'cancelled', 'past_due', 'unpaid', 'trialing');
-CREATE TYPE subscription_plan AS ENUM ('free', 'starter', 'pro', 'enterprise');
+CREATE TYPE user_status AS ENUM ('active', 'suspended', 'deleted');
+CREATE TYPE payment_status AS ENUM ('pending', 'completed', 'failed', 'refunded');
+CREATE TYPE subscription_status AS ENUM ('active', 'cancelled', 'expired', 'past_due');
 
 -- Create tables
 
@@ -46,28 +46,27 @@ CREATE TABLE IF NOT EXISTS api_keys (
     total_icons INTEGER DEFAULT 0
 );
 
--- Users table with OAuth and Stripe support (updated to match migrations)
+-- Users table with OAuth and Stripe support (updated to match User model)
 CREATE TABLE IF NOT EXISTS users (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE,
     email_verified BOOLEAN DEFAULT FALSE NOT NULL,
     password_hash VARCHAR(255),
     full_name VARCHAR(255),
     avatar_url TEXT,
-    auth_provider VARCHAR(50) DEFAULT 'email' NOT NULL,
+    auth_provider auth_provider DEFAULT 'email' NOT NULL,
     auth_provider_id VARCHAR(255),
-    status VARCHAR(20) DEFAULT 'active' NOT NULL,
+    status user_status DEFAULT 'active' NOT NULL,
     role VARCHAR(20) DEFAULT 'user' NOT NULL,
     points_balance INTEGER DEFAULT 3 NOT NULL,
     subscription_id UUID,
     stripe_customer_id VARCHAR(255),
-    settings JSONB DEFAULT '{}'::jsonb,
-    preferences JSONB DEFAULT '{}'::jsonb,
+    settings JSON DEFAULT '{}',
+    preferences JSON DEFAULT '{}',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     last_login_at TIMESTAMP WITH TIME ZONE,
-    deleted_at TIMESTAMP WITH TIME ZONE,
-    CONSTRAINT check_auth_provider CHECK ((auth_provider = 'email' AND password_hash IS NOT NULL) OR (auth_provider IN ('google', 'apple', 'facebook') AND auth_provider_id IS NOT NULL))
+    deleted_at TIMESTAMP WITH TIME ZONE
 );
 
 -- Extraction jobs table
@@ -131,7 +130,7 @@ CREATE TABLE IF NOT EXISTS extraction_jobs (
 CREATE TABLE IF NOT EXISTS subscriptions (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     user_id UUID NOT NULL,
-    plan subscription_plan DEFAULT 'free' NOT NULL,
+    plan_id VARCHAR(50) DEFAULT 'free' NOT NULL,
     status subscription_status DEFAULT 'active' NOT NULL,
     stripe_subscription_id VARCHAR(255) UNIQUE,
     stripe_price_id VARCHAR(255),
@@ -222,8 +221,9 @@ CREATE TABLE IF NOT EXISTS user_api_keys (
 -- OAuth states table for CSRF protection
 CREATE TABLE IF NOT EXISTS oauth_states (
     state VARCHAR(255) PRIMARY KEY,
-    provider auth_provider NOT NULL,
+    provider VARCHAR(50) NOT NULL,
     redirect_uri TEXT,
+    oauth_metadata JSON DEFAULT '{}',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
@@ -270,11 +270,17 @@ CREATE TABLE IF NOT EXISTS watermark_configs (
 CREATE TABLE IF NOT EXISTS email_logs (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     to_email VARCHAR(255) NOT NULL,
-    subject VARCHAR(255) NOT NULL,
+    from_email VARCHAR(255),
+    subject VARCHAR(500) NOT NULL,
+    template_name VARCHAR(100),
+    template_data JSONB,
+    status VARCHAR(50) NOT NULL,
+    provider VARCHAR(50),
+    provider_message_id VARCHAR(255),
     message_id VARCHAR(255),
-    status VARCHAR(20) NOT NULL,
     error_message TEXT,
-    sent_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+    sent_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- Payment security events table for fraud tracking
@@ -360,7 +366,7 @@ CREATE INDEX IF NOT EXISTS idx_password_reset_expires_at ON password_reset_token
 -- Email logs indexes
 CREATE INDEX IF NOT EXISTS idx_email_logs_to_email ON email_logs(to_email);
 CREATE INDEX IF NOT EXISTS idx_email_logs_status ON email_logs(status);
-CREATE INDEX IF NOT EXISTS idx_email_logs_sent_at ON email_logs(sent_at);
+CREATE INDEX IF NOT EXISTS idx_email_logs_created_at ON email_logs(created_at);
 
 -- Payment security events indexes
 CREATE INDEX IF NOT EXISTS idx_payment_security_events_user_id ON payment_security_events(user_id);

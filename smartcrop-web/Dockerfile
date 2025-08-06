@@ -5,6 +5,8 @@ WORKDIR /app
 
 # Accept build arguments for environment variables
 ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+ARG NEXT_PUBLIC_APPLE_CLIENT_ID
 ARG NODE_ENV=production
 
 # Copy package files
@@ -20,6 +22,8 @@ COPY . .
 # Build the application with production environment
 ENV NODE_ENV=production
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+ENV NEXT_PUBLIC_APPLE_CLIENT_ID=${NEXT_PUBLIC_APPLE_CLIENT_ID}
 RUN npm run build
 
 # Production stage
