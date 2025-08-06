@@ -255,7 +255,7 @@ export function ProfessionalLoginPage() {
       // Use proxy endpoint when NEXT_PUBLIC_API_URL is empty
       const apiUrl = process.env.NEXT_PUBLIC_API_URL ? 
         `${process.env.NEXT_PUBLIC_API_URL}/auth/oauth/apple` : 
-        '/api/auth/oauth/apple'
+        '/api/v1/auth/oauth/apple'
       
       const response = await fetch(apiUrl, {
         method: 'POST',
@@ -312,7 +312,7 @@ export function ProfessionalLoginPage() {
         AppleID.auth.init({
           clientId: appleClientId,
           scope: 'name email',
-          redirectURI: process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI || 'https://app.smartycrop.com/auth/apple/callback',
+          redirectURI: process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI || 'https://api.smartycrop.com/api/v1/auth/oauth/apple',
           usePopup: true,
         })
       }
