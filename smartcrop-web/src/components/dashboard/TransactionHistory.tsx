@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { User, PointsTransaction, Payment, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { CreditCard, ArrowUp, ArrowDown, Crown, Star, Gift, DollarSign, History } from 'lucide-react'
+import { CreditCard, ArrowUp, ArrowDown, Crown, Gift, DollarSign, History } from 'lucide-react'
 
 interface TransactionHistoryProps {
   user: User
@@ -45,20 +45,21 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
       
       setTransactions(transactionsRes.transactions || [])
       setPayments(paymentsRes.payments || [])
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to fetch transaction history:', error)
       
       // Provide more helpful error messages
       let errorMessage = 'Failed to load transaction history'
+      const errorObj = error as Error
       
-      if (error.message?.includes('Network error') || error.message?.includes('Failed to fetch')) {
+      if (errorObj.message?.includes('Network error') || errorObj.message?.includes('Failed to fetch')) {
         errorMessage = 'Unable to connect to the server. Please ensure the backend API is running.'
-      } else if (error.message?.includes('Authentication required') || error.message?.includes('401') || error.message?.includes('Unauthorized')) {
+      } else if (errorObj.message?.includes('Authentication required') || errorObj.message?.includes('401') || errorObj.message?.includes('Unauthorized')) {
         errorMessage = 'Please log in to view your transaction history.'
-      } else if (error.message?.includes('403') || error.message?.includes('Forbidden')) {
+      } else if (errorObj.message?.includes('403') || errorObj.message?.includes('Forbidden')) {
         errorMessage = 'You do not have permission to view this data.'
-      } else if (error.message) {
-        errorMessage = error.message
+      } else if (errorObj.message) {
+        errorMessage = errorObj.message
       }
       
       setError(errorMessage)

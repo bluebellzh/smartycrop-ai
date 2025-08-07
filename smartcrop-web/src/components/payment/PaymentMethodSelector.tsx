@@ -2,7 +2,6 @@
 
 import React from 'react'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Label } from '@/components/ui/label'
 import { CreditCard, Banknote, Smartphone, Globe, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

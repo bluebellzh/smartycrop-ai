@@ -225,10 +225,7 @@ export async function DELETE(
   })
 }
 
-export async function OPTIONS(
-  _request: NextRequest,
-  { params: _params }: { params: Promise<{ path: string[] }> }
-) {
+export async function OPTIONS() {
   if (PROXY_DISABLED) {
     return new NextResponse(
       JSON.stringify({ 

@@ -5,7 +5,6 @@ import {
   UserCheck,
   Download,
   Trash2,
-  Clock,
   Lock,
   AlertTriangle,
   FileText,
@@ -196,7 +195,7 @@ export default function GDPRPage() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2">
-              {gdprRights.map((right, index) => (
+              {gdprRights.map((right) => (
                 <div
                   key={right.id}
                   className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"

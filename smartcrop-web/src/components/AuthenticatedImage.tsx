@@ -15,7 +15,7 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
   const [objectUrl, setObjectUrl] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const { user } = useAuth()
+  const { } = useAuth()
 
   useEffect(() => {
     if (!src) {
@@ -160,7 +160,8 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
         URL.revokeObjectURL(objectUrl)
       }
     }
-  }, [src, onLoad, onError])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src, onLoad, onError]) // objectUrl intentionally omitted to avoid re-running effect
 
   // Cleanup object URL when component unmounts
   useEffect(() => {

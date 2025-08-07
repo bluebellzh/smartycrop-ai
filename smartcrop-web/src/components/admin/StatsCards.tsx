@@ -20,10 +20,10 @@ export function StatsCards({ stats }: StatsCardsProps) {
     return new Intl.NumberFormat('en-US').format(num)
   }
 
-  const calculateGrowthPercentage = (current: number, growth: number) => {
-    if (current === 0) return 0
-    return Math.round((growth / current) * 100)
-  }
+  // const calculateGrowthPercentage = (current: number, growth: number) => {
+  //   if (current === 0) return 0
+  //   return Math.round((growth / current) * 100)
+  // }
 
   const statCards = [
     {

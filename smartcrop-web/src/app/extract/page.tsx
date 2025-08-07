@@ -128,7 +128,7 @@ export default function ExtractPage() {
         
         // Store the file in a global variable that can be accessed from the step page
         if (typeof window !== 'undefined') {
-          (window as any).__uploadedFile = uploadedFile
+          (window as typeof window & { __uploadedFile?: File }).__uploadedFile = uploadedFile
         }
         
         // Navigate to grid configuration

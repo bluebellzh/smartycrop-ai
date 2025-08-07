@@ -412,7 +412,7 @@ export default function StepPage({ params }: StepPageProps) {
         if (pollInterval) clearInterval(pollInterval)
       }
     }
-  }, [step, jobData?.jobId, mode, router, user, refreshUser])
+  }, [step, jobData, mode, router, user, refreshUser, pollStatus])
 
   // Preset grids configuration
   const PRESET_GRIDS = [
@@ -600,7 +600,7 @@ export default function StepPage({ params }: StepPageProps) {
       // Initialize grid lines for default grid
       generateGridLines(3, 3)
     }
-  }, [loadSavedSettings])
+  }, [loadSavedSettings, generateGridLines])
 
   // Auto-save settings when they change
   useEffect(() => {

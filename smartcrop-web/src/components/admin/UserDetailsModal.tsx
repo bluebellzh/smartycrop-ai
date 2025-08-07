@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { 
-  User, Mail, Calendar, Activity, CreditCard, 
-  Shield, Edit, Save, X, Key, Clock 
+  User, Mail, Activity, CreditCard, 
+  Shield, Edit, Save, X, Key 
 } from 'lucide-react'
 
 interface UserDetailsModalProps {
@@ -213,7 +213,7 @@ export function UserDetailsModal({ userId, isOpen, onClose, onUserUpdated }: Use
                 {isEditing ? (
                   <select
                     value={editForm.status}
-                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value as any })}
+                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value as 'active' | 'suspended' | 'deleted' })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
                   >
                     <option value="active">Active</option>

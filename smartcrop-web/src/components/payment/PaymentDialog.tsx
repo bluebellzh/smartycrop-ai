@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -15,7 +15,6 @@ import { toast } from '@/lib/toast'
 import { Loader2, CreditCard, ShieldCheck, ArrowRight } from 'lucide-react'
 import { apiClient } from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
 interface PaymentDialogProps {
   open: boolean
@@ -37,13 +36,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('card')
   const [activeTab, setActiveTab] = useState<'payment' | 'confirm'>('payment')
 
-  useEffect(() => {
-    if (open && points > 0) {
-      createPaymentIntent()
-    }
-  }, [open, points])
-
-  const createPaymentIntent = async () => {
+  const createPaymentIntent = useCallback(async () => {
     setLoading(true)
     try {
       const response = await apiClient.purchasePoints(points)
@@ -55,7 +48,13 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     } finally {
       setLoading(false)
     }
-  }
+  }, [points, onClose])
+
+  useEffect(() => {
+    if (open && points > 0) {
+      createPaymentIntent()
+    }
+  }, [open, points, createPaymentIntent])
 
   const handlePaymentSuccess = () => {
     toast.success(`Payment successful! ${points} points have been added to your account.`)

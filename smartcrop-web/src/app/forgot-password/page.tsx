@@ -58,8 +58,8 @@ export default function ForgotPasswordPage() {
     try {
       await forgotPassword(email)
       setIsSuccess(true)
-    } catch (err: any) {
-      if (err.response?.status === 429) {
+    } catch (err: unknown) {
+      if ((err as { response?: { status?: number } }).response?.status === 429) {
         setError('Too many requests. Please try again later.')
       } else {
         // Still show success to prevent email enumeration

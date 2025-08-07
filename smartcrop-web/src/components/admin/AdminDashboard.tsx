@@ -8,7 +8,7 @@ import { RecentUsers } from './RecentUsers'
 import { RecentExtractions } from './RecentExtractions'
 import { RecentPayments } from './RecentPayments'
 import { SystemHealth } from './SystemHealth'
-import { RefreshCw, Users, Activity, CreditCard, Settings } from 'lucide-react'
+import { RefreshCw, Users, Activity } from 'lucide-react'
 
 interface AdminDashboardProps {
   onNavigate?: (view: 'users' | 'stats' | 'settings') => void

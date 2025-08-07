@@ -8,11 +8,10 @@ import {
   AddressElement,
   Elements
 } from '@stripe/react-stripe-js'
-import { loadStripe } from '@stripe/stripe-js'
+import { loadStripe, Stripe } from '@stripe/stripe-js'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { Loader2, CreditCard, Shield, Lock } from 'lucide-react'
-import { cn } from '@/lib/utils'
 
 // Initialize Stripe - will be loaded on client side only
 const getStripePromise = () => {
@@ -33,7 +32,7 @@ interface PaymentFormProps {
 }
 
 const PaymentFormContent: React.FC<PaymentFormProps> = ({
-  clientSecret,
+  clientSecret: _clientSecret, // eslint-disable-line @typescript-eslint/no-unused-vars
   amount,
   currency = 'USD',
   onSuccess,
@@ -204,7 +203,7 @@ const PaymentFormContent: React.FC<PaymentFormProps> = ({
 
 // Main component with Stripe Elements provider
 export const PaymentFormWithBilling: React.FC<PaymentFormProps> = (props) => {
-  const [stripePromise, setStripePromise] = useState<Promise<any> | null>(null)
+  const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null)
 
   useEffect(() => {
     setStripePromise(getStripePromise())

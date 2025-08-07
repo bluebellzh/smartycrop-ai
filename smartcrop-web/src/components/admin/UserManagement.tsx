@@ -8,8 +8,8 @@ import { Input } from '@/components/ui/input'
 import { UserDetailsModal } from './UserDetailsModal'
 import { BulkActionsBar } from './BulkActionsBar'
 import { 
-  Users, Search, Filter, Shield, User, RefreshCw, 
-  MoreHorizontal, Edit, Ban, CheckCircle, Trash2 
+  Users, Search, Shield, User, RefreshCw, 
+  MoreHorizontal, Edit, Ban, CheckCircle
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -71,7 +71,7 @@ export function UserManagement() {
     }
   }
 
-  const handleBulkAction = async (action: 'suspend' | 'activate' | 'adjust_points', parameters?: any) => {
+  const handleBulkAction = async (action: 'suspend' | 'activate' | 'adjust_points', parameters?: { adjustment?: number }) => {
     try {
       await bulkAction(selectedUsers, action, parameters)
       setSelectedUsers([])
@@ -166,7 +166,7 @@ export function UserManagement() {
           <div className="flex gap-2">
             <select
               value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value as any)}
+              onChange={(e) => setRoleFilter(e.target.value as 'all' | 'user' | 'admin')}
               className="px-3 py-2 border rounded-md text-sm"
             >
               <option value="all">All Roles</option>
@@ -175,7 +175,7 @@ export function UserManagement() {
             </select>
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'suspended' | 'deleted')}
               className="px-3 py-2 border rounded-md text-sm"
             >
               <option value="all">All Status</option>

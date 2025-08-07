@@ -32,7 +32,7 @@ interface PaymentFormProps {
 }
 
 const PaymentFormContent: React.FC<PaymentFormProps> = ({
-  clientSecret,
+  clientSecret: _clientSecret, // eslint-disable-line @typescript-eslint/no-unused-vars
   amount,
   currency = 'USD',
   onSuccess,

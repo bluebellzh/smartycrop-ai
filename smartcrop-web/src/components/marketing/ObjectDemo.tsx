@@ -6,6 +6,7 @@ import { Package } from 'lucide-react'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
+import Link from 'next/link'
 
 export function ObjectDemo() {
   const [isProcessing, setIsProcessing] = useState(false)
@@ -159,9 +160,9 @@ export function ObjectDemo() {
                     variant="outline"
                     asChild
                   >
-                    <a href="/extract?mode=object">
+                    <Link href="/extract?mode=object">
                       Start Extracting
-                    </a>
+                    </Link>
                   </Button>
                 </div>
               </div>

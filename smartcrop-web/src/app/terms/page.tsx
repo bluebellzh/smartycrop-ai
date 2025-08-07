@@ -492,7 +492,7 @@ export default function TermsPage() {
         {/* Terms Sections */}
         <section className="px-4 sm:px-6 lg:px-8 pb-20">
           <div className="max-w-4xl mx-auto">
-            {sections.map((section, index) => (
+            {sections.map((section) => (
               <div 
                 key={section.id} 
                 id={section.id}
@@ -590,7 +590,7 @@ export default function TermsPage() {
                   <li className="flex items-start gap-2">
                     <span className="text-purple-600 mt-1">•</span>
                     <span className="text-gray-600">
-                      Canada's Anti-Spam Legislation (CASL)
+                      Canada&apos;s Anti-Spam Legislation (CASL)
                     </span>
                   </li>
                   <li className="flex items-start gap-2">

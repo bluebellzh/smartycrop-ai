@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle, Loader2 } from 'lucide-react'
+import { useEffect, useState, useCallback } from 'react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 
 interface ConnectionStatusProps {
   apiUrl?: string
@@ -11,7 +11,7 @@ export function ConnectionStatus({ apiUrl = process.env.NEXT_PUBLIC_API_URL || '
   const [status, setStatus] = useState<'checking' | 'connected' | 'disconnected'>('checking')
   const [error, setError] = useState<string | null>(null)
 
-  const checkConnection = async () => {
+  const checkConnection = useCallback(async () => {
     try {
       setStatus('checking')
       setError(null)
@@ -35,14 +35,14 @@ export function ConnectionStatus({ apiUrl = process.env.NEXT_PUBLIC_API_URL || '
         setError(err instanceof Error ? err.message : 'Unknown error')
       }
     }
-  }
+  }, [apiUrl])
 
   useEffect(() => {
     checkConnection()
     // Check connection every 30 seconds
     const interval = setInterval(checkConnection, 30000)
     return () => clearInterval(interval)
-  }, [apiUrl])
+  }, [checkConnection])
 
   if (status === 'connected') {
     return null // Don't show anything when connected

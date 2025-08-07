@@ -10,7 +10,7 @@ interface UsageStatsProps {
   detailed?: boolean
 }
 
-export function UsageStats({ user, detailed = false }: UsageStatsProps) {
+export function UsageStats({ detailed = false }: UsageStatsProps) {
   const [stats, setStats] = useState<UsageStatsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -22,9 +22,9 @@ export function UsageStats({ user, detailed = false }: UsageStatsProps) {
         setError(null)
         const data = await apiClient.getUsageStats()
         setStats(data)
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Failed to fetch usage stats:', error)
-        setError(error.message || 'Failed to load usage statistics')
+        setError((error as Error).message || 'Failed to load usage statistics')
       } finally {
         setLoading(false)
       }

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
-import { User, Download, ChevronLeft, ChevronRight } from 'lucide-react'
+import { User, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
@@ -27,7 +27,7 @@ const demoImages: DemoImage[] = [
 ]
 
 export function PortraitDemo() {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0)
+  const [currentImageIndex] = useState(0)
   const [isComparing, setIsComparing] = useState(false)
   const [sliderPosition, setSliderPosition] = useState(50)
 

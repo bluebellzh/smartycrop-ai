@@ -60,7 +60,7 @@ export function SystemHealth({ health }: SystemHealthProps) {
       if (diffMins < 60) return `${diffMins} minutes ago`
       if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hours ago`
       return date.toLocaleDateString()
-    } catch (e) {
+    } catch {
       return 'Unknown'
     }
   }

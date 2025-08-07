@@ -176,6 +176,44 @@ export interface AdminBulkActionRequest {
   parameters?: { adjustment?: number; [key: string]: unknown }
 }
 
+// Error response interfaces
+interface ErrorResponse {
+  detail?: string
+  message?: string
+}
+
+interface RateLimitError extends Error {
+  isRateLimit?: boolean
+  retryAfter?: number | null
+}
+
+// Admin settings interfaces
+interface AdminSettings {
+  smtp_host?: string
+  smtp_port?: number
+  smtp_username?: string
+  smtp_password?: string
+  smtp_use_tls?: boolean
+  from_email?: string
+  [key: string]: unknown
+}
+
+// API Background config
+interface ApiBackgroundConfig {
+  background_type: string
+  color?: string
+  gradient?: {
+    start_color?: string
+    end_color?: string
+    direction?: string
+  }
+  pattern?: {
+    pattern_type?: string
+    color?: string
+    size?: number
+  }
+}
+
 export interface AdminBulkActionResponse {
   success_count: number
   failure_count: number
@@ -304,11 +342,11 @@ export class APIClient {
       try {
         const errorData = await response.json()
         errorDetail = errorData.detail || errorData.message || ''
-      } catch (e) {
+      } catch {
         // Response might not be JSON
         try {
           errorDetail = await response.text()
-        } catch (textError) {
+        } catch {
           errorDetail = 'Unknown error'
         }
       }
@@ -361,8 +399,8 @@ export class APIClient {
         
         // Create a special rate limit error
         const rateLimitError = new Error(errorDetail || retryMessage)
-        ;(rateLimitError as any).isRateLimit = true
-        ;(rateLimitError as any).retryAfter = retryAfter ? parseInt(retryAfter) : null
+        ;(rateLimitError as RateLimitError).isRateLimit = true
+        ;(rateLimitError as RateLimitError).retryAfter = retryAfter ? parseInt(retryAfter) : null
         
         throw rateLimitError
       }
@@ -470,16 +508,16 @@ export class APIClient {
 
     if (!response.ok) {
       let errorDetail = 'An error occurred'
-      let errorData: any = null
+      let errorData: ErrorResponse | null = null
       
       try {
         errorData = await response.json()
         errorDetail = errorData.detail || errorData.message || errorDetail
-      } catch (e) {
+      } catch {
         // Response might not be JSON
         try {
           errorDetail = await response.text()
-        } catch (textError) {
+        } catch {
           errorDetail = `HTTP error! status: ${response.status}`
         }
       }
@@ -488,7 +526,7 @@ export class APIClient {
       const safeErrorData = errorData ? (() => {
         try {
           return JSON.stringify(errorData)
-        } catch (e) {
+        } catch {
           return `[Object: ${Object.keys(errorData).join(', ')}]`
         }
       })() : null
@@ -516,8 +554,8 @@ export class APIClient {
         
         // Create a special rate limit error
         const rateLimitError = new Error(errorDetail || retryMessage)
-        ;(rateLimitError as any).isRateLimit = true
-        ;(rateLimitError as any).retryAfter = retryAfter ? parseInt(retryAfter) : null
+        ;(rateLimitError as RateLimitError).isRateLimit = true
+        ;(rateLimitError as RateLimitError).retryAfter = retryAfter ? parseInt(retryAfter) : null
         
         throw rateLimitError
       }
@@ -583,7 +621,7 @@ export class APIClient {
         if (typeof icon === 'string') return icon
         if (typeof icon === 'object' && icon) {
           // Handle both camelCase and snake_case
-          const url = (icon as any).download_url || icon.downloadUrls?.png || icon.url || ''
+          const url = (icon as { download_url?: string; downloadUrls?: { png?: string }; url?: string }).download_url || icon.downloadUrls?.png || icon.url || ''
           console.log('Extracted URL from icon:', url)
           return url
         }
@@ -605,7 +643,7 @@ export class APIClient {
       // Use the icon URL for portrait/object modes
       const firstIcon = response.icons[0]
       if (typeof firstIcon === 'object' && firstIcon && 'download_url' in firstIcon) {
-        primaryImageUrl = (firstIcon as any).download_url
+        primaryImageUrl = (firstIcon as { download_url?: string }).download_url
         console.log('Using icon download_url for portrait/object mode:', primaryImageUrl)
         
         return {
@@ -708,7 +746,7 @@ export class APIClient {
     patternSize?: number
   }) {
     // Convert frontend BackgroundConfig to API format
-    const apiBackground: any = {
+    const apiBackground: ApiBackgroundConfig = {
       background_type: backgroundConfig.type
     }
     
@@ -738,7 +776,7 @@ export class APIClient {
     
     console.log('Sending background application request:', payload)
     
-    return this.request<any>(`/extractions/apply-background`, {
+    return this.request<{ success: boolean; message?: string }>(`/extractions/apply-background`, {
       method: 'POST',
       body: JSON.stringify(payload),
     })
@@ -892,18 +930,18 @@ export class APIClient {
     },
     
     getSettings: async () => {
-      return this.request<any>('/admin/settings')
+      return this.request<AdminSettings>('/admin/settings')
     },
     
-    updateSettings: async (settings: any) => {
-      return this.request<any>('/admin/settings', {
+    updateSettings: async (settings: AdminSettings) => {
+      return this.request<AdminSettings>('/admin/settings', {
         method: 'PUT',
         body: JSON.stringify(settings)
       })
     },
     
     testEmail: async (recipient: string) => {
-      return this.request<any>('/admin/settings/test-email', {
+      return this.request<{ success: boolean; message?: string }>('/admin/settings/test-email', {
         method: 'POST',
         body: JSON.stringify({ recipient })
       })
@@ -947,7 +985,7 @@ export class APIClient {
       if (params?.time_bucket) searchParams.append('time_bucket', params.time_bucket)
       
       const queryString = searchParams.toString()
-      return this.request<any>(`/admin/analytics/payment-success-rates${queryString ? `?${queryString}` : ''}`)
+      return this.request<{ success_rate: number; period: string }>(`/admin/analytics/payment-success-rates${queryString ? `?${queryString}` : ''}`)
     },
     
     getAverageTransactionValue: async (params?: { days?: number; segment_by?: string }) => {
@@ -956,7 +994,7 @@ export class APIClient {
       if (params?.segment_by) searchParams.append('segment_by', params.segment_by)
       
       const queryString = searchParams.toString()
-      return this.request<any>(`/admin/analytics/average-transaction-value${queryString ? `?${queryString}` : ''}`)
+      return this.request<{ average_value: number; period: string }>(`/admin/analytics/average-transaction-value${queryString ? `?${queryString}` : ''}`)
     },
     
     getSubscriptionChurn: async (params?: { months?: number; cohort_period?: string }) => {
@@ -965,11 +1003,11 @@ export class APIClient {
       if (params?.cohort_period) searchParams.append('cohort_period', params.cohort_period)
       
       const queryString = searchParams.toString()
-      return this.request<any>(`/admin/analytics/subscription-churn${queryString ? `?${queryString}` : ''}`)
+      return this.request<{ churn_rate: number; period: string }>(`/admin/analytics/subscription-churn${queryString ? `?${queryString}` : ''}`)
     },
     
     getAnalyticsAlerts: async () => {
-      return this.request<any>('/admin/analytics/alerts')
+      return this.request<Array<{ id: string; type: string; message: string; severity: string; created_at: string }>>('/admin/analytics/alerts')
     }
   }
 }

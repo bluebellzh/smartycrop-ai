@@ -5,7 +5,6 @@ import { User, PointsTransaction, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { usePricing, HOW_POINTS_WORK, formatCurrency } from '@/hooks/usePricing'
-import { toast } from '@/lib/toast'
 import { PaymentDialog } from '@/components/payment/PaymentDialog'
 import { Star, ArrowDown, CreditCard, Gift, BarChart3, Coins, Activity } from 'lucide-react'
 

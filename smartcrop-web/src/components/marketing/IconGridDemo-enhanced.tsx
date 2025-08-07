@@ -6,6 +6,7 @@ import { Grid3X3, Download, ArrowRight, Zap, Package, ChevronLeft, ChevronRight 
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Button } from '@/components/ui/button'
 import Image from 'next/image'
+import Link from 'next/link'
 
 interface DemoSet {
   id: string
@@ -439,10 +440,10 @@ export function IconGridDemoEnhanced() {
             className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-6 rounded-2xl font-semibold shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-200"
             asChild
           >
-            <a href="/extract?mode=icon">
+            <Link href="/extract?mode=icon">
               Try Icon Extraction Now
               <ArrowRight className="ml-2 h-5 w-5" />
-            </a>
+            </Link>
           </Button>
           
           <p className="mt-4 text-sm text-gray-600">

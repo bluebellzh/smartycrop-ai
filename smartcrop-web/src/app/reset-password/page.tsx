@@ -2,8 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Button } from '@/components/ui/button'
+import { motion } from 'framer-motion'
 import { Card } from '@/components/ui/card'
 import { Lock, ArrowLeft, Eye, EyeOff, Check, AlertCircle, Loader2, CheckCircle } from 'lucide-react'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
@@ -168,9 +167,10 @@ function ResetPasswordContent() {
           router.push('/dashboard')
         }, 2000)
       }
-    } catch (err: any) {
-      if (err.response?.data?.detail) {
-        setError(err.response.data.detail)
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } }
+      if (error.response?.data?.detail) {
+        setError(error.response.data.detail)
       } else {
         setError('Failed to reset password. Please try again.')
       }

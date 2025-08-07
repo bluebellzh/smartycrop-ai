@@ -9,14 +9,8 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { apiClient } from '@/lib/api'
 import { 
-  Settings,
-  Shield,
   Database,
-  Globe,
   Mail,
-  Bell,
-  Lock,
-  Key,
   Server,
   HardDrive,
   Cpu,
@@ -24,8 +18,6 @@ import {
   RefreshCw,
   AlertCircle,
   Check,
-  FileText,
-  Users,
   Activity
 } from 'lucide-react'
 
@@ -130,7 +122,7 @@ export function AdminSettings() {
     }
   })
 
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testingEmail, setTestingEmail] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info', text: string } | null>(null)

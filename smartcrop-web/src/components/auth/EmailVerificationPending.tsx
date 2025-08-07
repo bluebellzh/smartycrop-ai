@@ -20,7 +20,7 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
   const [resendCooldown, setResendCooldown] = useState(0)
   const [isChecking, setIsChecking] = useState(false)
   const [isVerified, setIsVerified] = useState(false)
-  const [freePoints, setFreePoints] = useState(5) // fallback value
+  const [, setFreePoints] = useState(5) // fallback value
 
   // Fetch pricing configuration on mount
   useEffect(() => {
@@ -91,8 +91,8 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
       await apiClient.resendVerificationEmail(email)
       toast.success("Email Sent! A new verification email has been sent to your inbox.")
       setResendCooldown(60) // 60 second cooldown
-    } catch (error: any) {
-      toast.error(error.message || "Failed to resend verification email")
+    } catch (error: unknown) {
+      toast.error((error as Error).message || "Failed to resend verification email")
     } finally {
       setIsResending(false)
     }
@@ -165,7 +165,7 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
             </h1>
             
             <p className="text-gray-600 mb-6">
-              We've sent a verification email to:
+              We&apos;ve sent a verification email to:
             </p>
             
             <div className="bg-gray-50 rounded-lg px-4 py-2 mb-6">
@@ -203,7 +203,7 @@ export function EmailVerificationPending({ email }: EmailVerificationPendingProp
 
               <div className="text-center">
                 <p className="text-sm text-gray-500">
-                  Didn't receive the email? Check your spam folder or try resending.
+                  Didn&apos;t receive the email? Check your spam folder or try resending.
                 </p>
               </div>
             </div>

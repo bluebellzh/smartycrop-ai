@@ -1,11 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { apiClient } from '@/lib/api'
 import { 
-  BarChart3, 
   TrendingUp, 
   Users, 
   Activity,
@@ -57,7 +56,7 @@ interface SystemAnalytics {
     failureRate: number
     averageTransactionValue: number
     churnRate: number
-    alerts: any[]
+    alerts: Array<{ id: string; type: string; message: string; severity: string; created_at: string }>
   }
   healthStatus?: {
     overall_status: string
@@ -65,7 +64,7 @@ interface SystemAnalytics {
       [key: string]: {
         status: string
         message: string
-        details?: any
+        details?: Record<string, unknown>
       }
     }
     last_check: string
@@ -77,14 +76,10 @@ export function AdminAnalytics() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [timeRange, setTimeRange] = useState<'24h' | '7d' | '30d'>('7d')
-  const [paymentAnalytics, setPaymentAnalytics] = useState<any>(null)
-  const [alerts, setAlerts] = useState<any[]>([])
+  const [paymentAnalytics, setPaymentAnalytics] = useState<{ success_rate: number; failure_rate: number; average_value: number; churn_rate: number } | null>(null)
+  const [alerts, setAlerts] = useState<Array<{ id: string; type: string; message: string; severity: string; created_at: string }>>([])
 
-  useEffect(() => {
-    fetchAnalytics()
-  }, [timeRange])
-
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     try {
       setLoading(true)
       
@@ -201,7 +196,11 @@ export function AdminAnalytics() {
       setLoading(false)
       setRefreshing(false)
     }
-  }
+  }, [timeRange])
+
+  useEffect(() => {
+    fetchAnalytics()
+  }, [fetchAnalytics])
 
   const handleRefresh = () => {
     setRefreshing(true)

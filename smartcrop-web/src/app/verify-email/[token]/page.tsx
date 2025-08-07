@@ -57,14 +57,14 @@ export default function VerifyEmailTokenPage({ params }: { params: { token: stri
           setStatus('error')
           setErrorMessage(error.detail || 'Invalid or expired verification token')
         }
-      } catch (error) {
+      } catch {
         setStatus('error')
         setErrorMessage('Failed to verify email. Please try again.')
       }
     }
 
     verifyEmail()
-  }, [params.token, router])
+  }, [params.token, router, freePoints])
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center p-4">

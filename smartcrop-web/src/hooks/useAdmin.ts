@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { apiClient, type AdminDashboardResponse, type AdminUserListResponse, type AdminUserDetailsResponse, type AdminSystemStatsResponse } from '@/lib/api'
 
@@ -21,7 +21,7 @@ export function useAdminDashboard() {
   const [error, setError] = useState<string | null>(null)
   const { isAdmin } = useAdmin()
 
-  const fetchDashboard = async () => {
+  const fetchDashboard = useCallback(async () => {
     if (!isAdmin) {
       setError('Admin access required')
       setLoading(false)
@@ -38,11 +38,11 @@ export function useAdminDashboard() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [isAdmin])
 
   useEffect(() => {
     fetchDashboard()
-  }, [isAdmin])
+  }, [isAdmin, fetchDashboard])
 
   return {
     data,
@@ -101,7 +101,7 @@ export function useAdminUsers() {
     }
   }
 
-  const bulkAction = async (userIds: string[], action: 'suspend' | 'activate' | 'delete' | 'adjust_points', parameters?: any) => {
+  const bulkAction = async (userIds: string[], action: 'suspend' | 'activate' | 'delete' | 'adjust_points', parameters?: { adjustment?: number }) => {
     if (!isAdmin) {
       throw new Error('Admin access required')
     }
@@ -136,7 +136,7 @@ export function useAdminUserDetails(userId: string | null) {
   const [error, setError] = useState<string | null>(null)
   const { isAdmin } = useAdmin()
 
-  const fetchUserDetails = async () => {
+  const fetchUserDetails = useCallback(async () => {
     if (!isAdmin || !userId) {
       setError('Admin access required or no user ID provided')
       return
@@ -152,13 +152,13 @@ export function useAdminUserDetails(userId: string | null) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [isAdmin, userId])
 
   useEffect(() => {
     if (userId) {
       fetchUserDetails()
     }
-  }, [userId, isAdmin])
+  }, [userId, fetchUserDetails])
 
   return {
     user,
@@ -174,7 +174,7 @@ export function useSystemStats() {
   const [error, setError] = useState<string | null>(null)
   const { isAdmin } = useAdmin()
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     if (!isAdmin) {
       setError('Admin access required')
       return
@@ -190,11 +190,11 @@ export function useSystemStats() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [isAdmin])
 
   useEffect(() => {
     fetchStats()
-  }, [isAdmin])
+  }, [fetchStats])
 
   return {
     stats,

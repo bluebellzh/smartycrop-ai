@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiClient, type User } from '@/lib/api'
 
@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
 
   // Handle token expiration
-  const handleTokenExpired = () => {
+  const handleTokenExpired = useCallback(() => {
     console.log('Token expired, logging out and redirecting to home')
     setUser(null)
     localStorage.removeItem('access_token')
@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     // Redirect to home page
     router.push('/')
-  }
+  }, [router])
 
   // Check for existing session on mount
   useEffect(() => {
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     checkAuth()
-  }, [router])
+  }, [router, handleTokenExpired])
 
   // Reload user data after OAuth login
   useEffect(() => {

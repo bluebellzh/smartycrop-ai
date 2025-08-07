@@ -14,7 +14,7 @@ interface AccountSettingsProps {
 }
 
 export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
-  const { logout } = useAuth()
+  const { } = useAuth()
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState({
     full_name: user.full_name || '',
@@ -32,9 +32,9 @@ export function AccountSettings({ user, onUpdate }: AccountSettingsProps) {
       toast.success('Profile updated successfully!')
       setIsEditing(false)
       onUpdate()
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to update profile:', error)
-      toast.error(`Failed to update profile: ${error.message}`)
+      toast.error(`Failed to update profile: ${(error as Error).message}`)
     } finally {
       setIsLoading(false)
     }

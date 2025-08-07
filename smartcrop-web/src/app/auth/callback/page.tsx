@@ -46,6 +46,7 @@ function AuthCallbackContent() {
     if (searchParams) {
       handleCallback()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // Remove dependencies to prevent re-runs
 
   return (

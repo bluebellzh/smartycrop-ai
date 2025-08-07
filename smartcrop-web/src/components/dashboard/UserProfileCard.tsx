@@ -5,6 +5,7 @@ import { User, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
+import Image from 'next/image'
 
 interface UserProfileCardProps {
   user: User
@@ -44,9 +45,11 @@ export function UserProfileCard({ user, onUpdate }: UserProfileCardProps) {
         <div className="flex items-start justify-between">
           <div className="flex items-center space-x-4">
             {user.avatar_url ? (
-              <img
+              <Image
                 src={user.avatar_url}
                 alt={user.full_name || user.email}
+                width={80}
+                height={80}
                 className="h-20 w-20 rounded-full object-cover ring-4 ring-white shadow-lg"
               />
             ) : (
@@ -145,8 +148,8 @@ export function UserProfileCard({ user, onUpdate }: UserProfileCardProps) {
                       toast.success('Profile updated successfully!')
                       setIsEditing(false)
                       onUpdate()
-                    } catch (error: any) {
-                      toast.error(`Failed to update profile: ${error.message}`)
+                    } catch (error: unknown) {
+                      toast.error(`Failed to update profile: ${(error as Error).message}`)
                     }
                   }}
                   className="bg-blue-600 hover:bg-blue-700"

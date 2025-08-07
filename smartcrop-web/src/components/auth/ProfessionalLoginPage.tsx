@@ -3,16 +3,35 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { 
   Mail, Lock, User, ArrowLeft, Eye, EyeOff,
   Check, AlertCircle, Loader2
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
-import Image from 'next/image'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { fetchPricingConfig } from '@/lib/pricing-api'
+
+interface AppleSignInConfig {
+  clientId: string
+  scope: string
+  redirectURI: string
+  state: string
+  usePopup: boolean
+}
+
+interface AppleSignInResponse {
+  authorization: {
+    code: string
+    id_token: string
+  }
+}
+
+interface AppleID {
+  auth: {
+    signIn: (config: AppleSignInConfig) => Promise<AppleSignInResponse>
+  }
+}
 import { getBackendUrl } from '@/lib/config'
 
 // Professional gradient background with animated orbs
@@ -244,7 +263,7 @@ export function ProfessionalLoginPage() {
   const handleAppleSignIn = async () => {
     try {
       // Load Apple Sign In SDK
-      const AppleID = (window as any).AppleID
+      const AppleID = (window as typeof window & { AppleID?: AppleID }).AppleID
       if (!AppleID) {
         throw new Error('Apple Sign In SDK not loaded')
       }
@@ -294,7 +313,7 @@ export function ProfessionalLoginPage() {
         } else {
           throw new Error('No access token received from backend')
         }
-      } catch (appleError: any) {
+      } catch (appleError: unknown) {
         // Handle Apple SDK specific errors
         if (appleError?.error) {
           console.error('Apple SDK error:', appleError.error)
@@ -317,7 +336,7 @@ export function ProfessionalLoginPage() {
       try {
         const config = await fetchPricingConfig()
         setFreePoints(config.free_points_signup)
-      } catch (error) {
+      } catch {
         // Silently use fallback value - error is already handled in fetchPricingConfig
         // Keep default fallback value
       }
@@ -331,7 +350,7 @@ export function ProfessionalLoginPage() {
     script.src = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js'
     script.async = true
     script.onload = () => {
-      const AppleID = (window as any).AppleID
+      const AppleID = (window as typeof window & { AppleID?: AppleID }).AppleID
       const appleClientId = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID || 'com.smartycrop'
       if (AppleID && appleClientId) {
         AppleID.auth.init({
