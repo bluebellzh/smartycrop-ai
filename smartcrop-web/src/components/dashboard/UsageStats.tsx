@@ -36,10 +36,10 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
   // Derived stats for display
   const enrichedStats = stats ? {
     ...stats,
-    favorite_mode: 'Portrait Removal', // TODO: Calculate from actual usage
+    favorite_mode: 'Portrait Removal', // Placeholder - will be calculated from usage analytics
     success_rate: stats.total_extractions > 0 ? 100 : 0, // Assuming all extractions are successful
-    avg_processing_time: 2.3, // TODO: Get from backend
-    // Mode usage percentages - TODO: Get from backend
+    avg_processing_time: 2.3, // Placeholder - will be provided by backend analytics
+    // Mode usage percentages - will be provided by backend analytics
     mode_percentages: {
       portrait_removal: stats.total_extractions > 0 ? 100 : 0,
       icon_extraction: 0,

@@ -10,18 +10,33 @@ export interface PointsPackage {
   popular: boolean
 }
 
+export interface SubscriptionPlan {
+  id: string
+  name: string
+  price: number
+  points: number
+  interval: 'month' | 'year'
+  period: string
+  popular: boolean
+  features: string[]
+  savings?: string
+}
+
 export interface PricingConfig {
   points_packages: {
     small: { points: number; price: number }
     medium: { points: number; price: number }
     large: { points: number; price: number }
   }
+  subscription_plans: SubscriptionPlan[]
   currency: string
   free_points_signup: number
   how_points_work: string[]
 }
 
 let cachedPricing: PointsPackage[] | null = null
+let cachedSubscriptionPlans: SubscriptionPlan[] | null = null
+let cachedConfig: PricingConfig | null = null
 
 export async function fetchPointsPackages(): Promise<PointsPackage[]> {
   // Return cached pricing if available
@@ -48,9 +63,68 @@ export async function fetchPointsPackages(): Promise<PointsPackage[]> {
   }
 }
 
-export async function fetchPricingConfig(): Promise<PricingConfig> {
+export async function fetchSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+  // Return cached plans if available
+  if (cachedSubscriptionPlans) {
+    return cachedSubscriptionPlans
+  }
+
   try {
-    return await apiClient.request<PricingConfig>('/pricing/config')
+    const config = await fetchPricingConfig()
+    cachedSubscriptionPlans = config.subscription_plans
+    return config.subscription_plans
+  } catch (error) {
+    console.error('Failed to fetch subscription plans from API, using fallback:', error)
+    
+    // Fallback to hardcoded subscription plans if API fails
+    const fallbackPlans: SubscriptionPlan[] = [
+      {
+        id: 'monthly_40',
+        name: 'Pro Monthly',
+        price: 9.99,
+        points: 40,
+        interval: 'month',
+        period: 'per month',
+        popular: true,
+        features: [
+          '40 points per month',
+          'Premium extraction quality',
+          'Priority processing'
+        ]
+      },
+      {
+        id: 'annual_480',
+        name: 'Pro Annual',
+        price: 99.99,
+        points: 480,
+        interval: 'year',
+        period: 'per year',
+        popular: false,
+        savings: 'Save 17%',
+        features: [
+          '480 points per year',
+          'Premium extraction quality',
+          'Priority processing',
+          'Exclusive features'
+        ]
+      }
+    ]
+    
+    cachedSubscriptionPlans = fallbackPlans
+    return fallbackPlans
+  }
+}
+
+export async function fetchPricingConfig(): Promise<PricingConfig> {
+  // Return cached config if available
+  if (cachedConfig) {
+    return cachedConfig
+  }
+
+  try {
+    const config = await apiClient.request<PricingConfig>('/pricing/config')
+    cachedConfig = config
+    return config
   } catch (error) {
     // Silently fall back to default config if backend is unavailable
     if (process.env.NODE_ENV === 'development' && 
@@ -60,12 +134,44 @@ export async function fetchPricingConfig(): Promise<PricingConfig> {
     
     // Fallback configuration
     const fallbackFreePoints = 10
-    return {
+    const fallbackConfig: PricingConfig = {
       points_packages: {
         small: { points: 10, price: 9.99 },
         medium: { points: 50, price: 39.99 },
         large: { points: 100, price: 79.99 }
       },
+      subscription_plans: [
+        {
+          id: 'monthly_40',
+          name: 'Pro Monthly',
+          price: 9.99,
+          points: 40,
+          interval: 'month',
+          period: 'per month',
+          popular: true,
+          features: [
+            '40 points per month',
+            'Premium extraction quality',
+            'Priority processing'
+          ]
+        },
+        {
+          id: 'annual_480',
+          name: 'Pro Annual',
+          price: 99.99,
+          points: 480,
+          interval: 'year',
+          period: 'per year',
+          popular: false,
+          savings: 'Save 17%',
+          features: [
+            '480 points per year',
+            'Premium extraction quality',
+            'Priority processing',
+            'Exclusive features'
+          ]
+        }
+      ],
       currency: 'USD',
       free_points_signup: fallbackFreePoints,
       how_points_work: [
@@ -75,9 +181,65 @@ export async function fetchPricingConfig(): Promise<PricingConfig> {
         'Anonymous users get watermarked results for free'
       ]
     }
+    
+    cachedConfig = fallbackConfig
+    return fallbackConfig
   }
 }
 
 export function clearPricingCache() {
   cachedPricing = null
+  cachedSubscriptionPlans = null
+  cachedConfig = null
+}
+
+export function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD'
+  }).format(amount)
+}
+
+// Export for backward compatibility - will be populated from API
+export let SUBSCRIPTION_PLANS: SubscriptionPlan[] = []
+
+// Initialize SUBSCRIPTION_PLANS on first import
+if (typeof window !== 'undefined') {
+  fetchSubscriptionPlans().then(plans => {
+    SUBSCRIPTION_PLANS = plans
+  }).catch(() => {
+    // Use fallback plans if fetch fails
+    SUBSCRIPTION_PLANS = [
+      {
+        id: 'monthly_40',
+        name: 'Pro Monthly',
+        price: 9.99,
+        points: 40,
+        interval: 'month',
+        period: 'per month',
+        popular: true,
+        features: [
+          '40 points per month',
+          'Premium extraction quality',
+          'Priority processing'
+        ]
+      },
+      {
+        id: 'annual_480',
+        name: 'Pro Annual',
+        price: 99.99,
+        points: 480,
+        interval: 'year',
+        period: 'per year',
+        popular: false,
+        savings: 'Save 17%',
+        features: [
+          '480 points per year',
+          'Premium extraction quality',
+          'Priority processing',
+          'Exclusive features'
+        ]
+      }
+    ]
+  })
 }

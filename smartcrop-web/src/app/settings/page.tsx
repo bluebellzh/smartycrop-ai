@@ -51,7 +51,7 @@ interface UserSettings {
 
 export default function SettingsPage() {
   const router = useRouter()
-  const { user, loading: authLoading } = useAuth()
+  const { user, isLoading: authLoading } = useAuth()
   const [settings, setSettings] = useState<UserSettings>({
     profile: {
       fullName: user?.full_name || '',
@@ -77,7 +77,6 @@ export default function SettingsPage() {
     }
   })
   
-  // const [loading, setLoading] = useState(false) // Unused
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
   const [activeTab, setActiveTab] = useState('profile')
@@ -111,7 +110,7 @@ export default function SettingsPage() {
         await apiClient.updateProfile({ full_name: settings.profile.fullName })
       }
       
-      // TODO: Save other settings when API endpoints are ready
+      // Additional settings will be saved when backend endpoints are available
       
       setMessage({ type: 'success', text: 'Settings saved successfully!' })
       setTimeout(() => setMessage(null), 3000)
@@ -124,8 +123,8 @@ export default function SettingsPage() {
 
   const handleExportData = async () => {
     try {
-      // TODO: Implement data export
-      console.log('Exporting user data...')
+      // Data export functionality placeholder - requires backend implementation
+      alert('Data export feature coming soon!')
     } catch {
       setMessage({ type: 'error', text: 'Failed to export data' })
     }

@@ -67,7 +67,9 @@ export default function ExtractPage() {
         const config = await apiClient.getPublicConfig()
         setSignupBonusCredits(config.signup_bonus_credits)
       } catch (err) {
-        console.warn('Using default signup bonus credits:', err)
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('Using default signup bonus credits:', err)
+        }
         // Error is already handled in getPublicConfig, just use the default
       }
     }

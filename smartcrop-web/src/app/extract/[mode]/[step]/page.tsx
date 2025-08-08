@@ -69,8 +69,8 @@ const getJobData = (): JobData | null => {
   const parsed = JSON.parse(data)
   
   // Try to get the uploaded file from the global variable (for icon mode)
-  if ((window as Record<string, unknown>).__uploadedFile && parsed.uploadedFileName === ((window as Record<string, unknown>).__uploadedFile as File).name) {
-    parsed.uploadedFile = (window as Record<string, unknown>).__uploadedFile as File
+  if ((window as unknown as Record<string, unknown>).__uploadedFile && parsed.uploadedFileName === ((window as unknown as Record<string, unknown>).__uploadedFile as File).name) {
+    parsed.uploadedFile = (window as unknown as Record<string, unknown>).__uploadedFile as File
   }
   
   return parsed
@@ -128,7 +128,9 @@ export default function StepPage({ params }: StepPageProps) {
 
   // Enhanced download function with authentication
   const handleDownload = async (url: string, filename: string) => {
-    console.log('Starting download:', { url, filename })
+    if (process.env.NODE_ENV === 'development') {
+      console.log('Starting download:', { url, filename })
+    }
     try {
       // For data URLs, convert directly
       if (url.startsWith('data:')) {
@@ -138,7 +140,9 @@ export default function StepPage({ params }: StepPageProps) {
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
-        console.log('Downloaded data URL for:', filename)
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Downloaded data URL for:', filename)
+        }
         return
       }
       
@@ -150,11 +154,15 @@ export default function StepPage({ params }: StepPageProps) {
       }
       
       const response = await fetch(url, { headers })
-      console.log('Fetch response:', response.status, response.statusText)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Fetch response:', response.status, response.statusText)
+      }
       if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`)
       
       const blob = await response.blob()
-      console.log('Blob created:', blob.size, blob.type)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Blob created:', blob.size, blob.type)
+      }
       
       const downloadUrl = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -167,9 +175,13 @@ export default function StepPage({ params }: StepPageProps) {
         document.body.removeChild(link)
         window.URL.revokeObjectURL(downloadUrl)
       }, 100)
-      console.log('Download triggered for:', filename)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Download triggered for:', filename)
+      }
     } catch (error) {
-      console.error('Download error:', error)
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Download error:', error)
+      }
       alert(`Download failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }
   }
@@ -177,7 +189,9 @@ export default function StepPage({ params }: StepPageProps) {
   // Load job data on mount
   useEffect(() => {
     const data = getJobData()
-    console.log('Loading job data for step:', step, 'Data:', data)
+    if (process.env.NODE_ENV === 'development') {
+      console.log('Loading job data for step:', step, 'Data:', data)
+    }
     
     if (!data && step !== 'upload') {
       // If no job data and not on upload step, redirect to upload
@@ -187,11 +201,15 @@ export default function StepPage({ params }: StepPageProps) {
       
       // If we're on the background step and don't have results yet, try to fetch them
       if (step === 'background' && data && !data.results && data.jobId) {
-        console.log('Background step without results, fetching...')
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Background step without results, fetching...')
+        }
         setIsLoadingPreview(true)
         apiClient.getExtractionResults(data.jobId)
           .then(results => {
-            console.log('Fetched results:', results)
+            if (process.env.NODE_ENV === 'development') {
+              console.log('Fetched results:', results)
+            }
             // Keep all the data from the API for the results page
             const mappedResults = {
               extracted_icons: results.extracted_icons,
@@ -199,15 +217,17 @@ export default function StepPage({ params }: StepPageProps) {
               removed_background: results.removed_background,
               result_url: results.result_url,
               export_urls: results.export_urls,
-              grid_info: results.grid_info,
-              job_id: results.job_id
+              grid_info: (results as { grid_info?: { rows: number; cols: number } }).grid_info,
+              job_id: (results as { job_id?: string }).job_id
             }
             const updatedData = { ...data, results: mappedResults }
             setJobData(updatedData)
             setLocalJobData(updatedData)
           })
           .catch(err => {
-            console.error('Failed to fetch results:', err)
+            if (process.env.NODE_ENV === 'development') {
+              console.error('Failed to fetch results:', err)
+            }
           })
           .finally(() => {
             setIsLoadingPreview(false)
@@ -224,6 +244,10 @@ export default function StepPage({ params }: StepPageProps) {
           setIsLoading(true)
           setError('')
           
+          if (!jobData.uploadedFile) {
+            throw new Error('No file to upload')
+          }
+          
           const formData = new FormData()
           formData.append('file', jobData.uploadedFile)
           // Map frontend mode to backend mode
@@ -234,7 +258,9 @@ export default function StepPage({ params }: StepPageProps) {
           // Validate backend mode
           const validModes = ['portrait_removal', 'object_segmentation', 'icon']
           if (!validModes.includes(backendMode)) {
-            console.error('Invalid backend mode:', backendMode, 'for frontend mode:', mode)
+            if (process.env.NODE_ENV === 'development') {
+              console.error('Invalid backend mode:', backendMode, 'for frontend mode:', mode)
+            }
             throw new Error(`Invalid extraction mode: ${mode}`)
           }
           
@@ -253,9 +279,13 @@ export default function StepPage({ params }: StepPageProps) {
           
           formData.append('export_formats', 'png,svg')
           
-          console.log('Submitting extraction job with config:', jobData.gridConfig)
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Submitting extraction job with config:', jobData.gridConfig)
+          }
           const response = await apiClient.createExtraction(formData)
-          console.log('Job created:', response)
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Job created:', response)
+          }
           
           // Update job data with the job ID
           const updatedData = {
@@ -265,14 +295,16 @@ export default function StepPage({ params }: StepPageProps) {
           setJobData(updatedData)
           setLocalJobData(updatedData)
         } catch (err) {
-          console.error('Failed to submit extraction job:', err)
-          console.error('Error details:', {
-            error: err,
-            message: err instanceof Error ? err.message : 'Unknown error',
-            stack: err instanceof Error ? err.stack : undefined,
-            jobData,
-            mode
-          })
+          if (process.env.NODE_ENV === 'development') {
+            console.error('Failed to submit extraction job:', err)
+            console.error('Error details:', {
+              error: err,
+              message: err instanceof Error ? err.message : 'Unknown error',
+              stack: err instanceof Error ? err.stack : undefined,
+              jobData,
+              mode
+            })
+          }
           
           // Handle rate limit errors specially
           if (err instanceof Error && 'isRateLimit' in err && (err as Error & { isRateLimit: boolean }).isRateLimit) {
@@ -309,10 +341,18 @@ export default function StepPage({ params }: StepPageProps) {
       const checkStatus = async () => {
         try {
           pollCount++
-          console.log(`Polling status (attempt ${pollCount}/${maxPolls}) for job:`, jobData.jobId)
+          if (process.env.NODE_ENV === 'development') {
+            console.log(`Polling status (attempt ${pollCount}/${maxPolls}) for job:`, jobData.jobId)
+          }
+          
+          if (!jobData.jobId) {
+            throw new Error('No job ID available')
+          }
           
           const status = await apiClient.getExtractionStatus(jobData.jobId)
-          console.log('Status response:', status)
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Status response:', status)
+          }
           
           // Handle both snake_case and camelCase from API
           const normalizedStatus = {
@@ -322,7 +362,9 @@ export default function StepPage({ params }: StepPageProps) {
             jobId: status.jobId || (status as ExtractionJob & { job_id?: string }).job_id || jobData.jobId
           }
           
-          console.log('Normalized status:', normalizedStatus)
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Normalized status:', normalizedStatus)
+          }
           setPollStatus(normalizedStatus)
           
           // Check for completed status (handle different cases)
@@ -332,14 +374,22 @@ export default function StepPage({ params }: StepPageProps) {
                             statusLower === 'success'
           
           if (isCompleted) {
-            console.log('Job completed! Getting results...')
+            if (process.env.NODE_ENV === 'development') {
+              console.log('Job completed! Getting results...')
+            }
             if (pollInterval) clearInterval(pollInterval)
             
             // Small delay to ensure results are ready
             setTimeout(async () => {
               try {
+                if (!jobData.jobId) {
+                  console.error('Job ID is missing')
+                  return
+                }
                 const results = await apiClient.getExtractionResults(jobData.jobId)
-                console.log('Results:', results)
+                if (process.env.NODE_ENV === 'development') {
+                  console.log('Results:', results)
+                }
                 
                 // Map the API response to our expected format
                 // Keep all the data from the API for the results page
@@ -369,31 +419,41 @@ export default function StepPage({ params }: StepPageProps) {
                   router.push(`/extract/${mode}/background`)
                 }
               } catch (err) {
-                console.error('Failed to get results:', err)
+                if (process.env.NODE_ENV === 'development') {
+                  console.error('Failed to get results:', err)
+                }
                 setError('Failed to get processing results. Please try again.')
               }
             }, 500)
           } else if (statusLower === 'failed' || statusLower === 'error') {
-            console.error('Job failed:', normalizedStatus.message)
+            if (process.env.NODE_ENV === 'development') {
+              console.error('Job failed:', normalizedStatus.message)
+            }
             if (pollInterval) clearInterval(pollInterval)
             setError(normalizedStatus.message || 'Processing failed. Please try again.')
           } else if (pollCount >= maxPolls) {
-            console.error('Polling timeout reached')
+            if (process.env.NODE_ENV === 'development') {
+              console.error('Polling timeout reached')
+            }
             if (pollInterval) clearInterval(pollInterval)
             setError('Processing is taking longer than expected. Please refresh the page.')
           } else {
             // Log the status for debugging
-            console.log(`Job still processing. Status: "${normalizedStatus.status}", Progress: ${normalizedStatus.progress}`)
+            if (process.env.NODE_ENV === 'development') {
+              console.log(`Job still processing. Status: "${normalizedStatus.status}", Progress: ${normalizedStatus.progress}`)
+            }
           }
         } catch (err) {
-          console.error('Poll error:', err)
-          console.error('Poll error details:', {
-            error: err,
-            message: err instanceof Error ? err.message : 'Unknown error',
-            jobId: jobData.jobId,
-            pollCount,
-            status: pollStatus
-          })
+          if (process.env.NODE_ENV === 'development') {
+            console.error('Poll error:', err)
+            console.error('Poll error details:', {
+              error: err,
+              message: err instanceof Error ? err.message : 'Unknown error',
+              jobId: jobData.jobId,
+              pollCount,
+              status: pollStatus
+            })
+          }
           // Don't immediately stop polling on error - might be temporary
           if (pollCount >= 3) {
             if (pollInterval) clearInterval(pollInterval)
@@ -447,7 +507,9 @@ export default function StepPage({ params }: StepPageProps) {
         }
       }
     } catch (error) {
-      console.warn('Failed to load saved grid settings:', error)
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('Failed to load saved grid settings:', error)
+      }
     }
     return null
   }, [jobData?.previewUrl])
@@ -468,7 +530,9 @@ export default function StepPage({ params }: StepPageProps) {
       setSettingsSaved(true)
       setTimeout(() => setSettingsSaved(false), 2000)
     } catch (error) {
-      console.warn('Failed to save grid settings:', error)
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('Failed to save grid settings:', error)
+      }
     }
   }, [gridRows, gridCols, gridLines, showGuides, jobData?.previewUrl])
 
@@ -668,7 +732,7 @@ export default function StepPage({ params }: StepPageProps) {
         processedImageUrl = jobData.results.result_url
       } else if (jobData.results.icons && jobData.results.icons.length > 0) {
         const firstIcon = jobData.results.icons[0]
-        if (typeof firstIcon === 'object' && 'download_url' in firstIcon) {
+        if (typeof firstIcon === 'object' && 'download_url' in firstIcon && firstIcon.download_url) {
           processedImageUrl = firstIcon.download_url
         }
       }
@@ -678,13 +742,20 @@ export default function StepPage({ params }: StepPageProps) {
         return
       }
       
-      console.log('Applying background to:', processedImageUrl)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Applying background to:', processedImageUrl)
+      }
       
       // Import the background service
       const { BackgroundService } = await import('@/lib/backgroundService')
       
+      if (backgroundType === 'image') {
+        setError('Image backgrounds not yet implemented')
+        return
+      }
+      
       const backgroundConfig = {
-        type: backgroundType,
+        type: backgroundType as 'transparent' | 'color' | 'gradient' | 'pattern',
         value: backgroundColor,
         gradientStart: gradientConfig.start,
         gradientEnd: gradientConfig.end,
@@ -694,15 +765,14 @@ export default function StepPage({ params }: StepPageProps) {
         patternSize: patternConfig.size
       }
       
-      if (backgroundType === 'image') {
-        setError('Image backgrounds not yet implemented')
-        return
-      }
-      
       // Apply background on client side
-      console.log('Applying background client-side with config:', backgroundConfig)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Applying background client-side with config:', backgroundConfig)
+      }
       const finalImageUrl = await BackgroundService.applyBackgroundClient(processedImageUrl, backgroundConfig)
-      console.log('Background applied, blob URL:', finalImageUrl)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Background applied, blob URL:', finalImageUrl)
+      }
       
       // Update job data with the new result
       const updatedJobData = {
@@ -720,7 +790,9 @@ export default function StepPage({ params }: StepPageProps) {
       // Save updated job data
       sessionStorage.setItem(JOB_DATA_KEY, JSON.stringify(updatedJobData))
       
-      console.log('Updated job data saved, navigating to results...')
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Updated job data saved, navigating to results...')
+      }
       
       // Navigate to results
       router.push(`/extract/${mode}/results`)
@@ -1342,8 +1414,10 @@ export default function StepPage({ params }: StepPageProps) {
                 >
                   {(() => {
                     const imageUrl = jobData?.results?.removed_background || jobData?.results?.result_url
-                    console.log('Attempting to display image URL:', imageUrl)
-                    console.log('Full results object:', jobData?.results)
+                    if (process.env.NODE_ENV === 'development') {
+                      console.log('Attempting to display image URL:', imageUrl)
+                      console.log('Full results object:', jobData?.results)
+                    }
                     
                     if (imageUrl && imageUrl !== '') {
                       return (
@@ -1352,11 +1426,15 @@ export default function StepPage({ params }: StepPageProps) {
                           alt="Background preview"
                           className="w-full h-full object-contain"
                           onLoad={() => {
-                            console.log('Image loaded successfully:', imageUrl)
+                            if (process.env.NODE_ENV === 'development') {
+                              console.log('Image loaded successfully:', imageUrl)
+                            }
                           }}
                           onError={(error) => {
-                            console.error('Failed to load authenticated image:', error)
-                            console.error('Failed URL:', imageUrl)
+                            if (process.env.NODE_ENV === 'development') {
+                              console.error('Failed to load authenticated image:', error)
+                              console.error('Failed URL:', imageUrl)
+                            }
                           }}
                         />
                       )
@@ -1775,7 +1853,9 @@ export default function StepPage({ params }: StepPageProps) {
               document.body.removeChild(link)
               window.URL.revokeObjectURL(downloadUrl)
             } catch (error) {
-              console.error('Failed to download zip:', error)
+              if (process.env.NODE_ENV === 'development') {
+                console.error('Failed to download zip:', error)
+              }
               alert('Failed to download zip file')
             }
           }
@@ -1942,7 +2022,7 @@ export default function StepPage({ params }: StepPageProps) {
                   <div className="max-w-2xl mx-auto">
                     <div className="relative w-full bg-gray-100 rounded-lg overflow-hidden mb-4">
                       <AuthenticatedImage
-                        src={jobData.results.final_image_url || jobData.results.result_url}
+                        src={jobData.results.final_image_url || jobData.results.result_url || ''}
                         alt="Result"
                         className="w-full h-auto object-contain"
                       />

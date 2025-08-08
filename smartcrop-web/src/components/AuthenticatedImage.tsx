@@ -37,46 +37,60 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
           headers['Authorization'] = `Bearer ${token}`
         }
         
-        console.log('Fetching authenticated image:', src)
-        console.log('Using headers:', headers)
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Fetching authenticated image:', src)
+          console.log('Using headers:', headers)
+        }
         
         const response = await fetch(src, { headers })
         
-        console.log('Image fetch response status:', response.status)
-        console.log('Response content-type:', response.headers.get('content-type'))
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Image fetch response status:', response.status)
+          console.log('Response content-type:', response.headers.get('content-type'))
+        }
         
         if (!response.ok) {
           const errorText = await response.text()
-          console.error('Image fetch failed:', response.status, errorText)
+          if (process.env.NODE_ENV === 'development') {
+            console.error('Image fetch failed:', response.status, errorText)
+          }
           throw new Error(`Failed to load image: ${response.status} ${response.statusText}`)
         }
         
         const blob = await response.blob()
-        console.log('Image blob created, size:', blob.size, 'type:', blob.type)
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Image blob created, size:', blob.size, 'type:', blob.type)
+        }
         
         // Check if we got a ZIP file instead of an image
         if (blob.type === 'application/zip' || blob.type === 'application/x-zip-compressed') {
-          console.warn('Received ZIP file instead of image, trying alternative URLs')
+          if (process.env.NODE_ENV === 'development') {
+            console.warn('Received ZIP file instead of image, trying alternative URLs')
+          }
           
           // IMPORTANT: If the URL contains /download/png, it's meant to return a ZIP
           // We need to use the storage URLs or the URL pattern the API actually uses
           if (src.includes('/download/png')) {
-            console.log('Download URL detected, this is expected to return ZIP')
+            if (process.env.NODE_ENV === 'development') {
+              console.log('Download URL detected, this is expected to return ZIP')
+            }
           }
           
           // Extract job ID from the URL to construct storage URLs
           const jobIdMatch = src.match(/\/([a-f0-9-]{36})[\/]?/) // Match UUID pattern
           const jobId = jobIdMatch ? jobIdMatch[1] : null
           
-          console.log('Extracted job ID from URL:', jobId)
-          console.log('Original src URL:', src)
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Extracted job ID from URL:', jobId)
+            console.log('Original src URL:', src)
+          }
           
           let alternativeUrls: string[] = []
           
           if (jobId) {
             // The API might use a different URL pattern
             // Try the patterns we've seen work: /api/v1/storage.{something}/result.png
-            const baseUrl = 'http://localhost:8000/api/v1'
+            const baseUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1`
             alternativeUrls = [
               // Standard storage URLs
               `${baseUrl}/storage/local/results/${jobId}/result.png`,
@@ -89,25 +103,35 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
             ]
           } else {
             // Fallback patterns if we can't extract job ID
-            console.warn('Could not extract job ID from URL, using fallback patterns')
+            if (process.env.NODE_ENV === 'development') {
+              console.warn('Could not extract job ID from URL, using fallback patterns')
+            }
             alternativeUrls = [
               src.replace('/download/png', '/result.png'),
               src.replace('/extractions/', '/storage/local/results/').replace('/download/png', '/result.png')
             ]
           }
           
-          console.log('Trying alternative URLs:', alternativeUrls)
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Trying alternative URLs:', alternativeUrls)
+          }
           
           for (const altUrl of alternativeUrls) {
             try {
-              console.log('Trying alternative URL:', altUrl)
+              if (process.env.NODE_ENV === 'development') {
+                console.log('Trying alternative URL:', altUrl)
+              }
               const altResponse = await fetch(altUrl, { headers })
               
-              console.log('Alternative URL response status:', altResponse.status)
+              if (process.env.NODE_ENV === 'development') {
+                console.log('Alternative URL response status:', altResponse.status)
+              }
               
               if (altResponse.ok) {
                 const altBlob = await altResponse.blob()
-                console.log('Alternative URL worked, blob type:', altBlob.type, 'size:', altBlob.size)
+                if (process.env.NODE_ENV === 'development') {
+                  console.log('Alternative URL worked, blob type:', altBlob.type, 'size:', altBlob.size)
+                }
                 
                 if (altBlob.type.startsWith('image/')) {
                   const url = URL.createObjectURL(altBlob)
@@ -116,11 +140,15 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
                   if (onLoad) onLoad()
                   return
                 } else {
-                  console.log('Alternative URL returned non-image type:', altBlob.type)
+                  if (process.env.NODE_ENV === 'development') {
+                    console.log('Alternative URL returned non-image type:', altBlob.type)
+                  }
                 }
               }
             } catch (err) {
-              console.log('Alternative URL failed:', altUrl, err)
+              if (process.env.NODE_ENV === 'development') {
+                console.log('Alternative URL failed:', altUrl, err)
+              }
             }
           }
           
@@ -129,7 +157,9 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
         
         // Verify it's actually an image
         if (!blob.type.startsWith('image/')) {
-          console.warn('Blob type is not an image:', blob.type)
+          if (process.env.NODE_ENV === 'development') {
+            console.warn('Blob type is not an image:', blob.type)
+          }
           throw new Error(`Expected image, got ${blob.type}`)
         }
         
@@ -141,7 +171,9 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
           onLoad()
         }
       } catch (err) {
-        console.error('AuthenticatedImage error:', err)
+        if (process.env.NODE_ENV === 'development') {
+          console.error('AuthenticatedImage error:', err)
+        }
         const error = err instanceof Error ? err : new Error('Failed to load image')
         setError(error.message)
         setIsLoading(false)
@@ -198,11 +230,15 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
       alt={alt}
       className={className}
       onLoad={() => {
-        console.log('Image rendered successfully')
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Image rendered successfully')
+        }
         if (onLoad) onLoad()
       }}
       onError={(e) => {
-        console.error('Image render error:', e)
+        if (process.env.NODE_ENV === 'development') {
+          console.error('Image render error:', e)
+        }
         const error = new Error('Image render failed')
         setError(error.message)
         if (onError) onError(error)

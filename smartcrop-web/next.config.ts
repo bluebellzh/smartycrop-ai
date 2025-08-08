@@ -1,12 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   transpilePackages: ['@stripe/stripe-js', '@stripe/react-stripe-js'],
   serverExternalPackages: ['sharp', 'onnxruntime-node'],
   images: {

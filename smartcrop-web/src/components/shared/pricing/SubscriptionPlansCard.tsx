@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
-import { SUBSCRIPTION_PLANS, formatCurrency } from '@/lib/pricing-config'
+import { fetchSubscriptionPlans, formatCurrency, type SubscriptionPlan } from '@/lib/pricing-api'
 import { apiClient, Subscription } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { motion } from 'framer-motion'
@@ -27,10 +27,12 @@ export function SubscriptionPlansCard({
   const [subscribing, setSubscribing] = useState<Record<string, boolean>>({})
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [loadingSubscription, setLoadingSubscription] = useState(showCurrentPlan)
+  const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlan[]>([])
+  const [loadingPlans, setLoadingPlans] = useState(true)
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean
     planId: string
-    plan?: typeof SUBSCRIPTION_PLANS[0]
+    plan?: SubscriptionPlan
   }>({ open: false, planId: '' })
 
   useEffect(() => {
@@ -38,6 +40,19 @@ export function SubscriptionPlansCard({
     if (typeof window !== 'undefined') {
       apiClient.refreshTokenFromStorage()
     }
+
+    // Fetch subscription plans
+    const fetchPlans = async () => {
+      try {
+        const plans = await fetchSubscriptionPlans()
+        setSubscriptionPlans(plans)
+      } catch (error) {
+        console.error('Failed to fetch subscription plans:', error)
+      } finally {
+        setLoadingPlans(false)
+      }
+    }
+    fetchPlans()
 
     if (showCurrentPlan && user) {
       const fetchSubscription = async () => {
@@ -64,7 +79,7 @@ export function SubscriptionPlansCard({
       return
     }
 
-    const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId)
+    const plan = subscriptionPlans.find(p => p.id === planId)
     if (!plan) return
     
     setConfirmDialog({ open: true, planId, plan })
@@ -175,7 +190,12 @@ export function SubscriptionPlansCard({
         ) : null}
 
         <div className="space-y-6">
-          {SUBSCRIPTION_PLANS.map((plan, index) => (
+          {loadingPlans ? (
+            <div className="text-center py-8">
+              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+              <p className="mt-2 text-gray-600">Loading plans...</p>
+            </div>
+          ) : subscriptionPlans.map((plan, index) => (
             <motion.div
               key={plan.id}
               initial={{ opacity: 0, y: 20 }}

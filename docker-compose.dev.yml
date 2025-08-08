@@ -1,0 +1,350 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    networks:
+      - smartycrop_network
+    environment:
+      POSTGRES_DB: ${DB_NAME:-smartycrop}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      TZ: America/New_York
+      PGTZ: America/New_York
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: smartycrop_redis_dev
+    networks:
+      - smartycrop_network
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+      - ./redis/redis.dev.conf:/usr/local/etc/redis/redis.conf:ro
+    command: redis-server /usr/local/etc/redis/redis.conf
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Mailhog (Local Mail Server for Development)
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: smartycrop_mailhog
+    ports:
+      - "1025:1025" # SMTP server
+      - "8025:8025" # Web UI
+    networks:
+      - smartycrop_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8025/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # FastAPI Application
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.local
+    environment:
+      # Database
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres/${DB_NAME:-smartycrop}
+      
+      # Redis
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      
+      # Storage (Local)
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_PATH: /app/storage
+      API_BASE_URL: http://localhost:8000
+      
+      # App settings
+      DEBUG: "true"
+      SECRET_KEY: dev-secret-key-change-in-production
+      LOG_LEVEL: DEBUG
+      LOG_FORMAT: text
+      
+      # JWT Settings
+      ACCESS_TOKEN_EXPIRE_MINUTES: "120"
+      REFRESH_TOKEN_EXPIRE_DAYS: "30"
+      ALGORITHM: HS256
+      
+      # OAuth Settings (development)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-your-google-client-id}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-your-google-client-secret}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/api/v1/auth/oauth/google/callback}
+      FACEBOOK_APP_ID: your-facebook-app-id
+      FACEBOOK_APP_SECRET: your-facebook-app-secret
+      FACEBOOK_REDIRECT_URI: http://localhost:3000/auth/facebook/callback
+      OAUTH_REDIRECT_URI: http://localhost:3000/auth/callback
+      FRONTEND_URL: http://localhost:3000
+      
+      # Apple OAuth Settings
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY_PATH: ${APPLE_PRIVATE_KEY_PATH:-}
+      APPLE_REDIRECT_URI: ${APPLE_REDIRECT_URI:-}
+      
+      # CORS Settings for development
+      CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+      
+      # Features
+      RATE_LIMIT_ENABLED: "true"
+      PROMETHEUS_ENABLED: "false"
+      
+      # Cleanup Configuration
+      JOB_RETENTION_DAYS: "7"
+      CLEANUP_ENABLED: "true"
+      
+      # Email Configuration (Mailhog)
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_FROM_ADDRESS: noreply@localhost
+      SMTP_FROM_NAME: SmartyCrop
+      SMTP_USE_TLS: "false"
+      
+      # Runware AI Configuration
+      RUNWARE_API_KEY: ${RUNWARE_API_KEY:-}
+      ENABLE_RUNWARE_PORTRAIT: ${ENABLE_RUNWARE_PORTRAIT:-false}
+      RUNWARE_MODEL: ${RUNWARE_MODEL:-runware:110@1}
+      RUNWARE_COST_LIMIT_PER_DAY: ${RUNWARE_COST_LIMIT_PER_DAY:-10.0}
+      
+      # Stripe Configuration (Test keys)
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_REDACTED}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_REDACTED}
+      STRIPE_POINTS_SMALL_PRICE_ID: ${STRIPE_POINTS_SMALL_PRICE_ID:-prod_So7B2xaVRVAe1v}
+      STRIPE_POINTS_MEDIUM_PRICE_ID: ${STRIPE_POINTS_MEDIUM_PRICE_ID:-prod_So7Cbw3WFwtStZ}
+      STRIPE_POINTS_LARGE_PRICE_ID: ${STRIPE_POINTS_LARGE_PRICE_ID:-prod_So7CHZLm94rdfW}
+      STRIPE_MONTHLY_PLAN_PRICE_ID: ${STRIPE_MONTHLY_PLAN_PRICE_ID:-prod_So7DEe2uew9ket}
+      STRIPE_ANNUAL_PLAN_PRICE_ID: ${STRIPE_ANNUAL_PLAN_PRICE_ID:-prod_So7Dxw5z5tWXZ6}
+      STRIPE_API_VERSION: ${STRIPE_API_VERSION:-2023-10-16}
+      STRIPE_WEBHOOK_TOLERANCE: ${STRIPE_WEBHOOK_TOLERANCE:-300}
+      PAYMENT_RATE_LIMIT: ${PAYMENT_RATE_LIMIT:-5/minute}
+      PAYMENT_ALLOWED_ORIGINS: ${PAYMENT_ALLOWED_ORIGINS:-http://localhost:3000}
+      
+      # Development Signup Bonus
+      SIGNUP_BONUS_CREDITS: ${SIGNUP_BONUS_CREDITS:-5}
+    volumes:
+      - ./api:/app
+      - storage_data:/app/storage
+      - ai_models:/root/.u2net
+      - ./env:/app/env:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailhog:
+        condition: service_healthy
+    restart: unless-stopped
+    command: ["/bin/bash", "/app/entrypoint_with_email_validator.sh"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - smartycrop_network
+
+  # Celery Worker
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      # Database
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres/${DB_NAME:-smartycrop}
+      
+      # Redis
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      
+      # Storage (Local)
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_PATH: /app/storage
+      API_BASE_URL: http://localhost:8000
+      
+      # App settings
+      DEBUG: "true"
+      SECRET_KEY: dev-secret-key-change-in-production
+      LOG_LEVEL: DEBUG
+      LOG_FORMAT: text
+      
+      # Runware AI (for portrait mode)
+      ENABLE_RUNWARE_PORTRAIT: "true"
+      RUNWARE_API_KEY: ${RUNWARE_API_KEY}
+      RUNWARE_MODEL: "runware:110@1"
+      
+      # Cleanup Configuration
+      JOB_RETENTION_DAYS: "7"
+      CLEANUP_ENABLED: "true"
+    volumes:
+      - ./api:/app
+      - storage_data:/app/storage
+      - /tmp:/tmp
+      - ai_models:/root/.u2net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - smartycrop_network
+    restart: unless-stopped
+    command: >
+      sh -c "
+      echo 'Waiting for services...';
+      sleep 15;
+      echo 'Starting Celery worker...';
+      celery -A worker.celery_app worker --loglevel=info --concurrency=2
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A worker.celery_app inspect ping -d celery@$(hostname) | grep -q 'OK'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Celery Beat (Scheduler)
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      # Database
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres/${DB_NAME:-smartycrop}
+      
+      # Redis
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      
+      # App settings
+      DEBUG: "true"
+      SECRET_KEY: dev-secret-key-change-in-production
+      LOG_LEVEL: DEBUG
+      
+      # Cleanup Configuration
+      JOB_RETENTION_DAYS: "7"
+      CLEANUP_ENABLED: "true"
+    volumes:
+      - ./api:/app
+      - celery_beat_data:/app/celerybeat
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - smartycrop_network
+    restart: unless-stopped
+    command: >
+      sh -c "
+      echo 'Waiting for services...';
+      sleep 20;
+      echo 'Starting Celery beat...';
+      celery -A worker.celery_app beat --loglevel=info --schedule=/app/celerybeat/celerybeat-schedule
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /app/celerybeat/celerybeat-schedule || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # Flower (Celery monitoring)
+  flower:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5555:5555"
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      FLOWER_USER: admin
+      FLOWER_PASSWORD: dev
+    volumes:
+      - ./api:/app
+    depends_on:
+      - redis
+    networks:
+      - smartycrop_network
+    restart: unless-stopped
+    command: >
+      sh -c "
+      echo 'Starting Flower...';
+      celery -A worker.celery_app flower --port=5555 --basic-auth=admin:dev
+      "
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5555/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Frontend (Development)
+  frontend:
+    build:
+      context: ./smartcrop-web
+      dockerfile: Dockerfile
+      target: development
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+      - NEXT_PUBLIC_APPLE_CLIENT_ID=${NEXT_PUBLIC_APPLE_CLIENT_ID:-}
+      - NEXT_PUBLIC_APPLE_REDIRECT_URI=http://localhost:3000/auth/apple/callback
+      - NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-pk_test_REDACTED}
+      - API_INTERNAL_URL=http://api:8000
+    volumes:
+      - ./smartcrop-web:/app
+      - /app/node_modules
+    depends_on:
+      - api
+    networks:
+      - smartycrop_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    name: smartycrop_postgres_data_dev
+  redis_data:
+    name: smartycrop_redis_data_dev
+  storage_data:
+    name: smartycrop_storage_data_dev
+  celery_beat_data:
+    name: smartycrop_celery_beat_data_dev
+  ai_models:
+    name: smartycrop_ai_models_dev
+
+networks:
+  smartycrop_network:
+    driver: bridge
+    external: false
+    name: smartycrop_network_dev

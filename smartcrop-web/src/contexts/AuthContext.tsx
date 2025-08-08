@@ -23,7 +23,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Handle token expiration
   const handleTokenExpired = useCallback(() => {
-    console.log('Token expired, logging out and redirecting to home')
+    if (process.env.NODE_ENV === 'development') {
+      console.log('Token expired, logging out and redirecting to home')
+    }
     setUser(null)
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
@@ -53,7 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           apiClient.setToken(null)
           // Don't log errors for expected scenarios like expired tokens
           if (error instanceof Error && !error.message.includes('Authentication required')) {
-            console.error('Auth check failed:', error.message)
+            if (process.env.NODE_ENV === 'development') {
+              console.error('Auth check failed:', error.message)
+            }
           }
         }
       }
@@ -74,7 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const userData = await apiClient.getCurrentUser()
             setUser(userData)
           } catch (error) {
-            console.error('Failed to load user after OAuth:', error)
+            if (process.env.NODE_ENV === 'development') {
+              console.error('Failed to load user after OAuth:', error)
+            }
           }
         }
       }
@@ -100,15 +106,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const register = async (email: string, password: string, fullName: string) => {
-    console.log('AuthContext: Starting registration...')
+    if (process.env.NODE_ENV === 'development') {
+      console.log('AuthContext: Starting registration...')
+    }
     const response = await apiClient.register(email, password, fullName)
-    console.log('AuthContext: Registration response:', response)
+    if (process.env.NODE_ENV === 'development') {
+      console.log('AuthContext: Registration response:', response)
+    }
     setUser(response.user)
     localStorage.setItem('refresh_token', response.refresh_token)
     
     // Email verification is always required for new registrations
     sessionStorage.setItem('verification_email', response.user.email)
-    console.log('AuthContext: Redirecting to /verify-email')
+    if (process.env.NODE_ENV === 'development') {
+      console.log('AuthContext: Redirecting to /verify-email')
+    }
     router.push('/verify-email')
   }
 
@@ -124,7 +136,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userData = await apiClient.getCurrentUser()
       setUser(userData)
     } catch (error) {
-      console.error('Failed to refresh user:', error)
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Failed to refresh user:', error)
+      }
     }
   }
 
@@ -147,7 +161,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         router.push('/extract')
       }
     } catch (error) {
-      console.error('Failed to load user after OAuth:', error)
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Failed to load user after OAuth:', error)
+      }
       // Clear tokens on error
       localStorage.removeItem('access_token')
       localStorage.removeItem('refresh_token')

@@ -19,6 +19,11 @@ class PricingConfig(BaseSettings):
     points_medium_price: Decimal = Field(Decimal("17.99"), env="NEXT_PUBLIC_POINTS_PRICE_MEDIUM")
     points_large_price: Decimal = Field(Decimal("28.99"), env="NEXT_PUBLIC_POINTS_PRICE_LARGE")
     
+    # Subscription plans
+    monthly_points: int = Field(40, env="NEXT_PUBLIC_MONTHLY_POINTS")
+    monthly_price: Decimal = Field(Decimal("9.99"), env="NEXT_PUBLIC_MONTHLY_PRICE")
+    annual_price: Decimal = Field(Decimal("99.99"), env="NEXT_PUBLIC_ANNUAL_PRICE")
+    
     # Free points configuration  
     free_points_signup: int = Field(5, env="FREE_POINTS_SIGNUP")
     

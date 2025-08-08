@@ -69,7 +69,10 @@ export async function GET(
     })
   } catch (error) {
     console.error('Proxy error:', error)
-    return new NextResponse(JSON.stringify({ error: 'Proxy failed', details: error.message }), {
+    return new NextResponse(JSON.stringify({ 
+      error: 'Proxy failed', 
+      details: error instanceof Error ? error.message : 'Unknown error' 
+    }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })
@@ -94,6 +97,7 @@ export async function POST(
   }
   const { path } = await params
   const pathString = path.join('/')
+  const API_BASE_URL = process.env.API_INTERNAL_URL || 'http://api:8000'
   // Always add trailing slash for extractions endpoint to avoid redirect
   const finalPath = pathString === 'extractions' ? 'extractions/' : pathString
   const url = `${API_BASE_URL}/api/v1/${finalPath}${request.nextUrl.search}`
@@ -139,7 +143,10 @@ export async function POST(
     })
   } catch (error) {
     console.error('Proxy POST error:', error)
-    return new NextResponse(JSON.stringify({ error: 'Proxy failed', details: error.message }), {
+    return new NextResponse(JSON.stringify({ 
+      error: 'Proxy failed', 
+      details: error instanceof Error ? error.message : 'Unknown error' 
+    }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })
@@ -164,6 +171,7 @@ export async function PUT(
   }
   const { path } = await params
   const pathString = path.join('/')
+  const API_BASE_URL = process.env.API_INTERNAL_URL || 'http://api:8000'
   const url = `${API_BASE_URL}/api/v1/${pathString}${request.nextUrl.search}`
   
   const body = await request.text()
@@ -205,6 +213,7 @@ export async function DELETE(
   }
   const { path } = await params
   const pathString = path.join('/')
+  const API_BASE_URL = process.env.API_INTERNAL_URL || 'http://api:8000'
   const url = `${API_BASE_URL}/api/v1/${pathString}${request.nextUrl.search}`
   
   const response = await fetch(url, {

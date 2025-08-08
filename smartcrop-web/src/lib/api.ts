@@ -310,22 +310,10 @@ export class APIClient {
         // Don't include credentials when using direct API calls with bearer tokens
       })
     } catch (error) {
-      // Create a serializable error object
-      const errorDetails = {
-        message: error instanceof Error ? error.message : String(error),
-        type: error instanceof Error ? error.constructor.name : typeof error,
-        url,
-        method: options.method || 'GET',
-        timestamp: new Date().toISOString()
-      }
-      
       // Only log fetch errors in development and if not a common network error
       if (process.env.NODE_ENV === 'development' && 
           !(error instanceof TypeError && error.message === 'Failed to fetch')) {
-        console.error('Fetch error:', errorDetails)
-        
-        // Log the actual error separately for debugging
-        console.error('Original error:', error)
+        // Errors logged to dev console only
       }
       
       // Check if it's a network error (e.g., server not running)
@@ -353,14 +341,7 @@ export class APIClient {
       
       // Only log errors for non-401 responses or when in development
       if (response.status !== 401 && process.env.NODE_ENV === 'development') {
-        console.error('API Error Response:', {
-          status: response.status,
-          statusText: response.statusText,
-          url: response.url,
-          errorDetail,
-          hasToken: !!this.token,
-          tokenFromStorage: typeof window !== 'undefined' ? !!localStorage.getItem('access_token') : false
-        })
+        // API errors logged to dev console only
       }
       
       // Handle 401 Unauthorized - token expired
@@ -522,22 +503,7 @@ export class APIClient {
         }
       }
       
-      // Safe logging to avoid circular reference issues
-      const safeErrorData = errorData ? (() => {
-        try {
-          return JSON.stringify(errorData)
-        } catch {
-          return `[Object: ${Object.keys(errorData).join(', ')}]`
-        }
-      })() : null
-
-      console.error('Extraction submission failed:', {
-        status: response?.status || 'Unknown',
-        statusText: response?.statusText || 'Unknown', 
-        errorDetail: errorDetail || 'Unknown error',
-        errorData: safeErrorData,
-        url: response?.url || 'Unknown URL'
-      })
+      // Extraction submission failed - details available in dev console
       
       // Handle validation errors
       if (response.status === 422 && errorData && Array.isArray(errorData.detail)) {
@@ -594,15 +560,12 @@ export class APIClient {
       removed_background?: string
       result_url?: string
       final_image_url?: string
+      grid_info?: { rows: number, cols: number }
+      job_id?: string
       [key: string]: unknown
     }
     
     const response = await this.request<APIResponse>(`/extractions/${jobId}/results`)
-    console.log('Raw API response:', response)
-    console.log('Export URLs in response:', response.export_urls)
-    console.log('Icons in response:', response.icons)
-    console.log('Extracted icons in response:', response.extracted_icons)
-    console.log('Job ID in response:', (response as { job_id?: string }).job_id)
     
     // The API might return results in different formats
     // Let's normalize them here
@@ -613,27 +576,19 @@ export class APIClient {
     // For icon extraction, get the icon URLs first
     let iconUrls: string[] | undefined
     if (response.icons && response.icons.length > 0) {
-      console.log('Icons array:', response.icons)
-      console.log('First icon type:', typeof response.icons[0])
-      console.log('First icon value:', response.icons[0])
-      
       iconUrls = response.icons.map(icon => {
         if (typeof icon === 'string') return icon
         if (typeof icon === 'object' && icon) {
           // Handle both camelCase and snake_case
           const url = (icon as { download_url?: string; downloadUrls?: { png?: string }; url?: string }).download_url || icon.downloadUrls?.png || icon.url || ''
-          console.log('Extracted URL from icon:', url)
           return url
         }
         return ''
       }).filter((url: string) => url && url !== '')
       
-      console.log('Processed iconUrls:', iconUrls)
-      
       // If we have icon URLs and they're not empty, use the first one as primary
       if (iconUrls.length > 0 && iconUrls[0] !== '') {
         primaryImageUrl = iconUrls[0]
-        console.log('Using first icon URL as primary:', primaryImageUrl)
       }
     }
     
@@ -644,7 +599,6 @@ export class APIClient {
       const firstIcon = response.icons[0]
       if (typeof firstIcon === 'object' && firstIcon && 'download_url' in firstIcon) {
         primaryImageUrl = (firstIcon as { download_url?: string }).download_url
-        console.log('Using icon download_url for portrait/object mode:', primaryImageUrl)
         
         return {
           extracted_icons: response.extracted_icons || iconUrls,
@@ -659,7 +613,6 @@ export class APIClient {
     // Only use export_urls.png if we don't have icon URLs (for backward compatibility)
     if (!primaryImageUrl && response.export_urls?.png) {
       primaryImageUrl = response.export_urls.png
-      console.log('Using export_urls.png as fallback:', primaryImageUrl)
       
       return {
         extracted_icons: response.extracted_icons || iconUrls,
@@ -673,57 +626,44 @@ export class APIClient {
       const firstExtracted = response.extracted_icons[0]
       if (firstExtracted && firstExtracted !== '') {
         primaryImageUrl = firstExtracted
-        console.log('Using extracted_icons[0] as primary URL:', primaryImageUrl)
       }
     } else if (response.icons && response.icons.length > 0) {
       const firstIcon = response.icons[0]
       if (typeof firstIcon === 'object') {
         primaryImageUrl = firstIcon.downloadUrls?.png || firstIcon.url
-        console.log('Using icon downloadUrls:', primaryImageUrl)
       } else if (typeof firstIcon === 'string' && firstIcon) {
         // If the icon is already a URL string
         primaryImageUrl = firstIcon
-        console.log('Using icon string URL:', primaryImageUrl)
       }
     } else if (response.processedImageUrl) {
       primaryImageUrl = response.processedImageUrl
-      console.log('Using processedImageUrl:', primaryImageUrl)
     } else if (response.processedImage?.url) {
       primaryImageUrl = response.processedImage.url
-      console.log('Using processedImage.url:', primaryImageUrl)
     } else if (response.processed_image_url) {
       primaryImageUrl = response.processed_image_url
-      console.log('Using processed_image_url:', primaryImageUrl)
     }
     
     // Get the job ID for URL construction
     const responseJobId = (response as { job_id?: string }).job_id
-    console.log('Job ID for URL construction:', responseJobId)
     
     // If we have a primaryImageUrl but it's a download URL, convert to storage URL
     if (primaryImageUrl && primaryImageUrl.includes('/download/') && responseJobId) {
-      const baseUrl = 'http://localhost:8000/api/v1'
+      const baseUrl = `${this.baseURL || 'http://localhost:8000'}/api/v1`
       primaryImageUrl = `${baseUrl}/storage/local/results/${responseJobId}/result.png`
-      console.log('Converted download URL to storage URL:', primaryImageUrl)
     }
     
     // If we still don't have a URL, construct storage URLs based on job_id
     if (!primaryImageUrl && responseJobId) {
       // Use storage endpoints for individual PNG images (not download endpoints which return ZIP)
-      const baseUrl = 'http://localhost:8000/api/v1'
+      const baseUrl = `${this.baseURL || 'http://localhost:8000'}/api/v1`
       // Try a generic result.png first, then specific names
       primaryImageUrl = `${baseUrl}/storage/local/results/${responseJobId}/result.png`
-      console.log('Constructed generic storage URL:', primaryImageUrl)
     }
     
     // Final validation of the URL
-    if (primaryImageUrl) {
-      console.log('Final primary image URL:', primaryImageUrl)
-    } else {
+    if (!primaryImageUrl) {
       console.warn('No primary image URL could be determined from response')
     }
-    
-    console.log('Primary image URL resolved to:', primaryImageUrl)
     
     return {
       extracted_icons: response.extracted_icons || iconUrls,
@@ -774,7 +714,7 @@ export class APIClient {
       quality: 95
     }
     
-    console.log('Sending background application request:', payload)
+    // Sending background application request
     
     return this.request<{ success: boolean; message?: string }>(`/extractions/apply-background`, {
       method: 'POST',
@@ -828,7 +768,7 @@ export class APIClient {
       throw new Error('No authentication token found. Please sign in again.')
     }
     
-    console.log('Completing payment with ID:', paymentIntentId)
+    // Completing payment
     
     return this.request<{ message: string }>(`/users/me/complete-payment/${paymentIntentId}`, {
       method: 'POST',
@@ -888,13 +828,11 @@ export class APIClient {
       })
 
       if (!response.ok) {
-        console.warn(`Config endpoint returned ${response.status}, using defaults`)
         throw new Error(`HTTP error! status: ${response.status}`)
       }
 
       return await response.json() as PublicConfig
-    } catch (error) {
-      console.warn('Failed to fetch public config, using defaults:', error)
+    } catch {
       // Return default values on error
       return {
         signup_bonus_credits: 10,

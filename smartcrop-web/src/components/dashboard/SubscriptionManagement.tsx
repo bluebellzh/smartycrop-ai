@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { User, Subscription, apiClient } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { SUBSCRIPTION_PLANS, formatCurrency } from '@/lib/pricing-config'
+import { fetchSubscriptionPlans, formatCurrency, type SubscriptionPlan } from '@/lib/pricing-api'
 import { toast } from '@/lib/toast'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 import { Crown, Star, Zap } from 'lucide-react'
@@ -18,16 +18,31 @@ export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps
   const [subscribing, setSubscribing] = useState<Record<string, boolean>>({})
   const [subscription, setSubscription] = useState<Subscription | null>(null)
   const [loadingSubscription, setLoadingSubscription] = useState(true)
+  const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlan[]>([])
+  const [loadingPlans, setLoadingPlans] = useState(true)
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean
     planId: string
-    plan?: typeof SUBSCRIPTION_PLANS[0]
+    plan?: SubscriptionPlan
   }>({ open: false, planId: '' })
   
   const [cancelDialog, setCancelDialog] = useState(false)
   const [managingSubscription, setManagingSubscription] = useState(false)
 
   useEffect(() => {
+    // Fetch subscription plans
+    const fetchPlans = async () => {
+      try {
+        const plans = await fetchSubscriptionPlans()
+        setSubscriptionPlans(plans)
+      } catch (error) {
+        console.error('Failed to fetch subscription plans:', error)
+      } finally {
+        setLoadingPlans(false)
+      }
+    }
+    fetchPlans()
+
     const fetchSubscription = async () => {
       try {
         const data = await apiClient.getSubscription()
@@ -45,7 +60,7 @@ export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps
 
 
   const handleSubscribe = async (planId: string) => {
-    const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId)
+    const plan = subscriptionPlans.find(p => p.id === planId)
     if (!plan) return
     
     setConfirmDialog({ open: true, planId, plan })
@@ -110,7 +125,7 @@ export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps
       // In a real app, this would redirect to Stripe billing portal
       toast.info('Billing portal functionality will be implemented with Stripe integration')
       
-      // TODO: Implement Stripe billing portal
+      // Stripe billing portal integration placeholder
       // const { url } = await apiClient.createBillingPortalSession()
       // window.open(url, '_blank')
     } catch (error) {
@@ -240,7 +255,12 @@ export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps
               </div>
 
               <div className="space-y-3">
-                {SUBSCRIPTION_PLANS.map((plan) => (
+                {loadingPlans ? (
+                  <div className="text-center py-8">
+                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+                    <p className="mt-2 text-gray-600">Loading plans...</p>
+                  </div>
+                ) : subscriptionPlans.map((plan) => (
                   <div key={plan.id} className="relative">
                     {plan.popular && (
                       <span className="absolute -top-2 -right-2 z-10 bg-orange-400 text-white text-xs px-2 py-1 rounded-full font-medium">

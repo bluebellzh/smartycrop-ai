@@ -17,7 +17,9 @@ function AuthCallbackContent() {
       const error = searchParams.get('error')
 
       if (error) {
-        console.error('OAuth error:', error)
+        if (process.env.NODE_ENV === 'development') {
+          console.error('OAuth error:', error)
+        }
         router.push('/login?error=oauth_failed')
         return
       }
@@ -34,7 +36,9 @@ function AuthCallbackContent() {
           // Redirect to dashboard page
           router.push('/dashboard')
         } catch (error) {
-          console.error('Failed to get user data:', error)
+          if (process.env.NODE_ENV === 'development') {
+            console.error('Failed to get user data:', error)
+          }
           router.push('/login?error=auth_failed')
         }
       } else {

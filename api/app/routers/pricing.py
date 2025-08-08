@@ -43,6 +43,11 @@ async def get_points_packages() -> Dict[str, Any]:
 @router.get("/config")
 async def get_pricing_config() -> Dict[str, Any]:  
     """Get all pricing configuration"""
+    
+    # Calculate annual savings
+    monthly_total = float(pricing_config.monthly_price) * 12
+    annual_savings = round(((monthly_total - float(pricing_config.annual_price)) / monthly_total) * 100)
+    
     return {
         "points_packages": {
             "small": {
@@ -58,6 +63,38 @@ async def get_pricing_config() -> Dict[str, Any]:
                 "price": float(pricing_config.points_large_price)
             }
         },
+        "subscription_plans": [
+            {
+                "id": f"monthly_{pricing_config.monthly_points}",
+                "name": "Pro Monthly",
+                "price": float(pricing_config.monthly_price),
+                "points": pricing_config.monthly_points,
+                "interval": "month",
+                "period": "per month",
+                "popular": True,
+                "features": [
+                    f"{pricing_config.monthly_points} points per month",
+                    "Premium extraction quality",
+                    "Priority processing"
+                ]
+            },
+            {
+                "id": f"annual_{pricing_config.monthly_points * 12}",
+                "name": "Pro Annual",
+                "price": float(pricing_config.annual_price),
+                "points": pricing_config.monthly_points * 12,
+                "interval": "year",
+                "period": "per year",
+                "popular": False,
+                "savings": f"Save {annual_savings}%",
+                "features": [
+                    f"{pricing_config.monthly_points * 12} points per year",
+                    "Premium extraction quality",
+                    "Priority processing",
+                    "Exclusive features"
+                ]
+            }
+        ],
         "currency": "USD",
         "free_points_signup": pricing_config.free_points_signup,
         "how_points_work": [

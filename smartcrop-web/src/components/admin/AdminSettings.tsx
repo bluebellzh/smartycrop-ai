@@ -136,7 +136,7 @@ export function AdminSettings() {
   const loadSettings = async () => {
     try {
       setLoading(true)
-      // TODO: When backend endpoints are ready, fetch real settings
+      // Backend settings endpoints integration placeholder
       // const response = await apiClient.admin.getSettings()
       // setSettings(response)
       

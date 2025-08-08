@@ -48,7 +48,7 @@ interface AnalyticsData {
 
 export default function AnalyticsPage() {
   const router = useRouter()
-  const { user, loading: authLoading } = useAuth()
+  const { user, isLoading: authLoading } = useAuth()
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -108,8 +108,8 @@ export default function AnalyticsPage() {
   }
 
   const handleExport = () => {
-    // TODO: Implement CSV export
-    console.log('Exporting analytics data...')
+    // CSV export functionality placeholder - requires backend implementation
+    alert('CSV export feature coming soon!')
   }
 
   if (authLoading || loading) {

@@ -9,30 +9,41 @@ import { apiClient } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { fetchPricingConfig } from '@/lib/pricing-api'
 
-export default function VerifyEmailTokenPage({ params }: { params: { token: string } }) {
+export default function VerifyEmailTokenPage({ params }: { params: Promise<{ token: string }> }) {
   const router = useRouter()
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [errorMessage, setErrorMessage] = useState('')
   const [freePoints, setFreePoints] = useState(10) // fallback value
+  const [token, setToken] = useState<string | null>(null)
 
   useEffect(() => {
+    const initializeComponent = async () => {
+      const resolvedParams = await params
+      setToken(resolvedParams.token)
+    }
+    
     const loadPricingConfig = async () => {
       try {
         const config = await fetchPricingConfig()
         setFreePoints(config.free_points_signup)
       } catch (error) {
-        console.error('Failed to load pricing config:', error)
+        if (process.env.NODE_ENV === 'development') {
+          console.error('Failed to load pricing config:', error)
+        }
         // Keep fallback value
       }
     }
     
+    initializeComponent()
     loadPricingConfig()
-  }, [])
+  }, [params])
 
   useEffect(() => {
+    if (!token) return
+    
     const verifyEmail = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/verify-email/${params.token}`, {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/verify-email/${token}`, {
           method: 'POST',
         })
         
@@ -64,7 +75,7 @@ export default function VerifyEmailTokenPage({ params }: { params: { token: stri
     }
 
     verifyEmail()
-  }, [params.token, router, freePoints])
+  }, [token, router, freePoints])
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center p-4">

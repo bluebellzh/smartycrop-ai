@@ -149,7 +149,9 @@ export function AdminAnalytics() {
         })
         setAlerts(alertsData?.alerts || [])
       } catch (apiError) {
-        console.error('Failed to fetch real analytics, using mock data:', apiError)
+        if (process.env.NODE_ENV === 'development') {
+          console.error('Failed to fetch real analytics, using mock data:', apiError)
+        }
         // Fall back to mock data
         const mockData: SystemAnalytics = {
         userMetrics: {

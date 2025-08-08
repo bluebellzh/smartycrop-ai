@@ -15,9 +15,9 @@ import {
 import Link from 'next/link'
 
 interface BlogPostPageProps {
-  params: {
+  params: Promise<{
     id: string
-  }
+  }>
 }
 
 export async function generateStaticParams() {
@@ -28,7 +28,8 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
-  const post = getBlogPost(params.id)
+  const { id } = await params
+  const post = getBlogPost(id)
   
   if (!post) {
     return {
@@ -66,14 +67,15 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   }
 }
 
-export default function BlogPostPage({ params }: BlogPostPageProps) {
-  const post = getBlogPost(params.id)
+export default async function BlogPostPage({ params }: BlogPostPageProps) {
+  const { id } = await params
+  const post = getBlogPost(id)
   
   if (!post) {
     notFound()
   }
 
-  const relatedPosts = getRelatedPosts(params.id)
+  const relatedPosts = getRelatedPosts(id)
 
   return (
     <>
