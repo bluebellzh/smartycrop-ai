@@ -489,6 +489,174 @@ The system includes automated cleanup to maintain optimal performance:
 
 See [Cleanup Migration Guide](docs/CLEANUP_MIGRATION_GUIDE.md) for upgrading existing deployments.
 
+## 🧪 Smoke Tests & Quality Assurance
+
+Comprehensive smoke test suite to validate system functionality and performance:
+
+### Running Smoke Tests
+
+**Prerequisites:**
+```bash
+# Install test dependencies
+pip install pytest pytest-asyncio requests psycopg2-binary redis pillow
+```
+
+**Quick Test Run:**
+```bash
+# Option 1: Use the automated script (RECOMMENDED)
+./run_smoke_tests.sh                    # Auto-detect Docker and run all tests
+./run_smoke_tests.sh --docker          # Force run in Docker (recommended)  
+./run_smoke_tests.sh --health          # Run only health tests
+./run_smoke_tests.sh --workflows       # Run only workflow tests
+./run_smoke_tests.sh --performance     # Run only performance tests
+
+# Option 2: Manual pytest execution (requires dependencies)
+API_BASE_URL=http://localhost:8000/api/v1 DB_PASSWORD=postgres DB_NAME=smartycrop \
+python -m pytest smoke_tests/ -v
+
+# Option 3: Run specific test suites manually
+python -m pytest smoke_tests/test_system_health.py -v         # System health checks
+python -m pytest smoke_tests/test_critical_workflows.py -v   # User workflow tests  
+python -m pytest smoke_tests/test_performance_baselines.py -v # Performance tests
+```
+
+### Test Suites Overview
+
+**🏥 System Health Tests** (`test_system_health.py`)
+- API health endpoint validation
+- PostgreSQL connectivity and schema verification
+- Redis cache/queue functionality testing
+- Storage system file operations
+- Frontend accessibility checks
+
+**👤 Critical Workflow Tests** (`test_critical_workflows.py`) 
+- Anonymous icon extraction (free tier with watermarks)
+- User registration and authentication flow
+- Authenticated premium extraction features
+- Background removal functionality
+- Pricing and points system validation
+
+**⚡ Performance Baseline Tests** (`test_performance_baselines.py`)
+- API response time monitoring (<1s for health checks)
+- Job submission performance tracking (<5s submission)
+- Concurrent load handling (5 simultaneous requests)
+- Database query performance (<3s for complex queries)
+- Resource usage monitoring and optimization
+
+### Test Results & Validation
+
+**✅ Expected Results:**
+```
+System Health: PASS (5/5 services healthy)
+- API Health: ✅ <200ms response time
+- Database: ✅ PostgreSQL connected, 3+ core tables found
+- Redis: ✅ Cache operations successful
+- Storage: ✅ File read/write operations working
+- Frontend: ✅ Next.js application accessible
+
+Critical Workflows: PASS (5/5 workflows validated)
+- Anonymous Extraction: ✅ Rate limiting properly enforced
+- User Registration: ✅ JWT tokens generated, 3 points awarded
+- Authenticated Extraction: ✅ Payment system validation working
+- Background Removal: ✅ Portrait processing functional
+- Pricing System: ✅ Point packages and subscription data available
+
+Performance Baselines: PASS (5/5 metrics within thresholds)
+- API Health Performance: ✅ <1000ms average
+- Job Submission: ✅ <5000ms with rate limiting compliance
+- Concurrent Load: ✅ 5 requests handled simultaneously
+- Database Performance: ✅ <3000ms for pricing queries
+- Resource Usage: ✅ System monitoring functional
+```
+
+### Environment Configuration
+
+**Development Testing:**
+```bash
+# Configure for local development
+API_BASE_URL=http://localhost:8000/api/v1
+DB_PASSWORD=postgres
+DB_NAME=smartycrop
+DB_USER=postgres
+```
+
+**Production Testing:**
+```bash
+# Option 1: Use production script (RECOMMENDED)
+# Set up environment variables first
+export API_BASE_URL=https://www.smartycrop.com/api/v1
+export DB_PASSWORD=your-production-password
+export DB_NAME=smartycrop
+export DB_HOST=your.prod.db.host
+export DB_USER=smartycrop_user
+export REDIS_HOST=your.prod.redis.host
+
+./run_smoke_tests_production.sh           # Run all production tests
+./run_smoke_tests_production.sh --health  # Run only health checks
+
+# Option 2: Use environment file
+cp .env.production.template .env.production
+# Edit .env.production with your production values
+source .env.production && ./run_smoke_tests_production.sh
+
+# Option 3: Manual configuration for production
+API_BASE_URL=https://www.smartycrop.com/api/v1 \
+DB_PASSWORD=your-production-password \
+DB_NAME=smartycrop \
+ENVIRONMENT=production \
+python -m pytest smoke_tests/ -v
+```
+
+### Integration with CI/CD
+
+**GitHub Actions Example:**
+```yaml
+name: Smoke Tests
+on: [push, pull_request]
+jobs:
+  smoke-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: smartycrop
+      redis:
+        image: redis:7
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run Smoke Tests  
+        run: |
+          API_BASE_URL=http://localhost:8000/api/v1 \
+          DB_PASSWORD=postgres \
+          python -m pytest smoke_tests/ -v --tb=short
+```
+
+### Troubleshooting Tests
+
+**Common Issues:**
+
+**Rate Limiting (429 errors):** 
+- ✅ Expected behavior - tests validate rate limiting works
+- Anonymous users: 5 requests/60 seconds limit
+- Tests include appropriate delays between requests
+
+**Payment Required (402 errors):**
+- ✅ Expected behavior - validates billing system works  
+- Test users need points for authenticated extractions
+- Tests verify payment system is properly enforced
+
+**Database Connection Issues:**
+- Ensure PostgreSQL is running with correct credentials
+- Verify `.env.local` has matching database configuration
+- Check Docker services are healthy: `docker-compose ps`
+
+**Test Timeout Issues:**
+- Increase timeout values in `smoke_tests/conftest.py`
+- Check system resources (8GB+ RAM recommended)
+- Verify AI models are downloaded and accessible
+
 ## 🎯 Three Processing Modes
 
 1. **Icon Extraction** - Extract individual icons from grids and sprite sheets
