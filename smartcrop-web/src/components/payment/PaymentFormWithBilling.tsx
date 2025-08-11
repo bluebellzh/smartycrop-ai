@@ -32,7 +32,7 @@ interface PaymentFormProps {
 }
 
 const PaymentFormContent: React.FC<PaymentFormProps> = ({
-  clientSecret: _clientSecret, // eslint-disable-line @typescript-eslint/no-unused-vars
+  clientSecret: _clientSecret,
   amount,
   currency = 'USD',
   onSuccess,
@@ -95,10 +95,10 @@ const PaymentFormContent: React.FC<PaymentFormProps> = ({
       radios: true,
       spacedAccordionItems: false
     },
-    fields: {
+    defaultValues: {
       billingDetails: {
         address: {
-          country: 'auto'
+          country: 'US'
         }
       }
     }

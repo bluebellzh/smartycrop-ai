@@ -1,54 +1,86 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Sparkles, Palette, Brush } from "lucide-react";
+import { Sparkles, Palette, Brush, ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
+import { apiClient, type Style } from "@/lib/api";
+import { UserMenu } from "@/components/shared/UserMenu";
+import { PointsIcon } from "@/components/ui/points-icon";
+import { toast } from "@/lib/toast";
 
-interface StyleCategory {
-  id: string;
-  name: string;
-  description: string;
-  icon: React.ReactNode;
-  previewImage: string;
-  gradient: string;
-}
+// Default icon mapping for styles
+const getStyleIcon = (code: string) => {
+  switch (code) {
+    case "one-line":
+      return <Brush className="w-8 h-8" />;
+    case "watercolor":
+      return <Palette className="w-8 h-8" />;
+    case "oil-painting":
+      return <Sparkles className="w-8 h-8" />;
+    default:
+      return <Palette className="w-8 h-8" />;
+  }
+};
 
-const styleCategories: StyleCategory[] = [
-  {
-    id: "one-line",
-    name: "ONE-LINE DRAWING",
-    description: "Minimalist continuous line art",
-    icon: <Brush className="w-8 h-8" />,
-    previewImage: "/styles/one-line-preview.jpg",
-    gradient: "from-purple-600 to-pink-600",
-  },
-  {
-    id: "watercolor",
-    name: "WATERCOLOR PAINTING",
-    description: "Soft, artistic watercolor effects",
-    icon: <Palette className="w-8 h-8" />,
-    previewImage: "/styles/watercolor-preview.jpg",
-    gradient: "from-cyan-500 to-blue-600",
-  },
-  {
-    id: "oil-painting",
-    name: "OIL PAINTING",
-    description: "Classic oil painting textures",
-    icon: <Sparkles className="w-8 h-8" />,
-    previewImage: "/styles/oil-preview.jpg",
-    gradient: "from-amber-500 to-orange-600",
-  },
-];
+// Default gradient mapping
+const getStyleGradient = (code: string) => {
+  switch (code) {
+    case "one-line":
+      return "from-purple-600 to-pink-600";
+    case "watercolor":
+      return "from-cyan-500 to-blue-600";
+    case "oil-painting":
+      return "from-amber-500 to-orange-600";
+    default:
+      return "from-indigo-600 to-purple-600";
+  }
+};
 
 export default function StylesPage() {
   const router = useRouter();
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
+  const [styles, setStyles] = useState<Style[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    loadStyles();
+  }, []);
+
+  const loadStyles = async () => {
+    try {
+      setIsLoading(true);
+      const response = await apiClient.getAvailableStyles();
+      setStyles(response.styles);
+    } catch (error) {
+      console.error('Failed to load styles:', error);
+      toast.error('Failed to load styles');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
+      {/* Fixed Top Right Avatar */}
+      <div className="fixed top-6 right-6 z-50">
+        <UserMenu />
+      </div>
+
+      {/* Back Button */}
+      <div className="absolute top-6 left-6 z-40">
+        <Button
+          variant="ghost"
+          onClick={() => router.push('/')}
+          className="text-white hover:bg-white/20"
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Home
+        </Button>
+      </div>
+
       {/* Hero Section */}
       <div className="relative overflow-hidden bg-gradient-to-r from-purple-600 to-pink-600 text-white">
         <div className="absolute inset-0 bg-black/20" />
@@ -67,7 +99,9 @@ export default function StylesPage() {
             </p>
             <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-6 py-3 rounded-full">
               <Sparkles className="w-5 h-5" />
-              <span className="font-semibold">2 points per style transformation</span>
+              <span className="font-semibold flex items-center">
+                2 <PointsIcon className="ml-1 mr-2 w-4 h-4" /> per style transformation
+              </span>
             </div>
           </motion.div>
         </div>
@@ -84,52 +118,75 @@ export default function StylesPage() {
             Choose Your Style
           </h2>
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {styleCategories.map((category, index) => (
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="animate-pulse">
+                  <Card>
+                    <div className="h-64 bg-gray-200 dark:bg-gray-700" />
+                    <div className="p-6">
+                      <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded mb-2" />
+                      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded mb-4" />
+                      <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded" />
+                    </div>
+                  </Card>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {styles.map((style, index) => (
               <motion.div
-                key={category.id}
+                key={style.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 * index, duration: 0.5 }}
               >
                 <Card
                   className="relative overflow-hidden cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-2xl"
-                  onMouseEnter={() => setHoveredCategory(category.id)}
+                  onMouseEnter={() => setHoveredCategory(style.code)}
                   onMouseLeave={() => setHoveredCategory(null)}
-                  onClick={() => router.push(`/styles/${category.id}/create`)}
+                  onClick={() => router.push(`/styles/${style.code}/create`)}
                 >
-                  <div className={`absolute inset-0 bg-gradient-to-br ${category.gradient} opacity-0 transition-opacity duration-300 ${
-                    hoveredCategory === category.id ? "opacity-10" : ""
+                  <div className={`absolute inset-0 bg-gradient-to-br ${getStyleGradient(style.code)} opacity-0 transition-opacity duration-300 ${
+                    hoveredCategory === style.code ? "opacity-10" : ""
                   }`} />
                   
                   <CardContent className="p-0">
                     {/* Preview Image */}
                     <div className="relative h-64 bg-gray-200 dark:bg-gray-700 overflow-hidden">
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <div className={`p-4 rounded-full bg-gradient-to-br ${category.gradient} text-white`}>
-                          {category.icon}
+                        <div 
+                          className="p-4 rounded-full text-white"
+                          style={{ background: style.gradient || `linear-gradient(135deg, ${getStyleGradient(style.code).replace('from-', '').replace('to-', '').replace(' ', ', ')})` }}
+                        >
+                          {style.icon || getStyleIcon(style.code)}
                         </div>
                       </div>
-                      {/* Add actual preview images when available */}
-                      {/*<Image
-                        src={category.previewImage}
-                        alt={category.name}
-                        fill
-                        className="object-cover"
-                      />*/}
                     </div>
                     
-                    {/* Category Info */}
+                    {/* Style Info */}
                     <div className="p-6">
                       <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-white">
-                        {category.name}
+                        {style.name.toUpperCase()}
                       </h3>
                       <p className="text-gray-600 dark:text-gray-400 mb-4">
-                        {category.description}
+                        {style.description || "Transform your photos with AI"}
                       </p>
                       
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="text-sm text-gray-500 flex items-center">
+                          {style.generation_cost} <PointsIcon className="ml-1 w-4 h-4" /> per image
+                        </span>
+                        {style.templates && (
+                          <span className="text-sm text-gray-500">
+                            {style.templates.length} templates
+                          </span>
+                        )}
+                      </div>
+                      
                       <Button
-                        className={`w-full bg-gradient-to-r ${category.gradient} text-white hover:opacity-90 transition-opacity`}
+                        className={`w-full bg-gradient-to-r ${getStyleGradient(style.code)} text-white hover:opacity-90 transition-opacity`}
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
                         Select Style
@@ -140,6 +197,7 @@ export default function StylesPage() {
               </motion.div>
             ))}
           </div>
+          )}
         </motion.div>
 
         {/* Info Section */}

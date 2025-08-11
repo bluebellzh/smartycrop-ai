@@ -29,6 +29,7 @@ interface AppleSignInResponse {
 
 interface AppleID {
   auth: {
+    init: (config: Partial<AppleSignInConfig>) => void
     signIn: (config: AppleSignInConfig) => Promise<AppleSignInResponse>
   }
 }
@@ -271,7 +272,13 @@ export function ProfessionalLoginPage() {
       console.log('Initiating Apple Sign In...')
       
       try {
-        const data = await AppleID.auth.signIn()
+        const data = await AppleID.auth.signIn({
+          clientId: process.env.NEXT_PUBLIC_APPLE_CLIENT_ID || 'com.smartycrop',
+          scope: 'name email',
+          redirectURI: process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI || `${window.location.origin}/auth/apple/callback`,
+          state: Math.random().toString(36).substring(2, 15),
+          usePopup: true
+        })
         console.log('Apple Sign In response:', data)
         
         if (!data?.authorization?.id_token || !data?.authorization?.code) {
@@ -315,12 +322,13 @@ export function ProfessionalLoginPage() {
         }
       } catch (appleError: unknown) {
         // Handle Apple SDK specific errors
-        if (appleError?.error) {
-          console.error('Apple SDK error:', appleError.error)
-          if (appleError.error === 'popup_closed_by_user') {
+        if (appleError && typeof appleError === 'object' && 'error' in appleError) {
+          const errorObj = appleError as { error: string }
+          console.error('Apple SDK error:', errorObj.error)
+          if (errorObj.error === 'popup_closed_by_user') {
             return // User cancelled, don't show error
           }
-          throw new Error(`Apple Sign In error: ${appleError.error}`)
+          throw new Error(`Apple Sign In error: ${errorObj.error}`)
         }
         throw appleError
       }

@@ -25,7 +25,7 @@ export function BulkActionsBar({ selectedCount, onBulkAction, onClearSelection }
           alert('Please enter a valid number for points adjustment')
           return
         }
-        await onBulkAction(action, { points })
+        await onBulkAction(action, { adjustment: points })
         setPointsAdjustment('')
       } else {
         await onBulkAction(action)

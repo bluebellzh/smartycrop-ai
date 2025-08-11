@@ -510,21 +510,21 @@ export default function TermsPage() {
                 <div className="ml-14 space-y-6">
                   {section.content.map((item, itemIndex) => (
                     <div key={itemIndex}>
-                      {item.subtitle && (
+                      {'subtitle' in item && item.subtitle && (
                         <h3 className="text-lg font-semibold text-gray-800 mb-3">
                           {item.subtitle}
                         </h3>
                       )}
-                      {item.text && (
+                      {'text' in item && item.text && (
                         <p
                           className={`text-gray-600 leading-relaxed ${
-                            item.subtitle ? "" : "mb-4"
+                            'subtitle' in item && item.subtitle ? "" : "mb-4"
                           }`}
                         >
                           {item.text}
                         </p>
                       )}
-                      {item.items && (
+                      {'items' in item && item.items && (
                         <ul className="space-y-2">
                           {item.items.map((listItem, listIndex) => (
                             <li

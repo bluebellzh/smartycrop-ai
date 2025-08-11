@@ -239,6 +239,82 @@ export interface PublicConfig {
   }
 }
 
+// Style Gallery Types
+export interface Style {
+  id: string
+  code: string
+  name: string
+  description?: string
+  gradient?: string
+  icon?: string
+  generation_cost: number
+  hd_download_cost: number
+  is_active: boolean
+  display_order: number
+  templates?: StyleTemplate[]
+}
+
+export interface StyleTemplate {
+  id: string
+  code: string
+  name: string
+  description?: string
+  default_model: string
+  default_prompt: string
+  preview_image_url: string
+  thumbnail_image_url: string
+  is_active: boolean
+  display_order: number
+  usage_count?: number
+}
+
+export interface AIModel {
+  id: string
+  code: string
+  model_id: string
+  name: string
+  provider: string
+  supports_styles: string[]
+  is_premium: boolean
+  is_active: boolean
+  default_parameters?: Record<string, unknown>
+}
+
+export interface StyleJob {
+  id: string
+  user_id: string
+  style_id: string
+  template_id?: string
+  model_id: string
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  original_file_key: string
+  processed_file_key?: string
+  preview_file_key?: string
+  final_prompt: string
+  model_parameters?: Record<string, unknown>
+  processing_time_ms?: number
+  points_charged: number
+  hd_points_charged?: number
+  created_at: string
+  completed_at?: string
+  error_message?: string
+}
+
+export interface StyleGenerationRequest {
+  style_code: string
+  model_code?: string
+  template_code?: string
+  custom_prompt?: string
+  model_parameters?: Record<string, unknown>
+}
+
+export interface StyleGenerationResponse {
+  job_id: string
+  status: string
+  message?: string
+  estimated_time?: number
+}
+
 export class APIClient {
   private baseURL: string
   private token: string | null = null
@@ -493,7 +569,7 @@ export class APIClient {
       
       try {
         errorData = await response.json()
-        errorDetail = errorData.detail || errorData.message || errorDetail
+        errorDetail = errorData?.detail || errorData?.message || errorDetail
       } catch {
         // Response might not be JSON
         try {
@@ -855,6 +931,73 @@ export class APIClient {
       method: 'PATCH',
       body: JSON.stringify(data)
     })
+  }
+
+  // Style Gallery endpoints
+  async getAvailableStyles() {
+    return this.request<{ styles: Style[] }>('/styles/available')
+  }
+
+  async getStyleModels() {
+    return this.request<{ models: AIModel[] }>('/styles/models')
+  }
+
+  async generateStyle(file: File, options: StyleGenerationRequest) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('style_code', options.style_code)
+    if (options.model_code) formData.append('model_code', options.model_code)
+    if (options.template_code) formData.append('template_code', options.template_code)
+    if (options.custom_prompt) formData.append('custom_prompt', options.custom_prompt)
+    if (options.model_parameters) {
+      formData.append('model_parameters', JSON.stringify(options.model_parameters))
+    }
+
+    const headers: Record<string, string> = {}
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`
+    }
+
+    const url = this.baseURL ? `${this.baseURL}/styles/generate` : '/api/v1/styles/generate'
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+    })
+
+    if (!response.ok) {
+      let errorDetail = 'An error occurred'
+      try {
+        const errorData = await response.json()
+        errorDetail = errorData.detail || errorData.message || errorDetail
+      } catch {
+        errorDetail = `HTTP error! status: ${response.status}`
+      }
+      throw new Error(errorDetail)
+    }
+
+    return response.json() as Promise<StyleGenerationResponse>
+  }
+
+  async getStyleJobStatus(jobId: string) {
+    return this.request<StyleJob>(`/styles/status/${jobId}`)
+  }
+
+  async downloadStyleHD(jobId: string) {
+    return this.request<{ download_url: string; points_charged: number }>(`/styles/download-hd/${jobId}`, {
+      method: 'POST'
+    })
+  }
+
+  async getStyleHistory(limit = 20, offset = 0) {
+    return this.request<{ jobs: StyleJob[]; total: number }>(`/styles/history?limit=${limit}&offset=${offset}`)
+  }
+
+  async getStyleTemplateImage(style: string, template: string, type: 'preview' | 'thumbnail') {
+    const url = this.baseURL 
+      ? `${this.baseURL}/styles/templates/${style}/${template}/${type}`
+      : `/api/v1/styles/templates/${style}/${template}/${type}`
+    return url
   }
 
   // Admin API Methods

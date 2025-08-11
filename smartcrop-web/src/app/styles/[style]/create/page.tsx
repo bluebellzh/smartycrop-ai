@@ -5,106 +5,16 @@ import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ChevronLeft, Upload, Sparkles, AlertCircle, Check } from "lucide-react";
+import { ChevronLeft, Upload, Sparkles, AlertCircle, Check, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useDropzone } from "react-dropzone";
 import Image from "next/image";
 import { useAuth } from "@/contexts/AuthContext";
 import { PointsIcon } from "@/components/ui/points-icon";
+import { apiClient, type Style, type StyleTemplate, type AIModel } from "@/lib/api";
+import { toast } from "@/lib/toast";
 
-interface StyleTemplate {
-  id: string;
-  name: string;
-  description: string;
-  previewImage: string;
-}
 
-const styleTemplates: Record<string, StyleTemplate[]> = {
-  "one-line": [
-    {
-      id: "minimal",
-      name: "Minimal",
-      description: "Clean continuous line, no facial details",
-      previewImage: "/templates/one-line-minimal.jpg",
-    },
-    {
-      id: "detailed",
-      name: "Detailed",
-      description: "Includes facial features and fine details",
-      previewImage: "/templates/one-line-detailed.jpg",
-    },
-    {
-      id: "flowing",
-      name: "Flowing",
-      description: "Artistic single-line flow",
-      previewImage: "/templates/one-line-flowing.jpg",
-    },
-    {
-      id: "abstract",
-      name: "Abstract",
-      description: "Creative interpretation with single line",
-      previewImage: "/templates/one-line-abstract.jpg",
-    },
-  ],
-  "watercolor": [
-    {
-      id: "soft-wash",
-      name: "Soft Wash",
-      description: "Light, dreamy effect (great for memorials)",
-      previewImage: "/templates/watercolor-soft.jpg",
-    },
-    {
-      id: "vibrant",
-      name: "Vibrant",
-      description: "Bold, saturated colors",
-      previewImage: "/templates/watercolor-vibrant.jpg",
-    },
-    {
-      id: "vintage",
-      name: "Vintage",
-      description: "Classic watercolor with muted tones",
-      previewImage: "/templates/watercolor-vintage.jpg",
-    },
-    {
-      id: "ethereal",
-      name: "Ethereal",
-      description: "Soft, heavenly style (perfect for pet memorials)",
-      previewImage: "/templates/watercolor-ethereal.jpg",
-    },
-  ],
-  "oil-painting": [
-    {
-      id: "classic",
-      name: "Classic",
-      description: "Traditional portrait style",
-      previewImage: "/templates/oil-classic.jpg",
-    },
-    {
-      id: "impressionist",
-      name: "Impressionist",
-      description: "Loose brushstrokes, vibrant",
-      previewImage: "/templates/oil-impressionist.jpg",
-    },
-    {
-      id: "modern",
-      name: "Modern",
-      description: "Bold colors and strokes",
-      previewImage: "/templates/oil-modern.jpg",
-    },
-    {
-      id: "renaissance",
-      name: "Renaissance",
-      description: "Old master technique",
-      previewImage: "/templates/oil-renaissance.jpg",
-    },
-  ],
-};
-
-const styleInfo: Record<string, { name: string; gradient: string; cost: number }> = {
-  "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", cost: 2 },
-  "watercolor": { name: "Watercolor Painting", gradient: "from-cyan-500 to-blue-600", cost: 2 },
-  "oil-painting": { name: "Oil Painting", gradient: "from-amber-500 to-orange-600", cost: 2 },
-};
 
 export default function StyleCreatePage() {
   const router = useRouter();
@@ -112,18 +22,60 @@ export default function StyleCreatePage() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   
-  const style = params.style as string;
-  const templates = styleTemplates[style] || [];
+  const styleCode = params.style as string;
   
-  const [selectedTemplate, setSelectedTemplate] = useState<string>(
-    searchParams.get("template") || templates[0]?.id || ""
-  );
+  const [currentStyle, setCurrentStyle] = useState<Style | null>(null);
+  const [models, setModels] = useState<AIModel[]>([]);
+  const [selectedModel, setSelectedModel] = useState<AIModel | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<StyleTemplate | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [customPrompt, setCustomPrompt] = useState<string>("");
 
-  const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", cost: 2 };
+  const loadStyleData = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const [stylesRes, modelsRes] = await Promise.all([
+        apiClient.getAvailableStyles(),
+        apiClient.getStyleModels()
+      ]);
+      
+      const foundStyle = stylesRes.styles.find(s => s.code === styleCode);
+      if (!foundStyle) {
+        toast.error('Style not found');
+        router.push('/styles');
+        return;
+      }
+      
+      setCurrentStyle(foundStyle);
+      setModels(modelsRes.models.filter(m => m.supports_styles.includes(styleCode)));
+      
+      // Set default selections
+      const defaultModel = modelsRes.models.find(m => m.code === 'flux_dev');
+      if (defaultModel) setSelectedModel(defaultModel);
+      
+      if (foundStyle.templates && foundStyle.templates.length > 0) {
+        const templateParam = searchParams.get("template");
+        const defaultTemplate = templateParam 
+          ? foundStyle.templates.find(t => t.code === templateParam) || foundStyle.templates[0]
+          : foundStyle.templates[0];
+        setSelectedTemplate(defaultTemplate);
+      }
+    } catch (error) {
+      console.error('Failed to load style data:', error);
+      toast.error('Failed to load style data');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [styleCode, router, searchParams]);
+
+  // Load style data on mount
+  useEffect(() => {
+    loadStyleData();
+  }, [loadStyleData]);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
@@ -145,19 +97,19 @@ export default function StyleCreatePage() {
   });
 
   const handleGenerate = async () => {
-    if (!uploadedFile) {
-      setError("Please upload an image first");
+    if (!uploadedFile || !currentStyle || !selectedModel) {
+      setError("Please upload an image and select options first");
       return;
     }
 
     if (!user) {
-      const currentTemplate = selectedTemplate;
-      router.push(`/login?redirect=/styles/${style}/create?template=${currentTemplate}&message=Please sign in to apply styles`);
+      const currentTemplate = selectedTemplate?.code || '';
+      router.push(`/login?redirect=/styles/${styleCode}/create?template=${currentTemplate}&message=Please sign in to apply styles`);
       return;
     }
 
-    if (user.points_balance < info.cost) {
-      setError(`Insufficient points. You need ${info.cost} points for this style.`);
+    if (user.points_balance < currentStyle.generation_cost) {
+      setError(`Insufficient points. You need ${currentStyle.generation_cost} points for this style.`);
       return;
     }
 
@@ -165,15 +117,17 @@ export default function StyleCreatePage() {
     setError(null);
 
     try {
-      // TODO: Implement API call to generate style
-      // For now, simulate processing
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      const response = await apiClient.generateStyle(uploadedFile, {
+        style_code: currentStyle.code,
+        model_code: selectedModel.code,
+        template_code: selectedTemplate?.code,
+        custom_prompt: customPrompt || undefined
+      });
       
-      // Navigate to result page (with mock job ID)
-      const mockJobId = Math.random().toString(36).substring(7);
-      router.push(`/styles/${style}/result/${mockJobId}`);
-    } catch (err) {
-      setError("Failed to generate style. Please try again.");
+      // Navigate to result page with real job ID
+      router.push(`/styles/${styleCode}/result/${response.job_id}`);
+    } catch (_err) {
+      setError(_err instanceof Error ? _err.message : "Failed to generate style. Please try again.");
       setIsProcessing(false);
     }
   };
@@ -186,10 +140,34 @@ export default function StyleCreatePage() {
     };
   }, [previewUrl]);
 
+  // Get gradient for style
+  const getGradient = () => {
+    if (currentStyle?.gradient) return currentStyle.gradient;
+    switch (styleCode) {
+      case "one-line": return "from-purple-600 to-pink-600";
+      case "watercolor": return "from-cyan-500 to-blue-600";
+      case "oil-painting": return "from-amber-500 to-orange-600";
+      default: return "from-gray-600 to-gray-700";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+      </div>
+    );
+  }
+
+  if (!currentStyle) {
+    return null;
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
       {/* Header */}
-      <div className={`relative overflow-hidden bg-gradient-to-r ${info.gradient} text-white`}>
+      <div className={`relative overflow-hidden text-white`}
+           style={{ background: currentStyle.gradient || `linear-gradient(135deg, ${getGradient()})` }}>
         <div className="absolute inset-0 bg-black/20" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <Button
@@ -206,9 +184,9 @@ export default function StyleCreatePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <h1 className="text-3xl font-bold mb-2">{info.name}</h1>
+            <h1 className="text-3xl font-bold mb-2">{currentStyle.name}</h1>
             <p className="text-lg text-white/90">
-              Choose a template to transform your photo
+              {currentStyle.description || "Choose a template to transform your photo"}
             </p>
           </motion.div>
         </div>
@@ -228,7 +206,7 @@ export default function StyleCreatePage() {
               Select Your Template
             </h2>
             <div className="space-y-3">
-              {templates.map((template, index) => (
+              {currentStyle.templates?.map((template, index) => (
                 <motion.div
                   key={template.id}
                   initial={{ opacity: 0, x: -20 }}
@@ -237,11 +215,11 @@ export default function StyleCreatePage() {
                 >
                   <Card
                     className={`cursor-pointer transition-all duration-300 hover:shadow-lg ${
-                      selectedTemplate === template.id 
+                      selectedTemplate?.id === template.id 
                         ? "ring-2 ring-purple-600 shadow-lg" 
                         : "hover:ring-1 hover:ring-gray-300"
                     }`}
-                    onClick={() => setSelectedTemplate(template.id)}
+                    onClick={() => setSelectedTemplate(template)}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-start gap-3">
@@ -249,7 +227,7 @@ export default function StyleCreatePage() {
                         <div className="relative w-16 h-16 flex-shrink-0 bg-gray-200 dark:bg-gray-700 rounded-lg overflow-hidden">
                           <div className="absolute inset-0 flex items-center justify-center">
                             <Sparkles className={`w-6 h-6 ${
-                              selectedTemplate === template.id 
+                              selectedTemplate?.id === template.id 
                                 ? "text-purple-600" 
                                 : "text-gray-400"
                             }`} />
@@ -262,7 +240,7 @@ export default function StyleCreatePage() {
                             <h3 className="font-semibold text-gray-900 dark:text-white">
                               {template.name}
                             </h3>
-                            {selectedTemplate === template.id && (
+                            {selectedTemplate?.id === template.id && (
                               <div className="bg-purple-600 text-white rounded-full p-1">
                                 <Check className="w-3 h-3" />
                               </div>
@@ -276,6 +254,42 @@ export default function StyleCreatePage() {
                     </CardContent>
                   </Card>
                 </motion.div>
+              )) || []}
+            </div>
+
+            {/* Model Selection */}
+            <h2 className="text-xl font-bold mb-4 mt-8 text-gray-900 dark:text-white">
+              Select AI Model
+            </h2>
+            <div className="space-y-3">
+              {models.map((model) => (
+                <Card
+                  key={model.id}
+                  className={`cursor-pointer transition-all duration-300 hover:shadow-lg ${
+                    selectedModel?.id === model.id 
+                      ? "ring-2 ring-purple-600 shadow-lg" 
+                      : "hover:ring-1 hover:ring-gray-300"
+                  }`}
+                  onClick={() => setSelectedModel(model)}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-gray-900 dark:text-white">
+                          {model.name}
+                        </h3>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          {model.provider}
+                        </p>
+                      </div>
+                      {selectedModel?.id === model.id && (
+                        <div className="bg-purple-600 text-white rounded-full p-1">
+                          <Check className="w-3 h-3" />
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           </motion.div>
@@ -346,12 +360,27 @@ export default function StyleCreatePage() {
                 </Alert>
               )}
 
+              {/* Custom Prompt Input */}
+              <div className="mt-6">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Custom Instructions (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={customPrompt}
+                  onChange={(e) => setCustomPrompt(e.target.value)}
+                  placeholder="Add additional style instructions..."
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
               {/* Generate Button */}
               <div className="mt-8 space-y-4">
                 <Button
                   onClick={handleGenerate}
                   disabled={!uploadedFile || isProcessing}
-                  className={`w-full h-12 text-lg bg-gradient-to-r ${info.gradient} text-white hover:opacity-90 transition-opacity`}
+                  className="w-full h-12 text-lg text-white hover:opacity-90 transition-opacity"
+                  style={{ background: currentStyle?.gradient || `linear-gradient(135deg, ${getGradient()})` }}
                 >
                   {isProcessing ? (
                     <>
@@ -368,7 +397,7 @@ export default function StyleCreatePage() {
                       <Sparkles className="mr-2" />
                       Generate Style
                       <span className="ml-2 flex items-center">
-                        {info.cost}
+                        {currentStyle?.generation_cost || 2}
                         <PointsIcon className="ml-1 w-5 h-5" />
                       </span>
                     </>
@@ -384,7 +413,7 @@ export default function StyleCreatePage() {
                   <div className="text-center text-sm text-gray-600 dark:text-gray-400">
                     <a href="/login" className="text-purple-600 hover:text-purple-700 underline">
                       Sign in
-                    </a> to apply artistic styles ({info.cost} points per style)
+                    </a> to apply artistic styles ({currentStyle?.generation_cost || 2} points per style)
                   </div>
                 )}
               </div>
@@ -410,7 +439,7 @@ export default function StyleCreatePage() {
                   </li>
                   <li className="flex items-start">
                     <span className="text-purple-600 mr-2">2.</span>
-                    The selected {info.name.toLowerCase()} style ({templates.find(t => t.id === selectedTemplate)?.name?.toLowerCase() || 'custom'}) will be applied
+                    The selected {currentStyle?.name?.toLowerCase() || 'style'} ({selectedTemplate?.name?.toLowerCase() || 'custom'}) will be applied
                   </li>
                   <li className="flex items-start">
                     <span className="text-purple-600 mr-2">3.</span>

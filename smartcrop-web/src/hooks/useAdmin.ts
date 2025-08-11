@@ -107,7 +107,7 @@ export function useAdminUsers() {
     }
 
     try {
-      const response = await apiClient.admin.bulkUserAction({
+      const response = await apiClient.admin.bulkAction({
         user_ids: userIds,
         action,
         parameters

@@ -89,7 +89,7 @@ export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps
       onUpdate()
     } catch (error) {
       console.error('Subscription failed:', error)
-      toast.error(`Failed to subscribe: ${error.message}`)
+      toast.error(`Failed to subscribe: ${error instanceof Error ? error.message : 'Unknown error'}`)
     } finally {
       setSubscribing(prev => ({ ...prev, [planId]: false }))
       setConfirmDialog({ open: false, planId: '' })
@@ -112,7 +112,7 @@ export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps
       toast.success('Subscription cancelled successfully')
       onUpdate()
     } catch (error) {
-      toast.error(`Failed to cancel subscription: ${error.message}`)
+      toast.error(`Failed to cancel subscription: ${error instanceof Error ? error.message : 'Unknown error'}`)
     } finally {
       setCancelDialog(false)
     }
@@ -129,7 +129,7 @@ export function SubscriptionManagement({ onUpdate }: SubscriptionManagementProps
       // const { url } = await apiClient.createBillingPortalSession()
       // window.open(url, '_blank')
     } catch (error) {
-      toast.error(`Failed to open billing portal: ${error.message}`)
+      toast.error(`Failed to open billing portal: ${error instanceof Error ? error.message : 'Unknown error'}`)
     } finally {
       setManagingSubscription(false)
     }

@@ -227,7 +227,7 @@ export function AdminSettings() {
       const response = await apiClient.admin.testEmail(settings.general.adminEmail)
       
       if (response.success) {
-        setMessage({ type: 'success', text: response.message })
+        setMessage({ type: 'success', text: response.message || 'Test email sent successfully' })
         setTimeout(() => setMessage(null), 5000)
       } else {
         setMessage({ type: 'error', text: response.message || 'Failed to send test email' })
