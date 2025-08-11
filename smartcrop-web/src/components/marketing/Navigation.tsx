@@ -3,17 +3,21 @@
 import Link from 'next/link'
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
-import { Menu, X } from "lucide-react"
+import { Menu, X, Sparkles } from "lucide-react"
 import { useState } from "react"
 import { UserMenu } from "@/components/shared/UserMenu"
 import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
+import { useAuth } from "@/contexts/AuthContext"
 
 const navigationItems = [
+  { name: 'Extract', href: '/extract' },
+  { name: 'Style Gallery', href: '/styles', isPremium: true },
   { name: 'Pricing', href: '/pricing' },
 ]
 
 export function Navigation() {
   const [isOpen, setIsOpen] = useState(false)
+  const { user } = useAuth()
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-200/20">
@@ -47,10 +51,39 @@ export function Navigation() {
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: 0.2 + index * 0.1 }}
-                  className="text-gray-700 hover:text-indigo-600 font-medium transition-colors duration-200 relative group"
+                  className={`
+                    ${item.isPremium && user 
+                      ? 'relative inline-flex items-center gap-1.5 px-3 py-1.5 -mx-3 -my-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 text-purple-700 font-semibold transition-all duration-300 shadow-sm hover:shadow-md' 
+                      : item.isPremium
+                      ? 'inline-flex items-center gap-1.5 text-purple-600 hover:text-purple-700 font-medium transition-colors duration-200 relative group'
+                      : 'text-gray-700 hover:text-indigo-600 font-medium transition-colors duration-200 relative group'
+                    }
+                  `}
                 >
+                  {item.isPremium && (
+                    <motion.div
+                      animate={{ 
+                        rotate: [0, 15, -15, 0],
+                        scale: [1, 1.1, 1]
+                      }}
+                      transition={{ 
+                        duration: 2,
+                        repeat: Infinity,
+                        repeatDelay: 3
+                      }}
+                    >
+                      <Sparkles className="w-4 h-4 text-purple-600" />
+                    </motion.div>
+                  )}
                   {item.name}
-                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:w-full transition-all duration-300"></span>
+                  {item.isPremium && user && (
+                    <span className="ml-1.5 px-1.5 py-0.5 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-pink-600 rounded-full animate-pulse">
+                      NEW
+                    </span>
+                  )}
+                  {!item.isPremium && (
+                    <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:w-full transition-all duration-300"></span>
+                  )}
                 </motion.a>
               ))}
             </motion.div>
@@ -101,10 +134,26 @@ export function Navigation() {
                 x: isOpen ? 0 : -20 
               }}
               transition={{ duration: 0.3, delay: index * 0.1 }}
-              className="block text-gray-700 hover:text-indigo-600 font-medium py-2 transition-colors duration-200"
+              className={`
+                flex items-center gap-2 py-2 transition-colors duration-200
+                ${item.isPremium && user 
+                  ? 'text-purple-700 font-semibold hover:text-purple-800' 
+                  : item.isPremium
+                  ? 'text-purple-600 hover:text-purple-700 font-medium'
+                  : 'text-gray-700 hover:text-indigo-600 font-medium'
+                }
+              `}
               onClick={() => setIsOpen(false)}
             >
+              {item.isPremium && (
+                <Sparkles className="w-4 h-4 text-purple-600" />
+              )}
               {item.name}
+              {item.isPremium && user && (
+                <span className="ml-auto px-1.5 py-0.5 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-pink-600 rounded-full">
+                  NEW
+                </span>
+              )}
             </motion.a>
           ))}
           <div className="pt-4 border-t border-gray-200 space-y-3">

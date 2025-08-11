@@ -5,7 +5,7 @@ import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ChevronLeft, Upload, Sparkles, Image as ImageIcon, AlertCircle, Check } from "lucide-react";
+import { ChevronLeft, Upload, Sparkles, AlertCircle, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { useDropzone } from "react-dropzone";
 import Image from "next/image";
@@ -151,7 +151,8 @@ export default function StyleCreatePage() {
     }
 
     if (!user) {
-      router.push("/auth/signin?redirect=/styles/" + style + "/create?template=" + selectedTemplate);
+      const currentTemplate = selectedTemplate;
+      router.push(`/login?redirect=/styles/${style}/create?template=${currentTemplate}&message=Please sign in to apply styles`);
       return;
     }
 
@@ -357,6 +358,11 @@ export default function StyleCreatePage() {
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-3" />
                       Processing...
                     </>
+                  ) : !user ? (
+                    <>
+                      <Sparkles className="mr-2" />
+                      Sign In to Generate Style
+                    </>
                   ) : (
                     <>
                       <Sparkles className="mr-2" />
@@ -369,10 +375,16 @@ export default function StyleCreatePage() {
                   )}
                 </Button>
 
-                {/* User Balance */}
-                {user && (
+                {/* User Balance or Sign In Prompt */}
+                {user ? (
                   <div className="text-center text-sm text-gray-600 dark:text-gray-400">
                     Your balance: {user.points_balance} <PointsIcon className="inline w-4 h-4" />
+                  </div>
+                ) : (
+                  <div className="text-center text-sm text-gray-600 dark:text-gray-400">
+                    <a href="/login" className="text-purple-600 hover:text-purple-700 underline">
+                      Sign in
+                    </a> to apply artistic styles ({info.cost} points per style)
                   </div>
                 )}
               </div>
@@ -402,7 +414,7 @@ export default function StyleCreatePage() {
                   </li>
                   <li className="flex items-start">
                     <span className="text-purple-600 mr-2">3.</span>
-                    You'll receive a high-quality artistic transformation
+                    You&apos;ll receive a high-quality artistic transformation
                   </li>
                   <li className="flex items-start">
                     <span className="text-purple-600 mr-2">4.</span>

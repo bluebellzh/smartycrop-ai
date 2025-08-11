@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Palette, Brush } from "lucide-react";
-import Image from "next/image";
 import { motion } from "framer-motion";
 
 interface StyleCategory {
@@ -133,7 +132,7 @@ export default function StylesPage() {
                         className={`w-full bg-gradient-to-r ${category.gradient} text-white hover:opacity-90 transition-opacity`}
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
-                        Explore Templates
+                        Select Style
                       </Button>
                     </div>
                   </CardContent>
