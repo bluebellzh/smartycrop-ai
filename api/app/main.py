@@ -12,7 +12,19 @@ import structlog
 
 from app.core.config import get_settings
 from app.core.logging import setup_logging
-from app.routers import extractions, health, batch, storage, monitoring, stateless_background, auth, users, admin, webhooks
+from app.routers import (
+    extractions,
+    health,
+    batch,
+    storage,
+    monitoring,
+    stateless_background,
+    auth,
+    users,
+    admin,
+    webhooks,
+    styles,
+)
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
 from app.middleware.payment_security_fixed import PaymentSecurityMiddleware
@@ -65,7 +77,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         path=request.url.path,
         method=request.method,
         errors=exc.errors(),
-        body=str(exc.body) if hasattr(exc, 'body') else None
+        body=str(exc.body) if hasattr(exc, "body") else None,
     )
     return JSONResponse(
         status_code=422,
@@ -74,12 +86,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
                 {
                     "loc": err.get("loc", []),
                     "msg": str(err.get("msg", "")),
-                    "type": str(err.get("type", ""))
+                    "type": str(err.get("type", "")),
                 }
                 for err in exc.errors()
             ],
-            "body": str(exc.body) if hasattr(exc, 'body') else None
-        }
+            "body": str(exc.body) if hasattr(exc, "body") else None,
+        },
     )
 
 
@@ -94,6 +106,7 @@ except Exception as e:
 # Rate limiting middleware
 if settings.rate_limit_enabled:
     from app.middleware.rate_limit_fixed import IPRateLimitMiddleware
+
     app.add_middleware(IPRateLimitMiddleware)
 
 # GZip compression
@@ -119,15 +132,20 @@ app.include_router(batch.router, prefix=settings.api_v1_prefix, tags=["batch"])
 
 app.include_router(storage.router, prefix=settings.api_v1_prefix, tags=["storage"])
 
-app.include_router(monitoring.router, prefix=settings.api_v1_prefix, tags=["monitoring"])
+app.include_router(
+    monitoring.router, prefix=settings.api_v1_prefix, tags=["monitoring"]
+)
 
-app.include_router(stateless_background.router, prefix=settings.api_v1_prefix, tags=["background"])
+app.include_router(
+    stateless_background.router, prefix=settings.api_v1_prefix, tags=["background"]
+)
 
 # User management routers
 app.include_router(auth.router, prefix=settings.api_v1_prefix, tags=["authentication"])
 app.include_router(users.router, prefix=settings.api_v1_prefix, tags=["users"])
 # Pricing router
 from app.routers import pricing
+
 app.include_router(pricing.router, prefix=settings.api_v1_prefix, tags=["pricing"])
 
 # Admin management router
@@ -135,6 +153,9 @@ app.include_router(admin.router, tags=["admin"])
 
 # Webhook routers (no auth required)
 app.include_router(webhooks.router, prefix=settings.api_v1_prefix, tags=["webhooks"])
+
+# Styles router for AI style generation
+app.include_router(styles.router, prefix=settings.api_v1_prefix, tags=["styles"])
 
 # Mount Prometheus metrics
 if settings.prometheus_enabled:

@@ -11,10 +11,10 @@ class Settings(BaseSettings):
     """Application settings"""
 
     model_config = SettingsConfigDict(
-        env_file=[".env", ".env.production"], 
-        env_file_encoding="utf-8", 
+        env_file=[".env", ".env.production"],
+        env_file_encoding="utf-8",
         case_sensitive=False,
-        extra="ignore"
+        extra="ignore",
     )
 
     # Application
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     db_host: str = "localhost"
     db_port: int = 5432
     db_name: str = "iconextractor"
-    
+
     @property
     def database_url(self) -> str:
         """Construct database URL from individual components or use DATABASE_URL env var"""
@@ -48,9 +48,10 @@ class Settings(BaseSettings):
         env_database_url = os.getenv("DATABASE_URL")
         if env_database_url:
             return env_database_url
-        
+
         # Otherwise, construct from individual components
         return f"postgresql+asyncpg://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
+
     database_pool_size: int = 20
     database_max_overflow: int = 40
 
@@ -84,7 +85,7 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 120  # 2 hours for better UX
     refresh_token_expire_days: int = 30
-    
+
     # OAuth Settings
     google_client_id: Optional[str] = None
     google_client_secret: Optional[str] = None
@@ -106,25 +107,33 @@ class Settings(BaseSettings):
 
     # Job Processing
     max_image_size_mb: int = 50
+    
+    # Runware API
+    RUNWARE_API_KEY: Optional[str] = None
+    
+    # Style Generation
+    STYLE_GENERATION_COST: int = 2
+    STYLE_HD_DOWNLOAD_COST: int = 2
+    STATIC_DIR: str = "/app/static"
     max_grid_size: int = 20
     job_retention_days: int = 7
     webhook_retry_attempts: int = 3
     webhook_retry_delay: int = 60  # seconds
-    
+
     # Cleanup and Analytics
     cleanup_enabled: bool = True
     analytics_retention_days: int = 365  # Keep analytics for 1 year
     cleanup_batch_size: int = 1000  # Process this many jobs at once
     analytics_aggregation_interval: int = 3600  # 1 hour in seconds
-    
+
     # User Credits Configuration
     signup_bonus_credits: int = 5  # Configurable signup bonus
-    anonymous_free_limit: int = 5   # Free watermarked extractions
+    anonymous_free_limit: int = 5  # Free watermarked extractions
     watermark_enabled: bool = True
     watermark_text: str = "smartycrop.com"
     watermark_opacity: float = 0.7
     watermark_position: str = "diagonal"  # Default to diagonal
-    
+
     # Enhanced Rate Limiting
     rate_limit_anonymous_calls: int = 5  # POST requests per period for anonymous users
     rate_limit_anonymous_period: int = 60  # Period in seconds
@@ -148,7 +157,7 @@ class Settings(BaseSettings):
     ai_models_path: str = "/tmp/smartycrop/models"
     rembg_model: str = "u2net"
     portrait_model: str = "u2netp"
-    
+
     # Runware AI Configuration
     runware_api_key: Optional[str] = None
     runware_http_url: str = "https://api.runware.ai/v1"
@@ -156,7 +165,7 @@ class Settings(BaseSettings):
     runware_model: str = "runware:110@1"  # Bria RMBG 2.0
     enable_runware_portrait: bool = True
     runware_cost_limit_per_day: float = 10.0  # Daily cost limit in USD
-    
+
     # Email Configuration
     smtp_host: str = "mail"
     smtp_port: int = 587
