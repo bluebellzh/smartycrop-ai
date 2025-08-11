@@ -43,7 +43,7 @@ SyncSessionLocal = sessionmaker(
 def get_sync_db() -> Generator[Session, None, None]:
     """
     Dependency to get synchronous database session
-    
+
     This should be used in Celery tasks instead of the async version
     """
     db = SyncSessionLocal()

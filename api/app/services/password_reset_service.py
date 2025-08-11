@@ -21,35 +21,35 @@ settings = get_settings()
 
 class PasswordResetService:
     """Service for handling password reset tokens and recovery process"""
-    
+
     def __init__(self, email_service: EmailService):
         self.email_service = email_service
         self.token_expiry_hours = 1  # 1 hour expiry for security
         self.resend_cooldown_seconds = 300  # 5 minutes cooldown
         self.max_requests_per_hour = 3  # Max 3 password reset requests per hour
-        
+
     async def create_reset_token(self, user_id: UUID, db: AsyncSession) -> str:
         """Create a new password reset token for a user"""
         # Generate secure token
         token = secrets.token_urlsafe(32)
-        
+
         # Calculate expiration (1 hour)
         expires_at = datetime.utcnow() + timedelta(hours=self.token_expiry_hours)
-        
+
         # Create token record
         reset_token = PasswordResetToken(
-            user_id=user_id,
-            token=token,
-            expires_at=expires_at
+            user_id=user_id, token=token, expires_at=expires_at
         )
-        
+
         db.add(reset_token)
         # Don't commit here - let the caller handle the transaction
-        
-        logger.info("Created password reset token", user_id=str(user_id), expires_at=expires_at)
-        
+
+        logger.info(
+            "Created password reset token", user_id=str(user_id), expires_at=expires_at
+        )
+
         return token
-        
+
     async def verify_token(self, token: str, db: AsyncSession) -> Optional[User]:
         """Verify a password reset token and return the associated user"""
         # Find the token
@@ -57,78 +57,92 @@ class PasswordResetService:
             and_(
                 PasswordResetToken.token == token,
                 PasswordResetToken.used_at.is_(None),
-                PasswordResetToken.expires_at > datetime.utcnow()
+                PasswordResetToken.expires_at > datetime.utcnow(),
             )
         )
         result = await db.execute(stmt)
         reset_token = result.scalar_one_or_none()
-        
+
         if not reset_token:
-            logger.warning("Invalid or expired password reset token", token=token[:8] + "...")
+            logger.warning(
+                "Invalid or expired password reset token", token=token[:8] + "..."
+            )
             return None
-            
+
         # Get the user
         stmt = select(User).where(User.id == reset_token.user_id)
         result = await db.execute(stmt)
         user = result.scalar_one_or_none()
-        
+
         if not user:
-            logger.error("User not found for password reset token", user_id=str(reset_token.user_id))
+            logger.error(
+                "User not found for password reset token",
+                user_id=str(reset_token.user_id),
+            )
             return None
-            
+
         return user
-        
-    async def reset_password(self, token: str, new_password: str, db: AsyncSession) -> Optional[User]:
+
+    async def reset_password(
+        self, token: str, new_password: str, db: AsyncSession
+    ) -> Optional[User]:
         """Reset user's password using a valid token"""
         # Find the token
         stmt = select(PasswordResetToken).where(
             and_(
                 PasswordResetToken.token == token,
                 PasswordResetToken.used_at.is_(None),
-                PasswordResetToken.expires_at > datetime.utcnow()
+                PasswordResetToken.expires_at > datetime.utcnow(),
             )
         )
         result = await db.execute(stmt)
         reset_token = result.scalar_one_or_none()
-        
+
         if not reset_token:
-            logger.warning("Invalid or expired password reset token", token=token[:8] + "...")
+            logger.warning(
+                "Invalid or expired password reset token", token=token[:8] + "..."
+            )
             return None
-            
+
         # Get the user
         stmt = select(User).where(User.id == reset_token.user_id)
         result = await db.execute(stmt)
         user = result.scalar_one_or_none()
-        
+
         if not user:
-            logger.error("User not found for password reset token", user_id=str(reset_token.user_id))
+            logger.error(
+                "User not found for password reset token",
+                user_id=str(reset_token.user_id),
+            )
             return None
-            
+
         # Update password
         user.password_hash = get_password_hash(new_password)
-        
+
         # Mark token as used
         reset_token.used_at = datetime.utcnow()
-        
+
         await db.commit()
         await db.refresh(user)
-        
-        logger.info("Password reset successfully", user_id=str(user.id), email=user.email)
-        
+
+        logger.info(
+            "Password reset successfully", user_id=str(user.id), email=user.email
+        )
+
         return user
-        
+
     async def send_reset_email(self, user: User, db: AsyncSession) -> bool:
         """Send password reset email to user"""
         # Create reset token
         token = await self.create_reset_token(user.id, db)
-        
+
         # Commit to save the token
         await db.commit()
-        
+
         # Build reset URL
-        frontend_url = settings.frontend_url.rstrip('/')
+        frontend_url = settings.frontend_url.rstrip("/")
         reset_url = f"{frontend_url}/reset-password?token={token}"
-        
+
         # Send email
         subject = "Reset your SmartyCrop password"
         html_content = f"""
@@ -234,66 +248,71 @@ class PasswordResetService:
         </body>
         </html>
         """
-        
+
         try:
             success = await self.email_service.send_email(
-                to_email=user.email,
-                subject=subject,
-                html_content=html_content,
-                db=db
+                to_email=user.email, subject=subject, html_content=html_content, db=db
             )
-            
+
             if success:
-                logger.info("Password reset email sent", user_id=str(user.id), email=user.email)
+                logger.info(
+                    "Password reset email sent", user_id=str(user.id), email=user.email
+                )
             else:
-                logger.error("Failed to send password reset email", user_id=str(user.id), email=user.email)
-                
+                logger.error(
+                    "Failed to send password reset email",
+                    user_id=str(user.id),
+                    email=user.email,
+                )
+
             return success
-            
+
         except Exception as e:
-            logger.error("Error sending password reset email", 
-                        user_id=str(user.id), 
-                        email=user.email, 
-                        error=str(e))
+            logger.error(
+                "Error sending password reset email",
+                user_id=str(user.id),
+                email=user.email,
+                error=str(e),
+            )
             return False
-            
+
     async def can_request_reset(self, email: str) -> Tuple[bool, Optional[datetime]]:
         """Check if user can request password reset (rate limiting)"""
         redis = await get_redis()
-        
+
         # Check cooldown
         cooldown_key = f"password_reset_cooldown:{email}"
         cooldown_ttl = await redis.ttl(cooldown_key)
-        
+
         if cooldown_ttl > 0:
             next_allowed = datetime.utcnow() + timedelta(seconds=cooldown_ttl)
             return False, next_allowed
-            
+
         # Check hourly limit
         hourly_key = f"password_reset_hourly:{email}"
         hourly_count = await redis.get(hourly_key)
-        
+
         if hourly_count and int(hourly_count) >= self.max_requests_per_hour:
             # Get TTL for hourly limit
             hourly_ttl = await redis.ttl(hourly_key)
             next_allowed = datetime.utcnow() + timedelta(seconds=hourly_ttl)
             return False, next_allowed
-            
+
         return True, None
-        
+
     async def record_reset_attempt(self, email: str) -> None:
         """Record a password reset attempt for rate limiting"""
         redis = await get_redis()
-        
+
         # Set cooldown
         cooldown_key = f"password_reset_cooldown:{email}"
         await redis.setex(cooldown_key, self.resend_cooldown_seconds, "1")
-        
+
         # Increment hourly counter
         hourly_key = f"password_reset_hourly:{email}"
         await redis.incr(hourly_key)
         await redis.expire(hourly_key, 3600)  # 1 hour
-        
+
     async def cleanup_expired_tokens(self, db: AsyncSession) -> int:
         """Clean up expired password reset tokens"""
         stmt = delete(PasswordResetToken).where(
@@ -301,9 +320,9 @@ class PasswordResetService:
         )
         result = await db.execute(stmt)
         await db.commit()
-        
+
         deleted_count = result.rowcount
         if deleted_count > 0:
             logger.info("Cleaned up expired password reset tokens", count=deleted_count)
-            
+
         return deleted_count

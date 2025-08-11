@@ -11,8 +11,8 @@ from alembic import op
 import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
-revision = '009_consolidation'
-down_revision = ('007_add_stripe_security_fields', 'cb03998a7374')
+revision = "009_consolidation"
+down_revision = ("007_add_stripe_security_fields", "cb03998a7374")
 branch_labels = None
 depends_on = None
 

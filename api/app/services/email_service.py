@@ -17,7 +17,7 @@ logger = structlog.get_logger()
 
 class EmailService:
     """Service for sending emails via SMTP"""
-    
+
     def __init__(
         self,
         smtp_host: str,
@@ -26,7 +26,7 @@ class EmailService:
         smtp_password: str,
         from_email: str,
         from_name: str = "SmartyCrop",
-        use_tls: bool = True
+        use_tls: bool = True,
     ):
         self.smtp_host = smtp_host
         self.smtp_port = smtp_port
@@ -35,7 +35,7 @@ class EmailService:
         self.from_email = from_email
         self.from_name = from_name
         self.use_tls = use_tls
-        
+
     async def send_email(
         self,
         to_email: str,
@@ -44,93 +44,106 @@ class EmailService:
         plain_content: Optional[str] = None,
         cc: Optional[List[str]] = None,
         bcc: Optional[List[str]] = None,
-        db: Optional[AsyncSession] = None
+        db: Optional[AsyncSession] = None,
     ) -> bool:
         """Send an email with monitoring"""
         message_id = None
         try:
             # Create message
-            msg = MIMEMultipart('alternative')
-            msg['Subject'] = subject
-            msg['From'] = f"{self.from_name} <{self.from_email}>"
-            msg['To'] = to_email
-            
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = subject
+            msg["From"] = f"{self.from_name} <{self.from_email}>"
+            msg["To"] = to_email
+
             # Generate message ID for tracking
-            message_id = make_msgid(domain=self.from_email.split('@')[1] if '@' in self.from_email else 'localhost')
-            msg['Message-ID'] = message_id
-            
+            message_id = make_msgid(
+                domain=self.from_email.split("@")[1]
+                if "@" in self.from_email
+                else "localhost"
+            )
+            msg["Message-ID"] = message_id
+
             if cc:
-                msg['Cc'] = ', '.join(cc)
-                
+                msg["Cc"] = ", ".join(cc)
+
             # Add plain text part
             if plain_content:
-                text_part = MIMEText(plain_content, 'plain')
+                text_part = MIMEText(plain_content, "plain")
                 msg.attach(text_part)
             else:
                 # Generate plain text from HTML
                 import re
-                plain_content = re.sub('<[^<]+?>', '', html_content)
-                text_part = MIMEText(plain_content, 'plain')
+
+                plain_content = re.sub("<[^<]+?>", "", html_content)
+                text_part = MIMEText(plain_content, "plain")
                 msg.attach(text_part)
-                
+
             # Add HTML part
-            html_part = MIMEText(html_content, 'html')
+            html_part = MIMEText(html_content, "html")
             msg.attach(html_part)
-            
+
             # Connect to SMTP server
             server = smtplib.SMTP(self.smtp_host, self.smtp_port)
-            
+
             if self.use_tls:
                 try:
                     server.starttls()
                     logger.info("STARTTLS enabled successfully")
                 except Exception as e:
-                    logger.warning("STARTTLS failed, continuing without TLS", error=str(e))
+                    logger.warning(
+                        "STARTTLS failed, continuing without TLS", error=str(e)
+                    )
                     # Continue without STARTTLS for now
-                
+
             # Login if credentials provided
             if self.smtp_user and self.smtp_password:
                 try:
                     server.login(self.smtp_user, self.smtp_password)
                     logger.info("SMTP authentication successful")
                 except Exception as e:
-                    logger.warning("SMTP authentication failed, continuing without auth", error=str(e))
+                    logger.warning(
+                        "SMTP authentication failed, continuing without auth",
+                        error=str(e),
+                    )
                     # Continue without authentication for now
-                
+
             # Send email
             recipients = [to_email]
             if cc:
                 recipients.extend(cc)
             if bcc:
                 recipients.extend(bcc)
-                
+
             server.send_message(msg, self.from_email, recipients)
             server.quit()
-            
+
             # Log successful send to monitor
             await email_monitor.log_email_sent(
+                to=to_email, subject=subject, message_id=message_id, db=db
+            )
+
+            logger.info(
+                "Email sent successfully",
                 to=to_email,
                 subject=subject,
                 message_id=message_id,
-                db=db
             )
-            
-            logger.info("Email sent successfully", to=to_email, subject=subject, message_id=message_id)
             return True
-            
+
         except Exception as e:
             # Log failure to monitor
             await email_monitor.log_email_failed(
-                to=to_email,
-                subject=subject,
-                error=str(e),
-                db=db
+                to=to_email, subject=subject, error=str(e), db=db
             )
-            
-            logger.error("Failed to send email", error=str(e), to=to_email, subject=subject)
+
+            logger.error(
+                "Failed to send email", error=str(e), to=to_email, subject=subject
+            )
             raise
-            
-    async def send_welcome_email(self, to_email: str, user_name: str, db: Optional[AsyncSession] = None) -> bool:
+
+    async def send_welcome_email(
+        self, to_email: str, user_name: str, db: Optional[AsyncSession] = None
+    ) -> bool:
         """Send welcome email to new user"""
         subject = "Welcome to SmartyCrop!"
         html_content = f"""
@@ -149,8 +162,10 @@ class EmailService:
         <p>Best regards,<br>The SmartyCrop Team</p>
         """
         return await self.send_email(to_email, subject, html_content, db=db)
-        
-    async def send_password_reset_email(self, to_email: str, reset_token: str, db: Optional[AsyncSession] = None) -> bool:
+
+    async def send_password_reset_email(
+        self, to_email: str, reset_token: str, db: Optional[AsyncSession] = None
+    ) -> bool:
         """Send password reset email"""
         subject = "Reset your SmartyCrop password"
         reset_url = f"https://smartycrop.com/reset-password?token={reset_token}"
@@ -167,14 +182,14 @@ class EmailService:
         <p>Best regards,<br>The SmartyCrop Team</p>
         """
         return await self.send_email(to_email, subject, html_content, db=db)
-        
+
     async def send_extraction_complete_email(
-        self, 
-        to_email: str, 
+        self,
+        to_email: str,
         job_id: str,
         extraction_type: str,
         result_url: str,
-        db: Optional[AsyncSession] = None
+        db: Optional[AsyncSession] = None,
     ) -> bool:
         """Send email when extraction is complete"""
         subject = "Your SmartyCrop extraction is ready!"

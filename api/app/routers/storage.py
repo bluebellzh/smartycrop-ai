@@ -15,9 +15,7 @@ settings = get_settings()
 
 
 @router.get("/local/{file_path:path}")
-async def serve_local_file(
-    file_path: str
-):
+async def serve_local_file(file_path: str):
     """
     Serve files from local storage (lite mode only)
 
@@ -68,9 +66,9 @@ async def serve_local_file(
     response = FileResponse(
         path=str(full_path), media_type=content_type, filename=full_path.name
     )
-    
+
     # CORS headers are handled by the global CORSMiddleware
-    
+
     return response
 
 

@@ -10,7 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, and_
 from fastapi import UploadFile
 
-from app.models.database import ExtractionJob, ApiKey, JobStatus as JobStatusEnum, ProcessingStep as ProcessingStepEnum
+from app.models.database import (
+    ExtractionJob,
+    ApiKey,
+    JobStatus as JobStatusEnum,
+    ProcessingStep as ProcessingStepEnum,
+)
 from app.models.schemas import JobStatus, ExtractionResult, IconInfo, ExportFormat
 from app.core.exceptions import JobNotFoundError, InvalidImageError, ProcessingError
 from app.core.redis import cache
@@ -73,7 +78,7 @@ class ExtractionService:
         except (ValueError, TypeError):
             logger.error(f"Invalid user_id format: {user_id}")
             job_user_id = None
-            
+
         job = ExtractionJob(
             api_key_id=api_key_id,
             user_id=job_user_id,
@@ -95,7 +100,7 @@ class ExtractionService:
         db.add(job)
         await db.flush()  # Get the ID before commit
         await db.commit()  # Commit the transaction
-        
+
         logger.info(
             "Created extraction job",
             job_id=str(job.id),
@@ -106,7 +111,7 @@ class ExtractionService:
             grid_spec=grid_spec,
             processing_step=str(processing_step or ProcessingStepEnum.SINGLE),
         )
-        
+
         return job
 
     async def get_job(
@@ -134,7 +139,9 @@ class ExtractionService:
         """Queue job for processing with Celery"""
         try:
             # Submit to Celery
-            task = celery_app.send_task("worker.tasks.extraction.process_extraction", args=[job_id])
+            task = celery_app.send_task(
+                "worker.tasks.extraction.process_extraction", args=[job_id]
+            )
 
             logger.info(
                 "Queued job for processing", job_id=job_id, celery_task_id=task.id
@@ -144,7 +151,9 @@ class ExtractionService:
             logger.error("Failed to queue job", job_id=job_id, error=str(e))
             raise ProcessingError(f"Failed to queue job: {str(e)}")
 
-    async def cancel_job(self, db: AsyncSession, job_id: str, api_key_id: Optional[UUID]):
+    async def cancel_job(
+        self, db: AsyncSession, job_id: str, api_key_id: Optional[UUID]
+    ):
         """Cancel a pending or processing job"""
         job = await self.get_job(db, job_id, api_key_id)
 
@@ -209,7 +218,7 @@ class ExtractionService:
                     size = (size_data.get("width", 0), size_data.get("height", 0))
                 else:
                     size = size_data
-                    
+
                 icons.append(
                     IconInfo(
                         name=icon_name,
@@ -250,7 +259,7 @@ class ExtractionService:
         elif grid_info and not isinstance(grid_info, dict):
             # Convert to dict if it's some other type
             grid_info = {"grid_size": str(grid_info)}
-            
+
         return ExtractionResult(
             job_id=str(job.id),
             status=JobStatus(job.status.value),
@@ -307,10 +316,11 @@ class ExtractionService:
         # This would be implemented to create a temporary zip file or stream
         # For now, return a placeholder URL
         from app.core.config import get_settings
+
         settings = get_settings()
         base_url = settings.api_base_url or "http://localhost:8000"
         # Remove /api/v1 from base_url if it exists to avoid double path
-        if base_url.endswith('/api/v1'):
+        if base_url.endswith("/api/v1"):
             base_url = base_url[:-7]  # Remove '/api/v1'
         return f"{base_url}/api/v1/extractions/{job_id}/download/{format}"
 

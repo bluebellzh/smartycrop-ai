@@ -21,7 +21,9 @@ class LogLevel(str, Enum):
 
 class GeneralSettings(BaseModel):
     site_name: str = Field(default="SmartyCrop")
-    site_description: str = Field(default="Professional AI-powered image processing service")
+    site_description: str = Field(
+        default="Professional AI-powered image processing service"
+    )
     admin_email: EmailStr = Field(default="admin@smartycrop.com")
     support_email: EmailStr = Field(default="support@smartycrop.com")
     maintenance_mode: bool = Field(default=False)
@@ -45,7 +47,9 @@ class ProcessingSettings(BaseModel):
 
 class StorageSettings(BaseModel):
     storage_backend: StorageBackend = Field(default=StorageBackend.LOCAL)
-    max_storage_per_user: int = Field(default=1024, description="Max storage per user in MB")
+    max_storage_per_user: int = Field(
+        default=1024, description="Max storage per user in MB"
+    )
     auto_cleanup_days: int = Field(default=30)
     compression_enabled: bool = Field(default=True)
 
@@ -64,7 +68,9 @@ class APISettings(BaseModel):
     rate_limit: int = Field(default=100, description="Rate limit per minute")
     api_keys_enabled: bool = Field(default=True)
     cors_enabled: bool = Field(default=True)
-    allowed_origins: List[str] = Field(default=["http://localhost:3000", "https://smartycrop.com"])
+    allowed_origins: List[str] = Field(
+        default=["http://localhost:3000", "https://smartycrop.com"]
+    )
 
 
 class MonitoringSettings(BaseModel):
@@ -76,6 +82,7 @@ class MonitoringSettings(BaseModel):
 
 class SystemSettings(BaseModel):
     """Complete system settings"""
+
     general: GeneralSettings = Field(default_factory=GeneralSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
     processing: ProcessingSettings = Field(default_factory=ProcessingSettings)
@@ -87,6 +94,7 @@ class SystemSettings(BaseModel):
 
 class SystemSettingsResponse(SystemSettings):
     """System settings response (excludes sensitive fields)"""
+
     class Config:
         schema_extra = {
             "example": {
@@ -95,21 +103,22 @@ class SystemSettingsResponse(SystemSettings):
                     "site_description": "Professional AI-powered image processing service",
                     "admin_email": "admin@smartycrop.com",
                     "support_email": "support@smartycrop.com",
-                    "maintenance_mode": False
+                    "maintenance_mode": False,
                 },
                 "security": {
                     "enforce_strong_passwords": True,
                     "session_timeout": 24,
                     "max_login_attempts": 5,
                     "require_email_verification": True,
-                    "enable_2fa": False
-                }
+                    "enable_2fa": False,
+                },
             }
         }
 
 
 class SystemSettingsUpdate(BaseModel):
     """Partial system settings update"""
+
     general: Optional[GeneralSettings] = None
     security: Optional[SecuritySettings] = None
     processing: Optional[ProcessingSettings] = None
@@ -121,11 +130,13 @@ class SystemSettingsUpdate(BaseModel):
 
 class TestEmailRequest(BaseModel):
     """Request to test email configuration"""
+
     recipient: EmailStr = Field(..., description="Email address to send test email to")
-    
-    
+
+
 class TestEmailResponse(BaseModel):
     """Response from test email endpoint"""
+
     success: bool
     message: str
     details: Optional[Dict[str, Any]] = None

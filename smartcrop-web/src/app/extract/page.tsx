@@ -6,7 +6,8 @@ import { motion } from 'framer-motion'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Upload, Grid3X3, User, Package, ArrowLeft, FileImage, Info } from 'lucide-react'
+import { Upload, Grid3X3, User, Package, ArrowLeft, Info, Sparkles } from 'lucide-react'
+import { PointsIcon } from '@/components/ui/points-icon'
 import { useDropzone } from 'react-dropzone'
 import { apiClient } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
@@ -352,8 +353,11 @@ export default function ExtractPage() {
                     </>
                   ) : (
                     <>
-                      <FileImage className="mr-2 h-5 w-5" />
+                      <Sparkles className="mr-2 h-5 w-5" />
                       Start {modeOptions.find(m => m.id === selectedMode)?.title}
+                      <span className="ml-2 flex items-center">
+                        1<PointsIcon className="ml-1 w-4 h-4" />
+                      </span>
                     </>
                   )}
                 </Button>

@@ -19,17 +19,17 @@ logger = structlog.get_logger()
 
 class AnalyticsCleanupTask(Task):
     """Task with analytics preservation during cleanup"""
-    
+
     _db_engine = None
     _storage_service = None
-    
+
     @property
     def db_engine(self):
         """Get synchronous database engine"""
         if self._db_engine is None:
             self._db_engine = sync_engine
         return self._db_engine
-    
+
     @property
     def storage_service(self):
         """Get storage service instance"""
@@ -41,72 +41,72 @@ class AnalyticsCleanupTask(Task):
 @app.task(
     bind=True,
     base=AnalyticsCleanupTask,
-    name="worker.tasks.analytics_cleanup.cleanup_with_analytics"
+    name="worker.tasks.analytics_cleanup.cleanup_with_analytics",
 )
 def cleanup_with_analytics(
-    self,
-    retention_days: Optional[int] = None,
-    dry_run: bool = False
+    self, retention_days: Optional[int] = None, dry_run: bool = False
 ) -> Dict[str, Any]:
     """
     Clean up old extraction jobs while preserving analytics data.
-    
+
     Args:
         retention_days: Number of days to retain jobs (default from settings)
         dry_run: If True, only report what would be deleted without actually deleting
-        
+
     Returns:
         Dictionary with cleanup statistics
     """
     settings = get_settings()
     retention_days = retention_days or settings.job_retention_days or 7
-    
+
     logger.info(
         "Starting analytics-aware cleanup",
         retention_days=retention_days,
-        dry_run=dry_run
+        dry_run=dry_run,
     )
-    
+
     cutoff_date = datetime.utcnow() - timedelta(days=retention_days)
-    
+
     try:
         with next(get_sync_db()) as session:
             # First, get statistics about what will be cleaned
             stats = _get_cleanup_statistics(session, cutoff_date)
-            
+
             if dry_run:
                 logger.info("Dry run completed", statistics=stats)
                 return {
                     "dry_run": True,
                     "statistics": stats,
-                    "cutoff_date": cutoff_date.isoformat()
+                    "cutoff_date": cutoff_date.isoformat(),
                 }
-            
+
             # Aggregate analytics data before deletion
             analytics_result = _aggregate_analytics_data(session, cutoff_date)
-            
+
             # Execute the cleanup function (which now collects files internally)
             cleanup_result = _execute_cleanup(session, retention_days)
-            
+
             # Clean up storage files using the list from database cleanup
             files_to_delete = cleanup_result.get("files_to_delete", [])
             files_deleted = _cleanup_storage_files(files_to_delete)
-            
+
             result = {
                 "dry_run": False,
                 "cutoff_date": cutoff_date.isoformat(),
                 "jobs_deleted": cleanup_result.get("jobs_deleted", 0),
                 "webhooks_deleted": cleanup_result.get("webhooks_deleted", 0),
                 "batch_items_deleted": cleanup_result.get("batch_items_deleted", 0),
-                "analytics_rows_created": cleanup_result.get("analytics_rows_created", 0),
+                "analytics_rows_created": cleanup_result.get(
+                    "analytics_rows_created", 0
+                ),
                 "files_deleted": files_deleted,
                 "files_failed": len(files_to_delete) - files_deleted,
-                "statistics": stats
+                "statistics": stats,
             }
-            
+
             logger.info("Cleanup completed successfully", result=result)
             return result
-            
+
     except Exception as e:
         logger.error("Error during analytics cleanup", error=str(e))
         raise
@@ -114,21 +114,24 @@ def cleanup_with_analytics(
 
 def _get_cleanup_statistics(session: Session, cutoff_date: datetime) -> Dict[str, Any]:
     """Get statistics about what will be cleaned up"""
-    
+
     # Count jobs by status
     status_counts = session.execute(
-        text("""
+        text(
+            """
         SELECT status, COUNT(*) as count
         FROM extraction_jobs
         WHERE created_at < :cutoff_date
         GROUP BY status
-        """),
-        {"cutoff_date": cutoff_date}
+        """
+        ),
+        {"cutoff_date": cutoff_date},
     ).fetchall()
-    
+
     # Calculate storage size that will be freed
     storage_stats = session.execute(
-        text("""
+        text(
+            """
         SELECT 
             COUNT(*) as total_jobs,
             COUNT(DISTINCT user_id) as unique_users,
@@ -151,36 +154,38 @@ def _get_cleanup_statistics(session: Session, cutoff_date: datetime) -> Dict[str
             ) as total_points_used
         FROM extraction_jobs
         WHERE created_at < :cutoff_date
-        """),
-        {"cutoff_date": cutoff_date}
+        """
+        ),
+        {"cutoff_date": cutoff_date},
     ).fetchone()
-    
+
     return {
         "status_breakdown": {row[0]: row[1] for row in status_counts},
         "total_jobs": storage_stats[0] or 0,
         "unique_users": storage_stats[1] or 0,
         "unique_api_keys": storage_stats[2] or 0,
         "total_icon_files": storage_stats[3] or 0,
-        "total_points_used": storage_stats[4] or 0
+        "total_points_used": storage_stats[4] or 0,
     }
 
 
-def _aggregate_analytics_data(session: Session, cutoff_date: datetime) -> Dict[str, int]:
+def _aggregate_analytics_data(
+    session: Session, cutoff_date: datetime
+) -> Dict[str, int]:
     """Aggregate analytics data before deletion"""
-    
+
     # Call the PostgreSQL function to aggregate data
     result = session.execute(
-        text("""
+        text(
+            """
         SELECT aggregate_extraction_jobs(:start_date, :end_date)
-        """),
-        {
-            "start_date": cutoff_date - timedelta(days=1),
-            "end_date": cutoff_date
-        }
+        """
+        ),
+        {"start_date": cutoff_date - timedelta(days=1), "end_date": cutoff_date},
     ).scalar()
-    
+
     session.commit()
-    
+
     return {"analytics_rows_created": result or 0}
 
 
@@ -189,47 +194,43 @@ def _aggregate_analytics_data(session: Session, cutoff_date: datetime) -> Dict[s
 
 def _execute_cleanup(session: Session, retention_days: int) -> Dict[str, Any]:
     """Execute the database cleanup with file collection"""
-    
+
     result = session.execute(
         text("SELECT * FROM cleanup_old_extraction_jobs_with_files(:retention_days)"),
-        {"retention_days": retention_days}
+        {"retention_days": retention_days},
     ).fetchone()
-    
+
     session.commit()
-    
+
     return {
         "jobs_deleted": result[0] if result else 0,
         "webhooks_deleted": result[1] if result else 0,
         "batch_items_deleted": result[2] if result else 0,
         "analytics_rows_created": result[3] if result else 0,
-        "files_to_delete": result[4] if result and len(result) > 4 else []
+        "files_to_delete": result[4] if result and len(result) > 4 else [],
     }
 
 
 def _cleanup_storage_files(file_keys: list) -> int:
     """Clean up files from storage"""
-    
+
     storage_service = get_storage_service()
     deleted_count = 0
-    
+
     for key in file_keys:
         try:
             _delete_file_sync(storage_service, key)
             deleted_count += 1
         except Exception as e:
-            logger.warning(
-                "Failed to delete file",
-                key=key,
-                error=str(e)
-            )
-    
+            logger.warning("Failed to delete file", key=key, error=str(e))
+
     return deleted_count
 
 
 def _delete_file_sync(storage_service: StorageService, key: str):
     """Delete file from storage synchronously"""
     import asyncio
-    
+
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
@@ -241,22 +242,22 @@ def _delete_file_sync(storage_service: StorageService, key: str):
 @app.task(
     bind=True,
     base=AnalyticsCleanupTask,
-    name="worker.tasks.analytics_cleanup.generate_analytics_report"
+    name="worker.tasks.analytics_cleanup.generate_analytics_report",
 )
 def generate_analytics_report(
     self,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
-    group_by: str = "day"  # day, week, month
+    group_by: str = "day",  # day, week, month
 ) -> Dict[str, Any]:
     """
     Generate analytics report from aggregated data.
-    
+
     Args:
         start_date: ISO format date string (default: 30 days ago)
         end_date: ISO format date string (default: today)
         group_by: Grouping period (day, week, month)
-        
+
     Returns:
         Analytics report dictionary
     """
@@ -264,12 +265,13 @@ def generate_analytics_report(
         start_date = (datetime.utcnow() - timedelta(days=30)).date().isoformat()
     if not end_date:
         end_date = datetime.utcnow().date().isoformat()
-    
+
     try:
         with next(get_sync_db()) as session:
             # Get aggregated analytics
             if group_by == "month":
-                query = text("""
+                query = text(
+                    """
                 SELECT 
                     DATE_TRUNC('month', date) as period,
                     SUM(total_jobs) as total_jobs,
@@ -284,9 +286,11 @@ def generate_analytics_report(
                 WHERE date >= :start_date AND date <= :end_date
                 GROUP BY DATE_TRUNC('month', date)
                 ORDER BY period
-                """)
+                """
+                )
             elif group_by == "week":
-                query = text("""
+                query = text(
+                    """
                 SELECT 
                     DATE_TRUNC('week', date) as period,
                     SUM(total_jobs) as total_jobs,
@@ -301,9 +305,11 @@ def generate_analytics_report(
                 WHERE date >= :start_date AND date <= :end_date
                 GROUP BY DATE_TRUNC('week', date)
                 ORDER BY period
-                """)
+                """
+                )
             else:  # day
-                query = text("""
+                query = text(
+                    """
                 SELECT 
                     date as period,
                     SUM(total_jobs) as total_jobs,
@@ -318,58 +324,61 @@ def generate_analytics_report(
                 WHERE date >= :start_date AND date <= :end_date
                 GROUP BY date
                 ORDER BY period
-                """)
-            
+                """
+                )
+
             results = session.execute(
-                query,
-                {"start_date": start_date, "end_date": end_date}
+                query, {"start_date": start_date, "end_date": end_date}
             ).fetchall()
-            
+
             # Format results
             analytics_data = []
             for row in results:
-                analytics_data.append({
-                    "period": row[0].isoformat() if row[0] else None,
-                    "total_jobs": row[1] or 0,
-                    "successful_jobs": row[2] or 0,
-                    "failed_jobs": row[3] or 0,
-                    "success_rate": (
-                        (row[2] / row[1] * 100) if row[1] > 0 else 0
-                    ),
-                    "avg_processing_time_ms": float(row[4]) if row[4] else 0,
-                    "total_icons_extracted": row[5] or 0,
-                    "total_points_used": row[6] or 0,
-                    "unique_users": row[7] or 0,
-                    "unique_api_keys": row[8] or 0
-                })
-            
+                analytics_data.append(
+                    {
+                        "period": row[0].isoformat() if row[0] else None,
+                        "total_jobs": row[1] or 0,
+                        "successful_jobs": row[2] or 0,
+                        "failed_jobs": row[3] or 0,
+                        "success_rate": ((row[2] / row[1] * 100) if row[1] > 0 else 0),
+                        "avg_processing_time_ms": float(row[4]) if row[4] else 0,
+                        "total_icons_extracted": row[5] or 0,
+                        "total_points_used": row[6] or 0,
+                        "unique_users": row[7] or 0,
+                        "unique_api_keys": row[8] or 0,
+                    }
+                )
+
             # Calculate summary statistics
             summary = {
                 "total_jobs": sum(d["total_jobs"] for d in analytics_data),
                 "total_successful": sum(d["successful_jobs"] for d in analytics_data),
                 "total_failed": sum(d["failed_jobs"] for d in analytics_data),
                 "overall_success_rate": (
-                    sum(d["successful_jobs"] for d in analytics_data) / 
-                    sum(d["total_jobs"] for d in analytics_data) * 100
-                    if sum(d["total_jobs"] for d in analytics_data) > 0 else 0
+                    sum(d["successful_jobs"] for d in analytics_data)
+                    / sum(d["total_jobs"] for d in analytics_data)
+                    * 100
+                    if sum(d["total_jobs"] for d in analytics_data) > 0
+                    else 0
                 ),
                 "total_icons": sum(d["total_icons_extracted"] for d in analytics_data),
                 "total_points": sum(d["total_points_used"] for d in analytics_data),
                 "avg_processing_time": (
-                    sum(d["avg_processing_time_ms"] for d in analytics_data) / 
-                    len(analytics_data)
-                    if analytics_data else 0
-                )
+                    sum(d["avg_processing_time_ms"] for d in analytics_data)
+                    / len(analytics_data)
+                    if analytics_data
+                    else 0
+                ),
             }
-            
+
             return {
                 "start_date": start_date,
                 "end_date": end_date,
                 "group_by": group_by,
                 "data": analytics_data,
-                "summary": summary
+                "summary": summary,
             }
-            
+
     except Exception as e:
         logger.error("Error generating analytics report", error=str(e))
         raise

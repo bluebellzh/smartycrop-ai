@@ -14,12 +14,19 @@ from app.core.auth import (
     get_current_user,
     generate_api_key,
     hash_api_key,
-    create_user_tokens
+    create_user_tokens,
 )
 from app.core.dependencies import get_db
 from app.models.database import (
-    User, Subscription, PointsTransaction, Payment, 
-    ApiKey, UserApiKey, ExtractionJob, SubscriptionStatus, PaymentStatus
+    User,
+    Subscription,
+    PointsTransaction,
+    Payment,
+    ApiKey,
+    UserApiKey,
+    ExtractionJob,
+    SubscriptionStatus,
+    PaymentStatus,
 )
 from app.models.schemas import (
     UserProfileResponse,
@@ -37,7 +44,7 @@ from app.models.schemas import (
     ApiKeyResponse,
     ApiKeyCreateResponse,
     UserUsageStats,
-    PaymentStatus
+    PaymentStatus,
 )
 from app.core.stripe_config import StripeConfig
 from app.core.pricing_config import pricing_config
@@ -57,8 +64,7 @@ except Exception as e:
 
 @router.get("/me", response_model=UserProfileResponse)
 async def get_user_profile(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ):
     """Get current user profile with subscription and usage stats"""
     # Load subscription if exists
@@ -66,11 +72,11 @@ async def get_user_profile(
     if current_user.subscription_id:
         stmt = select(Subscription).where(
             Subscription.id == current_user.subscription_id,
-            Subscription.status == SubscriptionStatus.ACTIVE
+            Subscription.status == SubscriptionStatus.ACTIVE,
         )
         result = await db.execute(stmt)
         subscription = result.scalar_one_or_none()
-    
+
     # Calculate usage stats
     # Total extractions
     total_stmt = select(func.count(ExtractionJob.id)).where(
@@ -78,59 +84,61 @@ async def get_user_profile(
     )
     total_result = await db.execute(total_stmt)
     total_extractions = total_result.scalar() or 0
-    
+
     # This month's extractions
-    start_of_month = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    start_of_month = datetime.utcnow().replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    )
     month_stmt = select(func.count(ExtractionJob.id)).where(
         and_(
             ExtractionJob.user_id == current_user.id,
-            ExtractionJob.created_at >= start_of_month
+            ExtractionJob.created_at >= start_of_month,
         )
     )
     month_result = await db.execute(month_stmt)
     extractions_this_month = month_result.scalar() or 0
-    
+
     # Points used
     points_stmt = select(func.sum(PointsTransaction.amount)).where(
         and_(
             PointsTransaction.user_id == current_user.id,
             PointsTransaction.type == "usage",
-            PointsTransaction.amount < 0
+            PointsTransaction.amount < 0,
         )
     )
     points_result = await db.execute(points_stmt)
     total_points_used = abs(points_result.scalar() or 0)
-    
+
     # Points used this month
     month_points_stmt = select(func.sum(PointsTransaction.amount)).where(
         and_(
             PointsTransaction.user_id == current_user.id,
             PointsTransaction.type == "usage",
             PointsTransaction.amount < 0,
-            PointsTransaction.created_at >= start_of_month
+            PointsTransaction.created_at >= start_of_month,
         )
     )
     month_points_result = await db.execute(month_points_stmt)
     points_used_this_month = abs(month_points_result.scalar() or 0)
-    
+
     # Watermarked extractions
     watermarked_stmt = select(func.count(ExtractionJob.id)).where(
         and_(
             ExtractionJob.user_id == current_user.id,
-            ExtractionJob.is_watermarked == True
+            ExtractionJob.is_watermarked == True,
         )
     )
     watermarked_result = await db.execute(watermarked_stmt)
     watermarked_extractions = watermarked_result.scalar() or 0
-    
+
     usage_stats = UserUsageStats(
         total_extractions=total_extractions,
         points_used=total_points_used,
         extractions_this_month=extractions_this_month,
         points_used_this_month=points_used_this_month,
-        watermarked_extractions=watermarked_extractions
+        watermarked_extractions=watermarked_extractions,
     )
-    
+
     return UserProfileResponse(
         id=str(current_user.id),
         email=current_user.email,
@@ -144,7 +152,7 @@ async def get_user_profile(
         created_at=current_user.created_at,
         last_login_at=current_user.last_login_at,
         subscription=subscription,
-        usage_stats=usage_stats
+        usage_stats=usage_stats,
     )
 
 
@@ -152,7 +160,7 @@ async def get_user_profile(
 async def update_user_profile(
     update_data: UserUpdateRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Update user profile"""
     # Update user fields
@@ -162,10 +170,10 @@ async def update_user_profile(
         current_user.avatar_url = update_data.avatar_url
     if update_data.preferences is not None:
         current_user.preferences = update_data.preferences
-    
+
     await db.commit()
     await db.refresh(current_user)
-    
+
     # Return updated profile
     return await get_user_profile(current_user, db)
 
@@ -175,7 +183,7 @@ async def get_points_balance(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     limit: int = 20,
-    offset: int = 0
+    offset: int = 0,
 ):
     """Get points balance and transaction history"""
     # Get recent transactions
@@ -188,7 +196,7 @@ async def get_points_balance(
     )
     result = await db.execute(stmt)
     transactions = result.scalars().all()
-    
+
     return PointsBalanceResponse(
         balance=current_user.points_balance,
         transactions=[
@@ -198,40 +206,39 @@ async def get_points_balance(
                 amount=t.amount,
                 balance_after=t.balance_after,
                 description=t.description,
-                created_at=t.created_at
+                created_at=t.created_at,
             )
             for t in transactions
-        ]
+        ],
     )
 
 
 @router.get("/me/subscription", response_model=Optional[SubscriptionResponse])
 async def get_user_subscription(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ):
     """Get current subscription details"""
     if not current_user.subscription_id:
         return None
-    
-    stmt = select(Subscription).where(
-        Subscription.id == current_user.subscription_id
-    )
+
+    stmt = select(Subscription).where(Subscription.id == current_user.subscription_id)
     result = await db.execute(stmt)
     subscription = result.scalar_one_or_none()
-    
+
     if not subscription:
         return None
-    
+
     return SubscriptionResponse(
         id=str(subscription.id),
         plan_id=subscription.plan_id,
-        status=subscription.status.value if hasattr(subscription.status, 'value') else subscription.status,
+        status=subscription.status.value
+        if hasattr(subscription.status, "value")
+        else subscription.status,
         points_per_period=subscription.points_per_period,
         points_remaining=subscription.points_remaining,
         current_period_start=subscription.current_period_start,
         current_period_end=subscription.current_period_end,
-        cancelled_at=subscription.cancelled_at
+        cancelled_at=subscription.cancelled_at,
     )
 
 
@@ -240,7 +247,7 @@ async def get_payment_history(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     limit: int = 20,
-    offset: int = 0
+    offset: int = 0,
 ):
     """Get payment history"""
     # Get payments
@@ -253,20 +260,14 @@ async def get_payment_history(
     )
     result = await db.execute(stmt)
     payments = result.scalars().all()
-    
+
     # Calculate total spent
-    total_stmt = (
-        select(func.sum(func.cast(Payment.amount, sa.Float)))
-        .where(
-            and_(
-                Payment.user_id == current_user.id,
-                Payment.status == "succeeded"
-            )
-        )
+    total_stmt = select(func.sum(func.cast(Payment.amount, sa.Float))).where(
+        and_(Payment.user_id == current_user.id, Payment.status == "succeeded")
     )
     total_result = await db.execute(total_stmt)
     total_spent = float(total_result.scalar() or 0)
-    
+
     return PaymentHistoryResponse(
         payments=[
             PaymentResponse(
@@ -274,22 +275,21 @@ async def get_payment_history(
                 type=p.type,
                 amount=float(p.amount),
                 currency=p.currency,
-                status=p.status.value if hasattr(p.status, 'value') else p.status,
+                status=p.status.value if hasattr(p.status, "value") else p.status,
                 product_type=p.product_type,
                 created_at=p.created_at,
-                completed_at=p.completed_at
+                completed_at=p.completed_at,
             )
             for p in payments
         ],
         total_spent=total_spent,
-        currency="USD"
+        currency="USD",
     )
 
 
 @router.get("/me/api-keys", response_model=List[ApiKeyResponse])
 async def list_user_api_keys(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ):
     """List user's API keys"""
     stmt = (
@@ -300,30 +300,29 @@ async def list_user_api_keys(
     )
     result = await db.execute(stmt)
     api_keys = result.scalars().all()
-    
+
     # Get permissions for each key
     responses = []
     for key in api_keys:
         # Get permissions
         perm_stmt = select(UserApiKey).where(
-            and_(
-                UserApiKey.user_id == current_user.id,
-                UserApiKey.api_key_id == key.id
-            )
+            and_(UserApiKey.user_id == current_user.id, UserApiKey.api_key_id == key.id)
         )
         perm_result = await db.execute(perm_stmt)
         user_api_key = perm_result.scalar_one()
-        
-        responses.append(ApiKeyResponse(
-            id=str(key.id),
-            name=key.name,
-            created_at=key.created_at,
-            last_used_at=key.last_used_at,
-            rate_limit=key.rate_limit,
-            is_active=key.is_active,
-            permissions=user_api_key.permissions
-        ))
-    
+
+        responses.append(
+            ApiKeyResponse(
+                id=str(key.id),
+                name=key.name,
+                created_at=key.created_at,
+                last_used_at=key.last_used_at,
+                rate_limit=key.rate_limit,
+                is_active=key.is_active,
+                permissions=user_api_key.permissions,
+            )
+        )
+
     return responses
 
 
@@ -331,35 +330,35 @@ async def list_user_api_keys(
 async def create_user_api_key(
     request: ApiKeyCreateRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Create a new API key for the user"""
     # Generate new API key
     api_key = generate_api_key()
     key_hash = hash_api_key(api_key)
-    
+
     # Create API key record
     new_key = ApiKey(
         key_hash=key_hash,
         name=request.name,
         rate_limit=60,  # Default rate limit
-        is_active=True
+        is_active=True,
     )
     db.add(new_key)
     await db.flush()
-    
+
     # Link to user
     user_api_key = UserApiKey(
         user_id=current_user.id,
         api_key_id=new_key.id,
         permissions=request.permissions,
-        is_primary=False
+        is_primary=False,
     )
     db.add(user_api_key)
-    
+
     await db.commit()
     await db.refresh(new_key)
-    
+
     return ApiKeyCreateResponse(
         api_key=api_key,  # Only returned once
         key_info=ApiKeyResponse(
@@ -369,8 +368,8 @@ async def create_user_api_key(
             last_used_at=new_key.last_used_at,
             rate_limit=new_key.rate_limit,
             is_active=new_key.is_active,
-            permissions=request.permissions
-        )
+            permissions=request.permissions,
+        ),
     )
 
 
@@ -378,34 +377,26 @@ async def create_user_api_key(
 async def delete_api_key(
     key_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Delete an API key"""
     # Verify ownership
     stmt = select(UserApiKey).where(
-        and_(
-            UserApiKey.user_id == current_user.id,
-            UserApiKey.api_key_id == key_id
-        )
+        and_(UserApiKey.user_id == current_user.id, UserApiKey.api_key_id == key_id)
     )
     result = await db.execute(stmt)
     user_api_key = result.scalar_one_or_none()
-    
+
     if not user_api_key:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="API key not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="API key not found"
         )
-    
+
     # Deactivate the key instead of deleting
-    update_stmt = (
-        update(ApiKey)
-        .where(ApiKey.id == key_id)
-        .values(is_active=False)
-    )
+    update_stmt = update(ApiKey).where(ApiKey.id == key_id).values(is_active=False)
     await db.execute(update_stmt)
     await db.commit()
-    
+
     return {"message": "API key deleted successfully"}
 
 
@@ -414,44 +405,46 @@ async def get_usage_statistics(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     start_date: Optional[datetime] = None,
-    end_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None,
 ):
     """Get detailed usage statistics"""
     # Default to current month if no dates provided
     if not start_date:
-        start_date = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        start_date = datetime.utcnow().replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
     if not end_date:
         end_date = datetime.utcnow()
-    
+
     # Build base query conditions
     base_conditions = [ExtractionJob.user_id == current_user.id]
     date_conditions = [
         ExtractionJob.user_id == current_user.id,
         ExtractionJob.created_at >= start_date,
-        ExtractionJob.created_at <= end_date
+        ExtractionJob.created_at <= end_date,
     ]
-    
+
     # Total extractions
     total_stmt = select(func.count(ExtractionJob.id)).where(and_(*base_conditions))
     total_result = await db.execute(total_stmt)
     total_extractions = total_result.scalar() or 0
-    
+
     # Period extractions
     period_stmt = select(func.count(ExtractionJob.id)).where(and_(*date_conditions))
     period_result = await db.execute(period_stmt)
     period_extractions = period_result.scalar() or 0
-    
+
     # Total points used
     points_stmt = select(func.sum(PointsTransaction.amount)).where(
         and_(
             PointsTransaction.user_id == current_user.id,
             PointsTransaction.type == "usage",
-            PointsTransaction.amount < 0
+            PointsTransaction.amount < 0,
         )
     )
     points_result = await db.execute(points_stmt)
     total_points_used = abs(points_result.scalar() or 0)
-    
+
     # Period points used
     period_points_stmt = select(func.sum(PointsTransaction.amount)).where(
         and_(
@@ -459,28 +452,28 @@ async def get_usage_statistics(
             PointsTransaction.type == "usage",
             PointsTransaction.amount < 0,
             PointsTransaction.created_at >= start_date,
-            PointsTransaction.created_at <= end_date
+            PointsTransaction.created_at <= end_date,
         )
     )
     period_points_result = await db.execute(period_points_stmt)
     period_points_used = abs(period_points_result.scalar() or 0)
-    
+
     # Watermarked extractions
     watermarked_stmt = select(func.count(ExtractionJob.id)).where(
         and_(
             ExtractionJob.user_id == current_user.id,
-            ExtractionJob.is_watermarked == True
+            ExtractionJob.is_watermarked == True,
         )
     )
     watermarked_result = await db.execute(watermarked_stmt)
     watermarked_extractions = watermarked_result.scalar() or 0
-    
+
     return UserUsageStats(
         total_extractions=total_extractions,
         points_used=total_points_used,
         extractions_this_month=period_extractions,
         points_used_this_month=period_points_used,
-        watermarked_extractions=watermarked_extractions
+        watermarked_extractions=watermarked_extractions,
     )
 
 
@@ -488,38 +481,31 @@ async def get_usage_statistics(
 async def delete_user_account(
     request: UserDeleteRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Delete user account (soft delete)"""
     if request.confirmation != "DELETE":
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid confirmation"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid confirmation"
         )
-    
+
     # Cancel any active subscriptions
     if current_user.subscription_id:
         cancel_stmt = (
             update(Subscription)
             .where(Subscription.id == current_user.subscription_id)
-            .values(
-                status="cancelled",
-                cancelled_at=datetime.utcnow()
-            )
+            .values(status="cancelled", cancelled_at=datetime.utcnow())
         )
         await db.execute(cancel_stmt)
-    
+
     # Soft delete user
     update_stmt = (
         update(User)
         .where(User.id == current_user.id)
-        .values(
-            status="deleted",
-            deleted_at=datetime.utcnow()
-        )
+        .values(status="deleted", deleted_at=datetime.utcnow())
     )
     await db.execute(update_stmt)
-    
+
     # Deactivate all API keys
     deactivate_keys_stmt = (
         update(ApiKey)
@@ -533,15 +519,16 @@ async def delete_user_account(
         .values(is_active=False)
     )
     await db.execute(deactivate_keys_stmt)
-    
+
     await db.commit()
-    
+
     logger.info("User account deleted", user_id=str(current_user.id))
-    
+
     return {"message": "Account deleted successfully"}
 
 
 # Payment and Subscription Endpoints
+
 
 @router.post("/me/purchase-points", response_model=PaymentIntentResponse)
 async def purchase_points(
@@ -549,30 +536,30 @@ async def purchase_points(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
     req: Request = None,
-    idempotency_key: Optional[str] = Header(None, alias="X-Idempotency-Key")
+    idempotency_key: Optional[str] = Header(None, alias="X-Idempotency-Key"),
 ):
     """Create a payment intent for points purchase with Stripe integration"""
     if not stripe_service:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Payment service is not available"
+            detail="Payment service is not available",
         )
-    
+
     # Get package mapping from configuration
     package_mapping = pricing_config.get_package_mapping()
-    
+
     package_type = package_mapping.get(request.points_amount)
     if not package_type:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid points amount. Available options: {list(package_mapping.keys())}"
+            detail=f"Invalid points amount. Available options: {list(package_mapping.keys())}",
         )
-    
+
     # Get expected prices from configuration
     expected_prices = pricing_config.get_price_mapping()
-    
+
     amount_cents = expected_prices[package_type]
-    
+
     # Get client IP and user agent for security
     client_ip = None
     user_agent = None
@@ -581,7 +568,7 @@ async def purchase_points(
             client_ip = req.state.client_ip
         if hasattr(req.state, "user_agent"):
             user_agent = req.state.user_agent
-    
+
     try:
         # Use the async session directly since StripeService now supports it
         result = await stripe_service.create_payment_intent(
@@ -591,31 +578,31 @@ async def purchase_points(
             package_type=package_type,
             db=db,
             client_ip=client_ip,
-            user_agent=user_agent
+            user_agent=user_agent,
         )
-        
+
         logger.info(
             "Stripe payment intent created",
             user_id=str(current_user.id),
             package_type=package_type,
-            amount_cents=amount_cents
+            amount_cents=amount_cents,
         )
-        
+
         return PaymentIntentResponse(
             payment_intent_id=result["stripe_payment_intent_id"],
             client_secret=result["client_secret"],
             amount=result["amount"] / 100,  # Convert cents to dollars
             currency=result["currency"],
-            status="requires_payment_method"
+            status="requires_payment_method",
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Error creating payment intent: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create payment intent"
+            detail="Failed to create payment intent",
         )
 
 
@@ -623,44 +610,41 @@ async def purchase_points(
 async def create_subscription(
     request: SubscriptionCreateRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Create a subscription payment intent"""
     # Subscription pricing
     plan_pricing = {
         "monthly_40": {"amount": 9.99, "points": 40, "period_days": 30},
-        "annual_400": {"amount": 99.99, "points": 400, "period_days": 365}
+        "annual_400": {"amount": 99.99, "points": 400, "period_days": 365},
     }
-    
+
     if request.plan_id not in plan_pricing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid plan ID. Available plans: {list(plan_pricing.keys())}"
+            detail=f"Invalid plan ID. Available plans: {list(plan_pricing.keys())}",
         )
-    
+
     plan = plan_pricing[request.plan_id]
-    
+
     # Check if user already has an active subscription
-    existing_sub_stmt = (
-        select(Subscription)
-        .where(
-            and_(
-                Subscription.user_id == current_user.id,
-                Subscription.status == SubscriptionStatus.ACTIVE
-            )
+    existing_sub_stmt = select(Subscription).where(
+        and_(
+            Subscription.user_id == current_user.id,
+            Subscription.status == SubscriptionStatus.ACTIVE,
         )
     )
     existing_sub = await db.execute(existing_sub_stmt)
     if existing_sub.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="You already have an active subscription"
+            detail="You already have an active subscription",
         )
-    
+
     # Create mock payment intent
     payment_intent_id = f"pi_sub_{current_user.id}_{datetime.utcnow().timestamp()}"
     client_secret = f"{payment_intent_id}_secret"
-    
+
     # Create pending payment record
     payment = Payment(
         user_id=current_user.id,
@@ -674,26 +658,26 @@ async def create_subscription(
             "payment_intent_id": payment_intent_id,
             "plan_id": request.plan_id,
             "points_included": plan["points"],
-            "period_days": plan["period_days"]
-        }
+            "period_days": plan["period_days"],
+        },
     )
-    
+
     db.add(payment)
     await db.commit()
-    
+
     logger.info(
         "Subscription purchase initiated",
         user_id=str(current_user.id),
         plan_id=request.plan_id,
-        amount=plan["amount"]
+        amount=plan["amount"],
     )
-    
+
     return PaymentIntentResponse(
         payment_intent_id=payment_intent_id,
         client_secret=client_secret,
         amount=plan["amount"],
         currency="USD",
-        status="requires_payment_method"
+        status="requires_payment_method",
     )
 
 
@@ -701,47 +685,47 @@ async def create_subscription(
 async def complete_payment(
     payment_intent_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Complete a payment (mock endpoint for testing)"""
     # Find the pending payment
     # Find the payment by checking the JSON metadata
-    payment_stmt = (
-        select(Payment)
-        .where(
-            and_(
-                Payment.user_id == current_user.id,
-                Payment.status == "pending"
-            )
-        )
+    payment_stmt = select(Payment).where(
+        and_(Payment.user_id == current_user.id, Payment.status == "pending")
     )
     payments_result = await db.execute(payment_stmt)
     payments = payments_result.scalars().all()
-    
+
     # Find the payment with matching payment_intent_id
     payment = None
     for p in payments:
         # Check both product_details (for subscription payments) and stripe_payment_intent_id field (for points purchases)
-        if (p.product_details and p.product_details.get('payment_intent_id') == payment_intent_id) or \
-           (hasattr(p, 'stripe_payment_intent_id') and p.stripe_payment_intent_id == payment_intent_id):
+        if (
+            p.product_details
+            and p.product_details.get("payment_intent_id") == payment_intent_id
+        ) or (
+            hasattr(p, "stripe_payment_intent_id")
+            and p.stripe_payment_intent_id == payment_intent_id
+        ):
             payment = p
             break
-    
+
     if not payment:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Payment not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found"
         )
-    
+
     # Update payment as completed
     payment.status = "succeeded"
     payment.completed_at = datetime.utcnow()
-    
+
     if payment.type == "points":
         # Add points to user balance
-        points_to_add = payment.product_details.get("points", 0) if payment.product_details else 0
+        points_to_add = (
+            payment.product_details.get("points", 0) if payment.product_details else 0
+        )
         current_user.points_balance += points_to_add
-        
+
         # Create points transaction record
         points_transaction = PointsTransaction(
             user_id=current_user.id,
@@ -750,19 +734,19 @@ async def complete_payment(
             balance_after=current_user.points_balance,
             reference_type="payment",
             reference_id=payment.id,
-            description=f"Purchased {points_to_add} points"
+            description=f"Purchased {points_to_add} points",
         )
         db.add(points_transaction)
-        
+
     elif payment.type == "subscription":
         # Create subscription
         plan_metadata = payment.product_details or {}
         period_days = plan_metadata.get("period_days", 30)
         points_included = plan_metadata.get("points_included", 40)
-        
+
         start_date = datetime.utcnow()
         end_date = start_date + timedelta(days=period_days)
-        
+
         subscription = Subscription(
             user_id=current_user.id,
             plan_id=payment.product_type,
@@ -770,18 +754,18 @@ async def complete_payment(
             points_per_period=points_included,
             points_remaining=points_included,
             current_period_start=start_date,
-            current_period_end=end_date
+            current_period_end=end_date,
         )
-        
+
         db.add(subscription)
         await db.flush()  # Get subscription ID
-        
+
         # Update user subscription reference
         current_user.subscription_id = subscription.id
-        
+
         # Add subscription points to user balance
         current_user.points_balance += points_included
-        
+
         # Create points transaction record
         points_transaction = PointsTransaction(
             user_id=current_user.id,
@@ -790,18 +774,18 @@ async def complete_payment(
             balance_after=current_user.points_balance,
             reference_type="subscription",
             reference_id=subscription.id,
-            description=f"Subscription points ({payment.product_type})"
+            description=f"Subscription points ({payment.product_type})",
         )
         db.add(points_transaction)
-    
+
     await db.commit()
-    
+
     logger.info(
         "Payment completed",
         user_id=str(current_user.id),
         payment_id=str(payment.id),
         payment_type=payment.type,
-        amount=str(payment.amount)
+        amount=str(payment.amount),
     )
-    
+
     return {"message": "Payment completed successfully", "payment_id": str(payment.id)}

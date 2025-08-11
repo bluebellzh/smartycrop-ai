@@ -3,6 +3,14 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   transpilePackages: ['@stripe/stripe-js', '@stripe/react-stripe-js'],
   serverExternalPackages: ['sharp', 'onnxruntime-node'],
+  typescript: {
+    // During production build, TypeScript errors won't fail the build
+    ignoreBuildErrors: false,
+  },
+  eslint: {
+    // During production build, ESLint errors won't fail the build
+    ignoreDuringBuilds: false,
+  },
   images: {
     remotePatterns: [
       {

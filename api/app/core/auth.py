@@ -27,8 +27,8 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # JWT settings
 SECRET_KEY = settings.secret_key
 ALGORITHM = settings.algorithm
-ACCESS_TOKEN_EXPIRE_MINUTES = getattr(settings, 'access_token_expire_minutes', 15)
-REFRESH_TOKEN_EXPIRE_DAYS = getattr(settings, 'refresh_token_expire_days', 30)
+ACCESS_TOKEN_EXPIRE_MINUTES = getattr(settings, "access_token_expire_minutes", 15)
+REFRESH_TOKEN_EXPIRE_DAYS = getattr(settings, "refresh_token_expire_days", 30)
 
 # FastAPI security
 security = HTTPBearer()
@@ -70,16 +70,16 @@ def create_user_tokens(user: User) -> Dict[str, str]:
         "sub": str(user.id),  # Standard JWT claim for subject
         "user_id": str(user.id),  # Keep for backward compatibility
         "email": user.email,
-        "role": user.role
+        "role": user.role,
     }
-    
+
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token({"sub": str(user.id), "user_id": str(user.id)})
-    
+
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
-        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60  # Convert to seconds
+        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,  # Convert to seconds
     }
 
 
@@ -144,9 +144,15 @@ async def validate_api_key(api_key: str, db: AsyncSession) -> Optional[ApiKey]:
 # Authentication Context
 class AuthContext:
     """Authentication context for requests"""
-    def __init__(self, user_id: Optional[str] = None, auth_method: str = "anonymous", 
-                 api_key_id: Optional[str] = None, rate_limit: int = 10,
-                 ip_address: Optional[str] = None):
+
+    def __init__(
+        self,
+        user_id: Optional[str] = None,
+        auth_method: str = "anonymous",
+        api_key_id: Optional[str] = None,
+        rate_limit: int = 10,
+        ip_address: Optional[str] = None,
+    ):
         self.user_id = user_id
         self.auth_method = auth_method  # 'jwt', 'api_key', 'anonymous'
         self.api_key_id = api_key_id
@@ -162,7 +168,7 @@ async def get_user_from_token(token: str, db: AsyncSession) -> Optional[User]:
         user_id = payload.get("sub") or payload.get("user_id")
         if not user_id:
             return None
-            
+
         stmt = select(User).where(User.id == user_id, User.status == "active")
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
@@ -170,7 +176,9 @@ async def get_user_from_token(token: str, db: AsyncSession) -> Optional[User]:
         return None
 
 
-async def get_user_from_api_key(api_key_obj: ApiKey, db: AsyncSession) -> Optional[User]:
+async def get_user_from_api_key(
+    api_key_obj: ApiKey, db: AsyncSession
+) -> Optional[User]:
     """Get user from API key"""
     stmt = (
         select(User)
@@ -183,37 +191,37 @@ async def get_user_from_api_key(api_key_obj: ApiKey, db: AsyncSession) -> Option
 
 async def authenticate_request(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ) -> AuthContext:
     """Unified authentication handler for dual auth system"""
     if not credentials:
         return AuthContext()
-    
+
     token = credentials.credentials
-    
+
     # Check for API Key first (starts with 'ik_')
-    if token.startswith('ik_'):
+    if token.startswith("ik_"):
         api_key_obj = await validate_api_key(token, db)
         if api_key_obj:
             # Get the user who owns this API key
             user = await get_user_from_api_key(api_key_obj, db)
             return AuthContext(
                 user_id=str(user.id) if user else None,
-                auth_method='api_key',
+                auth_method="api_key",
                 api_key_id=str(api_key_obj.id),
-                rate_limit=api_key_obj.rate_limit
+                rate_limit=api_key_obj.rate_limit,
             )
-    
+
     # Check for JWT token
     else:
         user = await get_user_from_token(token, db)
         if user:
             return AuthContext(
                 user_id=str(user.id),
-                auth_method='jwt',
-                rate_limit=60  # Default rate limit for authenticated users
+                auth_method="jwt",
+                rate_limit=60,  # Default rate limit for authenticated users
             )
-    
+
     # No valid authentication
     return AuthContext()
 
@@ -251,14 +259,14 @@ async def get_current_user(
 ) -> User:
     """Dependency to get current user from JWT token"""
     token = credentials.credentials
-    
-    if token.startswith('ik_'):
+
+    if token.startswith("ik_"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="API key authentication not supported for this endpoint",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     user = await get_user_from_token(token, db)
     if not user:
         raise HTTPException(
@@ -266,18 +274,18 @@ async def get_current_user(
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     return user
 
 
 async def get_current_user_optional(
     auth_context: AuthContext = Depends(authenticate_request),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ) -> Optional[User]:
     """Optional user dependency - returns None if not authenticated"""
     if not auth_context.user_id:
         return None
-    
+
     stmt = select(User).where(User.id == auth_context.user_id)
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
@@ -289,15 +297,12 @@ async def require_admin_role(
     """Dependency to require admin role - raises 403 if not admin"""
     if current_user.role != "admin":
         logger.warning(
-            "Admin access denied", 
-            user_id=str(current_user.id), 
-            role=current_user.role
+            "Admin access denied", user_id=str(current_user.id), role=current_user.role
         )
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required"
+            status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required"
         )
-    
+
     logger.info("Admin access granted", user_id=str(current_user.id))
     return current_user
 
@@ -347,49 +352,50 @@ class RateLimitDependency:
 
 # User authentication utilities
 
-async def authenticate_user(email: str, password: str, db: AsyncSession) -> Optional[User]:
+
+async def authenticate_user(
+    email: str, password: str, db: AsyncSession
+) -> Optional[User]:
     """Authenticate user with email/password"""
     stmt = select(User).where(User.email == email, User.status == "active")
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
-    
+
     if not user or not user.password_hash:
         return None
-        
+
     if not verify_password(password, user.password_hash):
         return None
-        
+
     # Update last login
     update_stmt = (
-        update(User)
-        .where(User.id == user.id)
-        .values(last_login_at=datetime.utcnow())
+        update(User).where(User.id == user.id).values(last_login_at=datetime.utcnow())
     )
     await db.execute(update_stmt)
     await db.commit()
-    
+
     return user
 
 
 async def create_user(
-    email: str, 
-    password: str, 
+    email: str,
+    password: str,
     full_name: Optional[str] = None,
     auth_provider: str = "email",
     auth_provider_id: Optional[str] = None,
-    db: AsyncSession = None
+    db: AsyncSession = None,
 ) -> User:
     """Create a new user"""
     from app.models.database import User, AuthProvider, UserStatus
-    
+
     # Check if user already exists
     stmt = select(User).where(User.email == email)
     result = await db.execute(stmt)
     existing_user = result.scalar_one_or_none()
-    
+
     if existing_user:
         raise ValueError("User with this email already exists")
-    
+
     # Convert auth_provider string to enum
     auth_provider_enum = AuthProvider.EMAIL
     if auth_provider == "google":
@@ -398,30 +404,33 @@ async def create_user(
         auth_provider_enum = AuthProvider.FACEBOOK
     elif auth_provider == "apple":
         auth_provider_enum = AuthProvider.APPLE
-    
+
     # Create new user
     from app.core.config import get_settings
+
     settings = get_settings()
-    
+
     user_data = {
         "email": email,
         "full_name": full_name,
         "auth_provider": auth_provider_enum,
         "auth_provider_id": auth_provider_id,
         "email_verified": auth_provider != "email",  # OAuth users are pre-verified
-        "points_balance": settings.signup_bonus_credits if auth_provider != "email" else 0,  # Email users get points after verification
+        "points_balance": settings.signup_bonus_credits
+        if auth_provider != "email"
+        else 0,  # Email users get points after verification
         "status": UserStatus.ACTIVE,
-        "role": "user"
+        "role": "user",
     }
-    
+
     if auth_provider == "email":
         user_data["password_hash"] = get_password_hash(password)
-    
+
     user = User(**user_data)
     db.add(user)
     await db.commit()
     await db.refresh(user)
-    
+
     return user
 
 

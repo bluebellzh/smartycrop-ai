@@ -40,19 +40,19 @@ class BatchService:
     ) -> "BatchJob":
         """
         Create a new batch job
-        
+
         Args:
             db: Database session
             api_key_id: API key ID
             jobs: List of extraction requests
             webhook_url: Optional webhook URL
-            
+
         Returns:
             BatchJob instance
         """
         # Create batch job record
         batch_id = str(uuid.uuid4())
-        
+
         # For now, create a simple in-memory batch job
         # In production, this would be stored in database
         batch_job = BatchJob(
@@ -62,14 +62,14 @@ class BatchService:
             webhook_url=webhook_url,
             jobs=jobs,
         )
-        
+
         logger.info(
             "📦 Batch job created",
             batch_id=batch_id,
             total_jobs=len(jobs),
             api_key_id=api_key_id,
         )
-        
+
         return batch_job
 
     async def get_batch_status(
@@ -77,18 +77,18 @@ class BatchService:
     ) -> BatchStatusResponse:
         """
         Get batch job status
-        
+
         Args:
             db: Database session
             batch_id: Batch job ID
             api_key_id: API key ID
-            
+
         Returns:
             BatchStatusResponse
         """
         # For now, return a mock status
         # In production, this would query the database
-        
+
         # Mock implementation
         job_statuses = [
             JobStatusResponse(
@@ -100,7 +100,7 @@ class BatchService:
                 estimated_completion=None,
             )
         ]
-        
+
         return BatchStatusResponse(
             batch_id=batch_id,
             total_jobs=1,
@@ -115,12 +115,12 @@ class BatchService:
     ) -> Dict[str, Any]:
         """
         Get batch processing summary
-        
+
         Args:
             db: Database session
             batch_id: Batch job ID
             api_key_id: API key ID
-            
+
         Returns:
             Batch summary dictionary
         """
@@ -139,12 +139,12 @@ class BatchService:
     ) -> int:
         """
         Retry failed jobs in a batch
-        
+
         Args:
             db: Database session
             batch_id: Batch job ID
             api_key_id: API key ID
-            
+
         Returns:
             Number of jobs retried
         """
@@ -157,12 +157,12 @@ class BatchService:
     ) -> int:
         """
         Cancel all pending jobs in a batch
-        
+
         Args:
             db: Database session
             batch_id: Batch job ID
             api_key_id: API key ID
-            
+
         Returns:
             Number of jobs cancelled
         """
@@ -170,12 +170,10 @@ class BatchService:
         logger.info("❌ Cancelling batch", batch_id=batch_id)
         return 0
 
-    async def queue_batch_jobs(
-        self, batch_id: str, failed_only: bool = False
-    ) -> None:
+    async def queue_batch_jobs(self, batch_id: str, failed_only: bool = False) -> None:
         """
         Queue batch jobs for processing
-        
+
         Args:
             batch_id: Batch job ID
             failed_only: Whether to only queue failed jobs
@@ -185,7 +183,7 @@ class BatchService:
             batch_id=batch_id,
             failed_only=failed_only,
         )
-        
+
         # In production, this would queue jobs with Celery
         # For now, just log the action
 

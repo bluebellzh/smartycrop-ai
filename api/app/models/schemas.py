@@ -4,7 +4,14 @@ API Request/Response Schemas
 from datetime import datetime
 from enum import Enum
 from typing import Optional, List, Dict, Any, Union
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator, EmailStr
+from pydantic import (
+    BaseModel,
+    Field,
+    HttpUrl,
+    field_validator,
+    model_validator,
+    EmailStr,
+)
 from decimal import Decimal
 import uuid
 
@@ -286,20 +293,30 @@ class BackgroundConfig(BaseModel):
         None, ge=0, le=100, description="Blur radius for image backgrounds"
     )
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def validate_background_config(self):
         """Validate background configuration based on type"""
         bg_type = self.background_type
-        
+
         if bg_type == BackgroundType.COLOR and not self.color:
             raise ValueError("Color must be provided for COLOR background type")
         elif bg_type == BackgroundType.GRADIENT and not self.gradient:
-            raise ValueError("Gradient config must be provided for GRADIENT background type")
+            raise ValueError(
+                "Gradient config must be provided for GRADIENT background type"
+            )
         elif bg_type == BackgroundType.PATTERN and not self.pattern:
-            raise ValueError("Pattern config must be provided for PATTERN background type")
-        elif bg_type == BackgroundType.IMAGE and not self.image_url and not self.image_key:
-            raise ValueError("Either image_url or image_key must be provided for IMAGE background type")
-        
+            raise ValueError(
+                "Pattern config must be provided for PATTERN background type"
+            )
+        elif (
+            bg_type == BackgroundType.IMAGE
+            and not self.image_url
+            and not self.image_key
+        ):
+            raise ValueError(
+                "Either image_url or image_key must be provided for IMAGE background type"
+            )
+
         return self
 
 
@@ -319,7 +336,7 @@ class BackgroundRemovalRequest(BaseModel):
     )
     metadata: Optional[Dict[str, Any]] = Field(None, description="Custom metadata")
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def validate_input(self):
         if not self.image_key and not self.image_url:
             raise ValueError("Either image_url or image_key must be provided")
@@ -370,8 +387,10 @@ class BackgroundApplyResponse(BaseModel):
 
 # User Management Schemas
 
+
 class AuthProvider(str, Enum):
     """Supported authentication providers"""
+
     EMAIL = "email"
     GOOGLE = "google"
     APPLE = "apple"
@@ -380,6 +399,7 @@ class AuthProvider(str, Enum):
 
 class UserStatus(str, Enum):
     """User account status"""
+
     ACTIVE = "active"
     SUSPENDED = "suspended"
     DELETED = "deleted"
@@ -387,12 +407,14 @@ class UserStatus(str, Enum):
 
 class UserRole(str, Enum):
     """User roles"""
+
     USER = "user"
     ADMIN = "admin"
 
 
 class SubscriptionStatus(str, Enum):
     """Subscription status"""
+
     ACTIVE = "active"
     CANCELLED = "cancelled"
     EXPIRED = "expired"
@@ -401,6 +423,7 @@ class SubscriptionStatus(str, Enum):
 
 class PaymentStatus(str, Enum):
     """Payment status"""
+
     PENDING = "pending"
     COMPLETED = "completed"
     FAILED = "failed"
@@ -409,6 +432,7 @@ class PaymentStatus(str, Enum):
 
 class TransactionType(str, Enum):
     """Points transaction types"""
+
     PURCHASE = "purchase"
     SUBSCRIPTION = "subscription"
     USAGE = "usage"
@@ -418,96 +442,108 @@ class TransactionType(str, Enum):
 
 # Authentication Schemas
 
+
 class UserRegisterRequest(BaseModel):
     """User registration request"""
+
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     full_name: Optional[str] = Field(None, max_length=255)
-    
-    @field_validator('password')
+
+    @field_validator("password")
     @classmethod
     def validate_password(cls, v):
         if len(v) < 8:
-            raise ValueError('Password must be at least 8 characters long')
+            raise ValueError("Password must be at least 8 characters long")
         if not any(c.isupper() for c in v):
-            raise ValueError('Password must contain at least one uppercase letter')
+            raise ValueError("Password must contain at least one uppercase letter")
         if not any(c.islower() for c in v):
-            raise ValueError('Password must contain at least one lowercase letter')
+            raise ValueError("Password must contain at least one lowercase letter")
         if not any(c.isdigit() for c in v):
-            raise ValueError('Password must contain at least one digit')
-        if not any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in v):
-            raise ValueError('Password must contain at least one special character')
+            raise ValueError("Password must contain at least one digit")
+        if not any(c in "!@#$%^&*()_+-=[]{}|;:,.<>?" for c in v):
+            raise ValueError("Password must contain at least one special character")
         return v
 
 
 class UserLoginRequest(BaseModel):
     """User login request"""
+
     email: EmailStr
     password: str
 
 
 class OAuthCallbackRequest(BaseModel):
     """OAuth callback request"""
+
     code: str
     state: str
 
 
 class AppleIDAuthRequest(BaseModel):
     """Apple ID authentication request"""
+
     id_token: str
     authorization_code: Optional[str] = None
 
 
 class RefreshTokenRequest(BaseModel):
     """Token refresh request"""
+
     refresh_token: str
 
 
 class EmailVerificationRequest(BaseModel):
     """Email verification request"""
+
     token: str
 
 
 class ResendVerificationRequest(BaseModel):
     """Resend verification email request"""
+
     email: EmailStr
 
 
 class VerificationStatusResponse(BaseModel):
     """Email verification status response"""
+
     email_verified: bool
     email: str
 
 
 class ForgotPasswordRequest(BaseModel):
     """Forgot password request"""
+
     email: EmailStr
 
 
 class ResetPasswordRequest(BaseModel):
     """Password reset request"""
+
     token: str
     new_password: str = Field(..., min_length=8, max_length=128)
-    
-    @field_validator('new_password')
+
+    @field_validator("new_password")
     @classmethod
     def validate_password(cls, v):
         # Same validation as registration
         if len(v) < 8:
-            raise ValueError('Password must be at least 8 characters long')
+            raise ValueError("Password must be at least 8 characters long")
         if not any(c.isupper() for c in v):
-            raise ValueError('Password must contain at least one uppercase letter')
+            raise ValueError("Password must contain at least one uppercase letter")
         if not any(c.islower() for c in v):
-            raise ValueError('Password must contain at least one lowercase letter')
+            raise ValueError("Password must contain at least one lowercase letter")
         if not any(c.isdigit() for c in v):
-            raise ValueError('Password must contain at least one digit')
-        if not any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in v):
-            raise ValueError('Password must contain at least one special character')
+            raise ValueError("Password must contain at least one digit")
+        if not any(c in "!@#$%^&*()_+-=[]{}|;:,.<>?" for c in v):
+            raise ValueError("Password must contain at least one special character")
         return v
 
 
 class AuthTokenResponse(BaseModel):
     """Authentication token response"""
+
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
@@ -517,14 +553,17 @@ class AuthTokenResponse(BaseModel):
 
 class OAuthInitiateResponse(BaseModel):
     """OAuth initiation response"""
+
     redirect_url: HttpUrl
     state: str
 
 
 # User Management Schemas
 
+
 class UserBase(BaseModel):
     """Base user fields"""
+
     email: EmailStr
     full_name: Optional[str] = None
     avatar_url: Optional[str] = None
@@ -532,6 +571,7 @@ class UserBase(BaseModel):
 
 class UserResponse(UserBase):
     """User response model"""
+
     id: uuid.UUID
     email_verified: bool
     auth_provider: AuthProvider
@@ -540,19 +580,21 @@ class UserResponse(UserBase):
     points_balance: int
     created_at: datetime
     last_login_at: Optional[datetime] = None
-    
+
     class Config:
         from_attributes = True
 
 
 class UserProfileResponse(UserResponse):
     """Extended user profile response"""
+
     subscription: Optional["SubscriptionResponse"] = None
     usage_stats: Optional["UserUsageStats"] = None
 
 
 class UserUpdateRequest(BaseModel):
     """User profile update request"""
+
     full_name: Optional[str] = Field(None, max_length=255)
     avatar_url: Optional[str] = None
     preferences: Optional[Dict[str, Any]] = None
@@ -560,32 +602,37 @@ class UserUpdateRequest(BaseModel):
 
 class UserDeleteRequest(BaseModel):
     """User account deletion request"""
+
     confirmation: str = Field(..., pattern="^DELETE$")
 
 
 # Points and Subscription Schemas
 
+
 class PointsTransaction(BaseModel):
     """Points transaction model"""
+
     id: str
     type: TransactionType
     amount: int
     balance_after: int
     description: Optional[str] = None
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
 
 class PointsBalanceResponse(BaseModel):
     """Points balance response"""
+
     balance: int
     transactions: List[PointsTransaction]
 
 
 class SubscriptionPlan(BaseModel):
     """Subscription plan information"""
+
     id: str
     name: str
     price: Decimal
@@ -593,16 +640,15 @@ class SubscriptionPlan(BaseModel):
     interval: str  # 'month' or 'year'
     points_per_period: int
     features: List[str]
-    
+
     class Config:
         # Serialize Decimal as float for JSON
-        json_encoders = {
-            Decimal: float
-        }
+        json_encoders = {Decimal: float}
 
 
 class SubscriptionResponse(BaseModel):
     """Subscription response"""
+
     id: uuid.UUID
     plan_id: str
     status: str
@@ -611,13 +657,14 @@ class SubscriptionResponse(BaseModel):
     current_period_start: datetime
     current_period_end: datetime
     cancelled_at: Optional[datetime] = None
-    
+
     class Config:
         from_attributes = True
 
 
 class UserUsageStats(BaseModel):
     """User usage statistics"""
+
     total_extractions: int
     points_used: int
     extractions_this_month: int
@@ -627,34 +674,36 @@ class UserUsageStats(BaseModel):
 
 # Payment Schemas
 
+
 class PointsPackage(BaseModel):
     """Points package information"""
+
     id: str
     name: str
     points: int
     price: Decimal
     currency: str
     discount_percentage: Optional[int] = None
-    
+
     class Config:
         # Serialize Decimal as float for JSON
-        json_encoders = {
-            Decimal: float
-        }
+        json_encoders = {Decimal: float}
 
 
 class PaymentProductsResponse(BaseModel):
     """Available payment products"""
+
     points_packages: List[PointsPackage]
     subscription_plans: List[SubscriptionPlan]
 
 
 class CheckoutRequest(BaseModel):
     """Checkout request"""
+
     package_id: Optional[str] = None
     plan_id: Optional[str] = None
-    
-    @model_validator(mode='after')
+
+    @model_validator(mode="after")
     def validate_checkout(self):
         if not self.package_id and not self.plan_id:
             raise ValueError("Either package_id or plan_id must be provided")
@@ -665,12 +714,14 @@ class CheckoutRequest(BaseModel):
 
 class CheckoutResponse(BaseModel):
     """Checkout response"""
+
     checkout_url: HttpUrl
     session_id: str
 
 
 class PaymentResponse(BaseModel):
     """Payment record response"""
+
     id: str
     type: str
     amount: Decimal
@@ -679,65 +730,71 @@ class PaymentResponse(BaseModel):
     product_type: str
     created_at: datetime
     completed_at: Optional[datetime] = None
-    
+
     class Config:
         from_attributes = True
         # Serialize Decimal as float for JSON
-        json_encoders = {
-            Decimal: float
-        }
+        json_encoders = {Decimal: float}
 
 
 class PaymentHistoryResponse(BaseModel):
     """Payment history response"""
+
     payments: List[PaymentResponse]
     total_spent: Decimal
     currency: str
-    
+
     class Config:
         # Serialize Decimal as float for JSON
-        json_encoders = {
-            Decimal: float
-        }
+        json_encoders = {Decimal: float}
 
 
 # Payment Creation Schemas
 
+
 class PointsPurchaseRequest(BaseModel):
     """Points purchase request"""
+
     points_amount: int = Field(..., gt=0, description="Number of points to purchase")
     payment_method: str = Field(default="stripe", description="Payment method")
 
+
 class SubscriptionCreateRequest(BaseModel):
     """Subscription creation request"""
-    plan_id: str = Field(..., description="Subscription plan ID (monthly_40, annual_400)")
+
+    plan_id: str = Field(
+        ..., description="Subscription plan ID (monthly_40, annual_400)"
+    )
     payment_method: str = Field(default="stripe", description="Payment method")
+
 
 class PaymentIntentResponse(BaseModel):
     """Payment intent response for Stripe integration"""
+
     payment_intent_id: str
     client_secret: str
     amount: Decimal
     currency: str
     status: str
-    
+
     class Config:
         # Serialize Decimal as float for JSON
-        json_encoders = {
-            Decimal: float
-        }
+        json_encoders = {Decimal: float}
 
 
 # API Key Management Schemas
 
+
 class ApiKeyCreateRequest(BaseModel):
     """API key creation request"""
+
     name: str = Field(..., min_length=1, max_length=100)
     permissions: List[str] = Field(default=["extract"])
 
 
 class ApiKeyResponse(BaseModel):
     """API key response (without the actual key)"""
+
     id: str
     name: str
     created_at: datetime
@@ -745,21 +802,24 @@ class ApiKeyResponse(BaseModel):
     rate_limit: int
     is_active: bool
     permissions: List[str]
-    
+
     class Config:
         from_attributes = True
 
 
 class ApiKeyCreateResponse(BaseModel):
     """API key creation response (includes the secret key)"""
+
     api_key: str  # Only returned once
     key_info: ApiKeyResponse
 
 
 # Watermark Schemas
 
+
 class WatermarkConfigResponse(BaseModel):
     """Watermark configuration response"""
+
     id: str
     name: str
     is_default: bool
@@ -769,24 +829,27 @@ class WatermarkConfigResponse(BaseModel):
     font_color: str
     opacity: Decimal
     rotation: Decimal
-    
+
     class Config:
         from_attributes = True
         # Serialize Decimal as float for JSON
-        json_encoders = {
-            Decimal: float
-        }
+        json_encoders = {Decimal: float}
 
 
 # Enhanced Extraction Schemas with User Context
 
+
 class AuthenticatedExtractionRequest(ExtractionRequest):
     """Extraction request with user authentication context"""
-    accept_watermark: bool = Field(default=False, description="Accept watermarked result to save points")
+
+    accept_watermark: bool = Field(
+        default=False, description="Accept watermarked result to save points"
+    )
 
 
 class ExtractionResponseWithAuth(JobResponse):
     """Extraction response with authentication info"""
+
     is_watermarked: bool
     points_used: int
     points_remaining: Optional[int] = None
@@ -794,8 +857,10 @@ class ExtractionResponseWithAuth(JobResponse):
 
 # Rate Limiting Schema
 
+
 class RateLimitInfo(BaseModel):
     """Rate limit information"""
+
     limit: int
     remaining: int
     reset_at: datetime
@@ -804,6 +869,7 @@ class RateLimitInfo(BaseModel):
 
 class RateLimitError(BaseModel):
     """Rate limit exceeded error"""
+
     error: str = "Rate limit exceeded"
     error_code: str = "RATE_LIMIT_EXCEEDED"
     limit_info: RateLimitInfo
@@ -811,8 +877,10 @@ class RateLimitError(BaseModel):
 
 # Admin Management Schemas
 
+
 class AdminUserListResponse(BaseModel):
     """Admin user list item"""
+
     id: str
     email: str
     full_name: Optional[str]
@@ -824,13 +892,14 @@ class AdminUserListResponse(BaseModel):
     last_login_at: Optional[datetime]
     total_extractions: int
     total_points_used: int
-    
+
     class Config:
         from_attributes = True
 
 
 class AdminUserDetailsResponse(AdminUserListResponse):
     """Extended user details for admin"""
+
     subscription: Optional[SubscriptionResponse] = None
     recent_extractions: List[Dict[str, Any]] = []
     recent_transactions: List[Dict[str, Any]] = []
@@ -839,6 +908,7 @@ class AdminUserDetailsResponse(AdminUserListResponse):
 
 class AdminUserUpdateRequest(BaseModel):
     """Admin user update request"""
+
     role: Optional[UserRole] = None
     status: Optional[UserStatus] = None
     points_balance: Optional[int] = Field(None, ge=0)
@@ -847,6 +917,7 @@ class AdminUserUpdateRequest(BaseModel):
 
 class AdminUserSearchRequest(BaseModel):
     """User search request"""
+
     query: Optional[str] = Field(None, description="Search by email or name")
     role: Optional[UserRole] = None
     status: Optional[UserStatus] = None
@@ -859,6 +930,7 @@ class AdminUserSearchRequest(BaseModel):
 
 class AdminSystemStatsResponse(BaseModel):
     """System statistics for admin dashboard"""
+
     total_users: int
     active_users: int
     admin_users: int
@@ -870,21 +942,20 @@ class AdminSystemStatsResponse(BaseModel):
     revenue_this_month: Decimal
     active_subscriptions: int
     api_keys_active: int
-    
+
     # Growth metrics
     users_growth_7d: int
     extractions_growth_7d: int
     revenue_growth_7d: Decimal
-    
+
     class Config:
         # Serialize Decimal as float for JSON
-        json_encoders = {
-            Decimal: float
-        }
+        json_encoders = {Decimal: float}
 
 
 class AdminDashboardResponse(BaseModel):
     """Complete admin dashboard data"""
+
     stats: AdminSystemStatsResponse
     recent_users: List[AdminUserListResponse]
     recent_extractions: List[Dict[str, Any]]
@@ -894,6 +965,7 @@ class AdminDashboardResponse(BaseModel):
 
 class AdminActionLogResponse(BaseModel):
     """Admin action log entry"""
+
     id: str
     admin_user_id: str
     admin_user_email: str
@@ -902,13 +974,14 @@ class AdminActionLogResponse(BaseModel):
     target_id: Optional[str]
     details: Dict[str, Any]
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
 
 class AdminBulkActionRequest(BaseModel):
     """Bulk action request"""
+
     user_ids: List[str] = Field(..., min_length=1, max_length=100)
     action: str = Field(..., pattern="^(suspend|activate|delete|adjust_points)$")
     parameters: Optional[Dict[str, Any]] = None
@@ -916,6 +989,7 @@ class AdminBulkActionRequest(BaseModel):
 
 class AdminBulkActionResponse(BaseModel):
     """Bulk action response"""
+
     success_count: int
     failure_count: int
     results: List[Dict[str, Any]]

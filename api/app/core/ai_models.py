@@ -16,185 +16,188 @@ logger = structlog.get_logger(__name__)
 
 class AIModelManager:
     """Manages AI models for background removal and processing"""
-    
+
     def __init__(self):
         self.models: Dict[str, Any] = {}
         self.model_loaded = False
         self.rembg_available = False
-        
+
     async def initialize(self):
         """Initialize AI models"""
         if not settings.enable_ai_models:
             logger.info("AI models disabled in configuration")
             return
-            
+
         try:
             # Set up model directory
             model_dir = Path(settings.ai_models_path)
             model_dir.mkdir(parents=True, exist_ok=True)
-            
+
             # Set rembg home directory
-            os.environ['REMBG_HOME'] = str(model_dir)
-            
+            os.environ["REMBG_HOME"] = str(model_dir)
+
             # Try to import rembg
             try:
                 from rembg import new_session
+
                 self.rembg_available = True
                 logger.info("rembg library available")
             except ImportError:
-                logger.warning("rembg library not available, background removal will be simulated")
+                logger.warning(
+                    "rembg library not available, background removal will be simulated"
+                )
                 return
-            
+
             # Load models
             await self._load_models()
-            
+
         except Exception as e:
             logger.error(f"Failed to initialize AI models: {e}")
             self.rembg_available = False
-    
+
     def initialize_sync(self):
         """Initialize AI models synchronously"""
         if not settings.enable_ai_models:
             logger.info("AI models disabled in configuration")
             return
-            
+
         try:
             # Set up model directory
             model_dir = Path(settings.ai_models_path)
             model_dir.mkdir(parents=True, exist_ok=True)
-            
+
             # Set rembg home directory
-            os.environ['REMBG_HOME'] = str(model_dir)
-            
+            os.environ["REMBG_HOME"] = str(model_dir)
+
             # Try to import rembg
             try:
                 from rembg import new_session
+
                 self.rembg_available = True
                 logger.info("rembg library available")
             except ImportError:
-                logger.warning("rembg library not available, background removal will be simulated")
+                logger.warning(
+                    "rembg library not available, background removal will be simulated"
+                )
                 return
-            
+
             # Load models synchronously
             self._load_models_sync()
-            
+
         except Exception as e:
             logger.error(f"Failed to initialize AI models: {e}")
             self.rembg_available = False
-    
+
     async def _load_models(self):
         """Load AI models in background"""
         try:
             from rembg import new_session
-            
+
             # Load models in executor to avoid blocking
             loop = asyncio.get_event_loop()
-            
+
             # Load general purpose model
             logger.info(f"Loading general model: {settings.rembg_model}")
-            self.models['general'] = await loop.run_in_executor(
-                None, 
-                lambda: new_session(settings.rembg_model)
+            self.models["general"] = await loop.run_in_executor(
+                None, lambda: new_session(settings.rembg_model)
             )
-            
+
             # Load portrait model
             logger.info(f"Loading portrait model: {settings.portrait_model}")
-            self.models['portrait'] = await loop.run_in_executor(
-                None,
-                lambda: new_session(settings.portrait_model)
+            self.models["portrait"] = await loop.run_in_executor(
+                None, lambda: new_session(settings.portrait_model)
             )
-            
-            
+
             self.model_loaded = True
             logger.info("AI models loaded successfully")
-            
+
         except Exception as e:
             logger.error(f"Failed to load AI models: {e}")
             self.rembg_available = False
-    
+
     def _load_models_sync(self):
         """Load AI models synchronously"""
         try:
             from rembg import new_session
-            
+
             # Load general purpose model
             logger.info(f"Loading general model: {settings.rembg_model}")
-            self.models['general'] = new_session(settings.rembg_model)
-            
+            self.models["general"] = new_session(settings.rembg_model)
+
             # Load portrait model
             logger.info(f"Loading portrait model: {settings.portrait_model}")
-            self.models['portrait'] = new_session(settings.portrait_model)
-            
-            
+            self.models["portrait"] = new_session(settings.portrait_model)
+
             self.model_loaded = True
             logger.info("AI models loaded successfully")
-            
+
         except Exception as e:
             logger.error(f"Failed to load AI models: {e}")
             self.rembg_available = False
-    
+
     def get_model(self, mode: str) -> Optional[Any]:
         """Get appropriate model for processing mode"""
         if not self.rembg_available or not self.model_loaded:
             return None
-            
+
         if mode == "portrait":
-            return self.models.get('portrait')
+            return self.models.get("portrait")
         else:
-            return self.models.get('general')
-    
+            return self.models.get("general")
+
     def is_available(self) -> bool:
         """Check if AI models are available"""
         return self.rembg_available and self.model_loaded
-    
-    async def remove_background(self, image_data: bytes, mode: str = "general") -> bytes:
+
+    async def remove_background(
+        self, image_data: bytes, mode: str = "general"
+    ) -> bytes:
         """Remove background using AI models"""
         if not self.is_available():
             raise RuntimeError("AI models not available")
-        
+
         try:
             from rembg import remove
-            
+
             # Get appropriate model
             session = self.get_model(mode)
             if not session:
-                session = self.models.get('general')
-            
+                session = self.models.get("general")
+
             # Remove background
             loop = asyncio.get_event_loop()
             result = await loop.run_in_executor(
-                None,
-                lambda: remove(image_data, session=session)
+                None, lambda: remove(image_data, session=session)
             )
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"Background removal failed: {e}")
             raise RuntimeError(f"Background removal failed: {e}")
-    
+
     def remove_background_sync(self, image_data: bytes, mode: str = "general") -> bytes:
         """Remove background using AI models synchronously"""
         if not self.is_available():
             raise RuntimeError("AI models not available")
-        
+
         try:
             from rembg import remove
-            
+
             # Get appropriate model
             session = self.get_model(mode)
             if not session:
-                session = self.models.get('general')
-            
+                session = self.models.get("general")
+
             # Remove background synchronously
             result = remove(image_data, session=session)
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"Background removal failed: {e}")
             raise RuntimeError(f"Background removal failed: {e}")
-    
+
     def get_model_info(self) -> Dict[str, Any]:
         """Get information about loaded models"""
         return {
@@ -206,8 +209,8 @@ class AIModelManager:
                 "enable_ai_models": settings.enable_ai_models,
                 "rembg_model": settings.rembg_model,
                 "portrait_model": settings.portrait_model,
-                "models_path": settings.ai_models_path
-            }
+                "models_path": settings.ai_models_path,
+            },
         }
 
 

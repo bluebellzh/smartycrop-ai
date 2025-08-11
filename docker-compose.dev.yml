@@ -49,6 +49,11 @@ services:
     networks:
       - smartycrop_network
     restart: unless-stopped
+    volumes:
+      - ./mailhog-outgoing-smtp.json:/etc/mailhog-outgoing-smtp.json:ro
+    environment:
+      MH_HOSTNAME: mailhog.localhost
+      MH_OUTGOING_SMTP: /etc/mailhog-outgoing-smtp.json
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8025/"]
       interval: 30s

@@ -87,7 +87,7 @@ async def liveness_check():
 async def get_public_config():
     """
     Get public configuration values
-    
+
     Returns configuration values that are safe to expose to the frontend.
     """
     return {
@@ -100,5 +100,5 @@ async def get_public_config():
             "enable_batch_processing": settings.enable_batch_processing,
             "enable_svg_export": settings.enable_svg_export,
             "enable_sprite_sheets": settings.enable_sprite_sheets,
-        }
+        },
     }

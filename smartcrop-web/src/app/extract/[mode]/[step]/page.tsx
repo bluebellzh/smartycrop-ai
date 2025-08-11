@@ -13,11 +13,12 @@ import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 import { toast } from '@/lib/toast'
 import { 
-  ArrowLeft, ArrowRight, Download, Grid3X3, 
+  ArrowLeft, Download, Grid3X3, 
   Palette, CheckCircle, XCircle, RefreshCw, Loader2,
   Upload, FileImage, Info, RotateCcw, Trash2, Check, Save,
-  Grid2X2, LayoutGrid, Package
+  Grid2X2, LayoutGrid, Package, Sparkles
 } from 'lucide-react'
+import { PointsIcon } from '@/components/ui/points-icon'
 
 interface StepPageProps {
   params: Promise<{
@@ -853,7 +854,11 @@ export default function StepPage({ params }: StepPageProps) {
                   </>
                 ) : (
                   <>
-                    Continue <ArrowRight className="h-4 w-4 ml-2" />
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Process Icons
+                    <span className="ml-2 flex items-center">
+                      1<PointsIcon className="ml-1 w-4 h-4" />
+                    </span>
                   </>
                 )}
               </Button>

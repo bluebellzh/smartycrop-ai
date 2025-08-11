@@ -23,7 +23,9 @@ class LocalStorageService:
 
     def __init__(self):
         self.settings = settings
-        self.storage_path = Path(getattr(settings, 'local_storage_path', '/app/uploads'))
+        self.storage_path = Path(
+            getattr(settings, "local_storage_path", "/app/uploads")
+        )
         self.storage_path.mkdir(parents=True, exist_ok=True)
 
     async def upload_file(
@@ -55,7 +57,7 @@ class LocalStorageService:
             full_path.parent.mkdir(parents=True, exist_ok=True)
 
             # Write file
-            async with aiofiles.open(full_path, 'wb') as f:
+            async with aiofiles.open(full_path, "wb") as f:
                 content = await file.read()
                 await f.write(content)
 
@@ -63,7 +65,7 @@ class LocalStorageService:
                 "File uploaded to local storage",
                 key=relative_path,
                 size=len(content),
-                path=str(full_path)
+                path=str(full_path),
             )
 
             return relative_path
@@ -90,14 +92,14 @@ class LocalStorageService:
             full_path = self.storage_path / key
             full_path.parent.mkdir(parents=True, exist_ok=True)
 
-            async with aiofiles.open(full_path, 'wb') as f:
+            async with aiofiles.open(full_path, "wb") as f:
                 await f.write(data)
 
             logger.debug(
                 "Data uploaded to local storage",
                 key=key,
                 size=len(data),
-                path=str(full_path)
+                path=str(full_path),
             )
 
             return key
@@ -110,14 +112,16 @@ class LocalStorageService:
         """Download file from local storage"""
         try:
             full_path = self.storage_path / key
-            
+
             if not full_path.exists():
                 raise StorageError(f"File not found: {key}")
 
-            async with aiofiles.open(full_path, 'rb') as f:
+            async with aiofiles.open(full_path, "rb") as f:
                 content = await f.read()
 
-            logger.debug("File downloaded from local storage", key=key, size=len(content))
+            logger.debug(
+                "File downloaded from local storage", key=key, size=len(content)
+            )
             return content
 
         except Exception as e:
@@ -128,7 +132,7 @@ class LocalStorageService:
         """Delete file from local storage"""
         try:
             full_path = self.storage_path / key
-            
+
             if full_path.exists():
                 full_path.unlink()
                 logger.debug("File deleted from local storage", key=key)
@@ -173,20 +177,22 @@ class LocalStorageService:
         try:
             files = []
             search_path = self.storage_path / prefix if prefix else self.storage_path
-            
+
             if search_path.exists():
                 for file_path in search_path.rglob("*"):
                     if file_path.is_file():
                         relative_path = file_path.relative_to(self.storage_path)
                         stat = file_path.stat()
-                        
-                        files.append({
-                            "key": str(relative_path),
-                            "size": stat.st_size,
-                            "last_modified": datetime.fromtimestamp(stat.st_mtime),
-                            "etag": f'"{stat.st_mtime}-{stat.st_size}"'  # Simple etag
-                        })
-                        
+
+                        files.append(
+                            {
+                                "key": str(relative_path),
+                                "size": stat.st_size,
+                                "last_modified": datetime.fromtimestamp(stat.st_mtime),
+                                "etag": f'"{stat.st_mtime}-{stat.st_size}"',  # Simple etag
+                            }
+                        )
+
                         if len(files) >= max_keys:
                             break
 
@@ -200,18 +206,18 @@ class LocalStorageService:
         """Get file metadata from local storage"""
         try:
             full_path = self.storage_path / key
-            
+
             if not full_path.exists():
                 raise StorageError(f"File not found: {key}")
 
             stat = full_path.stat()
-            
+
             return {
                 "key": key,
                 "size": stat.st_size,
                 "last_modified": datetime.fromtimestamp(stat.st_mtime),
                 "content_type": "application/octet-stream",  # Default type
-                "etag": f'"{stat.st_mtime}-{stat.st_size}"'
+                "etag": f'"{stat.st_mtime}-{stat.st_size}"',
             }
 
         except Exception as e:
