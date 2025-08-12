@@ -24,16 +24,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Handle token expiration
   const handleTokenExpired = useCallback(() => {
     if (process.env.NODE_ENV === 'development') {
-      console.log('Token expired, logging out and redirecting to home')
+      console.log('Token expired, clearing auth state')
     }
     setUser(null)
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
     apiClient.setToken(null)
     
-    // Redirect to home page
-    router.push('/')
-  }, [router])
+    // Instead of immediately redirecting, let the components handle the UI state
+    // This allows for better user experience (showing login prompt instead of hard redirect)
+  }, [])
 
   // Check for existing session on mount
   useEffect(() => {
@@ -100,8 +100,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionStorage.setItem('verification_email', response.user.email)
       router.push('/verify-email')
     } else {
-      // Email is verified, redirect to extract page
-      router.push('/extract')
+      // Check if there's a redirect URL in the query parameters
+      const urlParams = new URLSearchParams(window.location.search)
+      const redirectUrl = urlParams.get('redirect')
+      
+      if (redirectUrl && redirectUrl.startsWith('/')) {
+        // Redirect to the specified URL if it's a safe internal path
+        router.push(redirectUrl)
+      } else {
+        // Default redirect to extract page
+        router.push('/extract')
+      }
     }
   }
 

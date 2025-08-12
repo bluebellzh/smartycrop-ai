@@ -287,7 +287,9 @@ export interface StyleJob {
   template_id?: string
   model_id: string
   status: 'pending' | 'processing' | 'completed' | 'failed'
-  original_file_key: string
+  original_url?: string
+  result_url?: string
+  original_file_key?: string
   processed_file_key?: string
   preview_file_key?: string
   final_prompt: string
@@ -973,6 +975,24 @@ export class APIClient {
       } catch {
         errorDetail = `HTTP error! status: ${response.status}`
       }
+      
+      // Handle 401 Unauthorized - token expired  
+      if (response.status === 401) {
+        // Clear tokens
+        this.setToken(null)
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('access_token')
+          localStorage.removeItem('refresh_token')
+        }
+        
+        // Call the token expired callback if set
+        if (this.onTokenExpired) {
+          this.onTokenExpired()
+        }
+        
+        throw new Error('Authentication required. Please log in to generate styles.')
+      }
+      
       throw new Error(errorDetail)
     }
 

@@ -9,22 +9,13 @@ import { motion } from "framer-motion";
 import { ImageIcon } from "lucide-react"
 import { PointsIcon } from "@/components/ui/points-icon";
 import { useAuth } from "@/contexts/AuthContext";
-import Image from "next/image";
+import { apiClient, type StyleJob } from "@/lib/api";
 
 const styleInfo: Record<string, { name: string; gradient: string; hdCost: number }> = {
   "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", hdCost: 2 },
   "watercolor": { name: "Watercolor Painting", gradient: "from-cyan-500 to-blue-600", hdCost: 2 },
   "oil-painting": { name: "Oil Painting", gradient: "from-amber-500 to-orange-600", hdCost: 2 },
 };
-
-interface JobStatus {
-  job_id: string;
-  status: string;
-  result_url?: string;
-  original_url?: string;
-  processing_time_ms?: number;
-  error?: string;
-}
 
 export default function StyleResultPage() {
   const router = useRouter();
@@ -35,53 +26,55 @@ export default function StyleResultPage() {
   const jobId = params.jobId as string;
   
   const [isLoading, setIsLoading] = useState(true);
-  const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
+  const [jobStatus, setJobStatus] = useState<StyleJob | null>(null);
   const [showComparison, setShowComparison] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", hdCost: 2 };
 
   useEffect(() => {
+    let pollTimeout: NodeJS.Timeout;
+    
     const fetchJobStatus = async () => {
       try {
-        const token = localStorage.getItem("token");
-        if (!token) {
-          router.push("/auth/signin?redirect=" + window.location.pathname);
-          return;
-        }
-
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/styles/status/${jobId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch job status");
-        }
-
-        const data = await response.json();
+        // Use apiClient which handles authentication properly
+        const data = await apiClient.getStyleJobStatus(jobId);
         setJobStatus(data);
 
         // If job is still processing, poll again
         if (data.status === "pending" || data.status === "processing") {
-          setTimeout(fetchJobStatus, 2000);
+          pollTimeout = setTimeout(fetchJobStatus, 2000);
         } else {
           setIsLoading(false);
         }
       } catch (err) {
         console.error("Error fetching job status:", err);
-        setError(err instanceof Error ? err.message : "Failed to load result");
+        
+        // Check if it's an authentication error
+        if (err instanceof Error && err.message.includes('Authentication required')) {
+          // Don't redirect, just show error
+          setError("Session expired. Please refresh the page and try again.");
+        } else {
+          setError(err instanceof Error ? err.message : "Failed to load result");
+        }
         setIsLoading(false);
       }
     };
 
     fetchJobStatus();
-  }, [jobId, router]);
+    
+    // Cleanup timeout on unmount
+    return () => {
+      if (pollTimeout) {
+        clearTimeout(pollTimeout);
+      }
+    };
+  }, [jobId]);
 
   const handleDownloadHD = async () => {
     if (!user) {
-      router.push("/auth/signin?redirect=" + window.location.pathname);
+      // Don't redirect, just show a message
+      alert("Please log in to download HD images");
       return;
     }
 
@@ -90,10 +83,14 @@ export default function StyleResultPage() {
       return;
     }
 
-    // Download the result image
-    if (jobStatus?.result_url) {
-      const imageUrl = `${process.env.NEXT_PUBLIC_API_URL}${jobStatus.result_url}`;
-      window.open(imageUrl, "_blank");
+    try {
+      // Use the apiClient to download HD version
+      if (jobStatus?.id) {
+        const response = await apiClient.downloadStyleHD(jobStatus.id);
+        window.open(response.download_url, "_blank");
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to download HD version");
     }
   };
 
@@ -138,7 +135,7 @@ export default function StyleResultPage() {
             </div>
             <h2 className="text-xl font-semibold mb-2">Generation Failed</h2>
             <p className="text-gray-600 dark:text-gray-400 mb-4">
-              {jobStatus?.error || error || "Something went wrong during generation"}
+              {jobStatus?.error_message || error || "Something went wrong during generation"}
             </p>
             <Button onClick={handleTryAnother}>Try Again</Button>
           </CardContent>
@@ -220,7 +217,7 @@ export default function StyleResultPage() {
                     <div className="relative aspect-square bg-gray-100 dark:bg-gray-800">
                       {jobStatus?.original_url ? (
                         <img
-                          src={`${process.env.NEXT_PUBLIC_API_URL}${jobStatus.original_url}`}
+                          src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`}
                           alt="Original"
                           className="w-full h-full object-cover"
                         />
@@ -242,7 +239,7 @@ export default function StyleResultPage() {
                   <div className="relative aspect-square bg-gray-100 dark:bg-gray-800">
                     {jobStatus?.result_url ? (
                       <img
-                        src={`${process.env.NEXT_PUBLIC_API_URL}${jobStatus.result_url}`}
+                        src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
                         alt="Styled Result"
                         className="w-full h-full object-cover"
                       />

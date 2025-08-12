@@ -1,0 +1,29 @@
+# SmartyCrop Smoke Tests - Requirements
+# ====================================
+# 
+# This file contains the dependencies needed to run smoke tests.
+# Install with: pip install -r smoke_tests/requirements.txt
+
+# Core testing framework
+pytest>=8.0.0
+pytest-asyncio>=1.1.0
+
+# HTTP client for API testing
+requests>=2.31.0
+
+# Database connectivity
+psycopg2-binary>=2.9.0  # PostgreSQL
+sqlalchemy>=2.0.0
+
+# Cache/Queue connectivity
+redis>=6.0.0
+
+# Image processing for test data generation
+pillow>=10.0.0
+
+# Optional: For enhanced reporting
+pytest-html>=3.1.0  # HTML test reports
+pytest-json-report>=1.5.0  # JSON test reports
+
+# Optional: For performance monitoring
+psutil>=5.9.0  # System resource monitoring

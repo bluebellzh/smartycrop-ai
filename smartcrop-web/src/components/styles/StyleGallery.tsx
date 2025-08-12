@@ -20,7 +20,7 @@ interface StyleGalleryProps {
 }
 
 export function StyleGallery({ onClose }: StyleGalleryProps) {
-  const { } = useAuth()
+  const { user, refreshUser } = useAuth()
   const [styles, setStyles] = useState<Style[]>([])
   const [models, setModels] = useState<AIModel[]>([])
   const [selectedStyle, setSelectedStyle] = useState<Style | null>(null)
@@ -99,10 +99,37 @@ export function StyleGallery({ onClose }: StyleGalleryProps) {
       return
     }
 
+    // Check authentication
+    if (!user) {
+      toast.error('Please log in to generate styles')
+      // Optionally redirect to login or show login modal
+      return
+    }
+
     setIsLoading(true)
     setStep('processing')
 
     try {
+      // Refresh user data to ensure we have the latest points balance and valid token
+      await refreshUser()
+      
+      // Re-check user after refresh
+      const currentUser = await apiClient.getCurrentUser()
+      if (!currentUser) {
+        toast.error('Please log in to generate styles')
+        setIsLoading(false)
+        setStep('upload')
+        return
+      }
+      
+      // Check user points with fresh data
+      if (currentUser.points_balance < selectedStyle.generation_cost) {
+        toast.error(`Insufficient points. You need ${selectedStyle.generation_cost} points, but have ${currentUser.points_balance}`)
+        setIsLoading(false)
+        setStep('upload')
+        return
+      }
+      
       const response = await apiClient.generateStyle(uploadedFile, {
         style_code: selectedStyle.code,
         model_code: selectedModel.code,
@@ -138,7 +165,19 @@ export function StyleGallery({ onClose }: StyleGalleryProps) {
     } catch (error) {
       setIsLoading(false)
       setStep('upload')
-      toast.error(error instanceof Error ? error.message : 'Failed to generate style')
+      
+      if (error instanceof Error) {
+        // Check if it's an authentication error
+        if (error.message.includes('Authentication required') || error.message.includes('Invalid token')) {
+          toast.error('Your session has expired. Please log in again to generate styles.')
+        } else if (error.message.includes('Insufficient points')) {
+          toast.error(error.message)
+        } else {
+          toast.error(`Failed to generate style: ${error.message}`)
+        }
+      } else {
+        toast.error('Failed to generate style. Please try again.')
+      }
     }
   }
 
@@ -367,15 +406,22 @@ export function StyleGallery({ onClose }: StyleGalleryProps) {
                     <div className="pt-4 space-y-3">
                       <Button
                         onClick={handleGenerateStyle}
-                        disabled={isLoading}
-                        className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
+                        disabled={isLoading || !user || Boolean(user && selectedStyle && user.points_balance < selectedStyle.generation_cost)}
+                        className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 disabled:opacity-50"
                       >
                         <Sparkles className="mr-2 h-5 w-5" />
-                        Generate Style
-                        <span className="ml-2 flex items-center">
-                          {selectedStyle?.generation_cost}
-                          <PointsIcon className="ml-1 w-4 h-4" />
-                        </span>
+                        {!user 
+                          ? 'Sign In to Generate Style'
+                          : user && selectedStyle && user.points_balance < selectedStyle.generation_cost
+                          ? 'Insufficient Points'
+                          : 'Generate Style'
+                        }
+                        {user && selectedStyle && (
+                          <span className="ml-2 flex items-center">
+                            {selectedStyle.generation_cost}
+                            <PointsIcon className="ml-1 w-4 h-4" />
+                          </span>
+                        )}
                       </Button>
 
                       <Button
@@ -385,6 +431,13 @@ export function StyleGallery({ onClose }: StyleGalleryProps) {
                       >
                         Choose Different Style
                       </Button>
+
+                      {/* User Balance Info */}
+                      {user && (
+                        <div className="text-center text-sm text-gray-600">
+                          Your balance: {user.points_balance} <PointsIcon className="inline w-4 h-4" />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -445,7 +498,7 @@ export function StyleGallery({ onClose }: StyleGalleryProps) {
                   <div className="relative aspect-square bg-gray-100 rounded-lg overflow-hidden">
                     {currentJob.preview_file_key && (
                       <Image
-                        src={`${apiClient['baseURL'] || ''}/api/v1/styles/result/${currentJob.id}/preview`}
+                        src={`${apiClient['baseURL'] || ''}/storage/local/${currentJob.preview_file_key}`}
                         alt="Styled"
                         fill
                         className="object-contain"
