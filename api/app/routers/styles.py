@@ -111,7 +111,7 @@ async def generate_style(
     style_code: str = Form(...),
     template_code: Optional[str] = Form(None),
     model_code: str = Form("flux_dev"),  # Default to flux_dev
-    custom_prompt: str = Form(...),
+    custom_prompt: Optional[str] = Form(None),  # Made optional
     model_parameters: Optional[str] = Form(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
@@ -124,7 +124,7 @@ async def generate_style(
     - style_code: Style identifier (e.g., 'one-line', 'watercolor')
     - template_code: Optional template identifier (e.g., 'minimal', 'detailed')
     - model_code: AI model to use (default: 'flux_dev')
-    - custom_prompt: User's custom prompt for generation
+    - custom_prompt: Optional custom prompt (uses template default if not provided)
     - model_parameters: Optional JSON string of model-specific parameters
     """
     
@@ -148,6 +148,13 @@ async def generate_style(
             template = await StyleService.get_template_by_code(style.id, template_code, db)
             if not template:
                 raise HTTPException(400, f"Invalid template: {template_code}")
+        
+        # Use custom prompt or fall back to template's default prompt
+        final_prompt = custom_prompt
+        if not final_prompt and template and template.default_prompt:
+            final_prompt = template.default_prompt
+        if not final_prompt:
+            raise HTTPException(400, "No prompt provided and no default prompt available")
         
         # Validate model
         model = await StyleService.get_model_by_code(model_code, db)
@@ -176,7 +183,7 @@ async def generate_style(
             style_id=style.id,
             template_id=template.id if template else None,
             model_id=model.id,
-            custom_prompt=custom_prompt,
+            custom_prompt=final_prompt,
             model_parameters=params,
             image_data=image_data,
             filename=file.filename,
@@ -232,8 +239,8 @@ async def get_style_status(
             "model": job.model.code if job.model else None,
             "created_at": job.created_at.isoformat(),
             "completed_at": job.completed_at.isoformat() if job.completed_at else None,
-            "preview_url": f"/api/v1/storage/preview/{job.preview_file_key}" if job.preview_file_key else None,
-            "result_url": f"/api/v1/storage/result/{job.id}" if job.status == JobStatus.COMPLETED else None,
+            "result_url": f"/api/v1/storage/local/{job.processed_file_key}" if job.status == JobStatus.COMPLETED and job.processed_file_key else None,
+            "original_url": f"/api/v1/storage/local/{job.original_file_key}" if job.original_file_key else None,
             "error": job.error_message,
             "processing_time_ms": job.processing_time_ms
         }

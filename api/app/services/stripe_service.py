@@ -69,7 +69,7 @@ class StripeService:
             )
         )
 
-    async def create_or_get_customer(self, user: User, db: Session) -> str:
+    async def create_or_get_customer(self, user: User, db: AsyncSession) -> str:
         """Create or retrieve Stripe customer with security checks"""
         try:
             # Check if user already has stripe_customer_id

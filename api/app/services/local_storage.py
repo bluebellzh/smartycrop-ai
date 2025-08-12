@@ -223,3 +223,34 @@ class LocalStorageService:
         except Exception as e:
             logger.error("Failed to get file metadata", error=str(e))
             raise StorageError(f"Failed to get metadata: {str(e)}")
+    
+    def upload_data_sync(
+        self, data: bytes, key: str, content_type: Optional[str] = None
+    ) -> str:
+        """
+        Upload raw data to local storage (synchronous version for workers)
+        Args:
+            data: Raw file data
+            key: Storage key/path
+            content_type: Content type (ignored for local storage)
+        Returns:
+            Storage key
+        """
+        try:
+            full_path = self.storage_path / key
+            full_path.parent.mkdir(parents=True, exist_ok=True)
+            
+            with open(full_path, "wb") as f:
+                f.write(data)
+            
+            logger.debug(
+                "Data uploaded to local storage",
+                key=key,
+                path=str(full_path),
+                size=len(data)
+            )
+            return key
+            
+        except Exception as e:
+            logger.error("Failed to upload data to local storage", error=str(e))
+            raise StorageError(f"Failed to upload data: {str(e)}")

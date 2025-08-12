@@ -5,15 +5,13 @@ from celery import shared_task
 from app.services.runware_integration import RunwareIntegration
 from app.services.user_style_storage import UserStyleStorageService
 from app.models.database import StyleJob, JobStatus, Style, StyleTemplate, AIModel
-from app.core.database import AsyncSessionLocal
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from app.core.sync_database import get_sync_db, SyncSessionLocal
+from sqlalchemy.orm import joinedload
 from datetime import datetime
 from PIL import Image
 import io
 import time
 import logging
-import asyncio
 import uuid
 
 logger = logging.getLogger(__name__)
@@ -24,64 +22,30 @@ def process_style_generation_task(self, job_id: str, image_data: bytes):
     
     start_time = time.time()
     
-    try:
-        # Run async function in sync context
-        asyncio.run(process_style_generation_async(self, job_id, image_data, start_time))
-        
-    except Exception as e:
-        logger.error(f"Style generation error for job {job_id}: {str(e)}")
-        
-        # Update job status to failed
-        asyncio.run(update_job_failed(job_id, str(e)))
-        
-        # Retry with exponential backoff
-        raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
-
-async def update_job_failed(job_id: str, error_message: str):
-    """Update job status to failed"""
-    async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(StyleJob).where(StyleJob.id == uuid.UUID(job_id))
-        )
-        job = result.scalar_one_or_none()
-        if job:
-            job.status = JobStatus.FAILED
-            job.error_message = error_message
-            job.retry_count = (job.retry_count or 0) + 1
-            await db.commit()
-
-async def process_style_generation_async(task, job_id: str, image_data: bytes, start_time: float):
-    """Async processing of style generation"""
-    
-    async with AsyncSessionLocal() as db:
-        # Get job with relationships
-        result = await db.execute(
-            select(StyleJob)
-            .where(StyleJob.id == uuid.UUID(job_id))
-            .options(
-                selectinload(StyleJob.style),
-                selectinload(StyleJob.template),
-                selectinload(StyleJob.model)
-            )
-        )
-        job = result.scalar_one_or_none()
-        
-        if not job:
-            logger.error(f"Job {job_id} not found")
-            return
-        
-        # Load related objects
-        style = job.style
-        template = job.template
-        model = job.model
-        
-        # Update status
-        job.status = JobStatus.PROCESSING
-        job.started_at = datetime.utcnow()
-        job.celery_task_id = task.request.id
-        await db.commit()
-        
+    with SyncSessionLocal() as db:
         try:
+            # Get job with relationships
+            job = db.query(StyleJob).options(
+                joinedload(StyleJob.style),
+                joinedload(StyleJob.template),
+                joinedload(StyleJob.model)
+            ).filter(StyleJob.id == uuid.UUID(job_id)).first()
+            
+            if not job:
+                logger.error(f"Job {job_id} not found")
+                return
+            
+            # Load related objects
+            style = job.style
+            template = job.template
+            model = job.model
+            
+            # Update status to processing
+            job.status = JobStatus.PROCESSING
+            job.started_at = datetime.utcnow()
+            job.celery_task_id = self.request.id
+            db.commit()
+            
             # Get model configuration
             final_params = model.default_parameters or {}
             if job.model_parameters:
@@ -96,7 +60,7 @@ async def process_style_generation_async(task, job_id: str, image_data: bytes, s
             
             logger.info(f"Processing job {job_id} with model {model.model_id} and params: {final_params}")
             
-            # Call Runware API (using sync version in worker)
+            # Call Runware API (sync version)
             result = RunwareIntegration.generate_style_sync(
                 image_data=image_data,
                 model=model.model_id,
@@ -105,121 +69,161 @@ async def process_style_generation_async(task, job_id: str, image_data: bytes, s
             )
             
             if result.success:
-                # Store result images
-                result_key = await UserStyleStorageService.upload_result_image(
+                # Store result images (sync version)
+                storage = UserStyleStorageService()
+                result_key = storage.upload_result_image_sync(
                     user_id=str(job.user_id),
                     job_id=str(job_id),
                     image_data=result.image_data,
-                    is_watermarked=False  # Authenticated users don't get watermarks
+                    is_watermarked=False
                 )
                 
                 # Generate preview (lower res)
                 preview_data = generate_preview(result.image_data)
-                preview_key = await UserStyleStorageService.upload_preview_image(
+                preview_key = storage.upload_preview_image_sync(
                     user_id=str(job.user_id),
                     job_id=str(job_id),
                     image_data=preview_data
                 )
                 
-                # Update job
+                # Update job as completed
                 job.status = JobStatus.COMPLETED
                 job.processed_file_key = result_key
                 job.preview_file_key = preview_key
                 job.completed_at = datetime.utcnow()
                 job.processing_time_ms = int((time.time() - start_time) * 1000)
-                job.api_cost = result.cost
-                job.api_response = result.metadata
+                job.api_response = result.metadata if result.metadata else {}
+                job.api_cost = result.cost if result.cost else 0.0
+                db.commit()
                 
                 logger.info(f"Style generation completed for job {job_id}")
                 
             else:
+                # Handle failure
                 job.status = JobStatus.FAILED
-                job.error_message = result.error
-                job.retry_count = (job.retry_count or 0) + 1
+                job.error_message = result.error or "Generation failed"
+                job.completed_at = datetime.utcnow()
+                db.commit()
                 
                 logger.error(f"Style generation failed for job {job_id}: {result.error}")
                 
-                # Retry if under limit
-                if job.retry_count < 3:
-                    await db.commit()
-                    raise Exception(result.error)  # This will trigger retry
-            
-            await db.commit()
-            
+                # Retry if retries available
+                if self.request.retries < self.max_retries:
+                    raise self.retry(exc=Exception(result.error), countdown=60 * (2 ** self.request.retries))
+                    
         except Exception as e:
-            logger.error(f"Error processing job {job_id}: {str(e)}")
-            job.status = JobStatus.FAILED
-            job.error_message = str(e)
-            job.retry_count = (job.retry_count or 0) + 1
-            await db.commit()
-            raise
-
-def adjust_params_for_style(params: dict, style: str, template: str = None) -> dict:
-    """Adjust model parameters based on style and template"""
-    
-    adjusted = params.copy()
-    
-    # Style-specific adjustments
-    if style == "one-line":
-        # Higher guidance for cleaner lines
-        if "guidanceScale" in adjusted:
-            adjusted["guidanceScale"] = max(adjusted.get("guidanceScale", 7), 8.0)
-        if "CFGScale" in adjusted:
-            adjusted["CFGScale"] = max(adjusted.get("CFGScale", 5), 7.0)
-        # Ensure good quality
-        adjusted["outputQuality"] = max(adjusted.get("outputQuality", 85), 90)
-        
-    elif style == "watercolor":
-        # Softer transformation
-        if "strength" in adjusted:
-            adjusted["strength"] = min(adjusted.get("strength", 0.7), 0.6)
-        # More steps for better blending
-        if "steps" in adjusted:
-            adjusted["steps"] = max(adjusted.get("steps", 30), 35)
-        adjusted["outputQuality"] = max(adjusted.get("outputQuality", 85), 90)
+            logger.error(f"Style generation error for job {job_id}: {str(e)}")
             
-    elif style == "oil-painting":
-        # More steps for texture
-        if "steps" in adjusted:
-            adjusted["steps"] = max(adjusted.get("steps", 30), 45)
-        # Higher quality for texture detail
-        adjusted["outputQuality"] = max(adjusted.get("outputQuality", 85), 95)
-        if "guidanceScale" in adjusted:
-            adjusted["guidanceScale"] = max(adjusted.get("guidanceScale", 7), 7.5)
-    
-    # Template-specific adjustments
-    if template == "minimal":
-        if "steps" in adjusted:
-            adjusted["steps"] = min(adjusted.get("steps", 30), 25)
-    elif template == "detailed":
-        if "steps" in adjusted:
-            adjusted["steps"] = max(adjusted.get("steps", 30), 40)
-        adjusted["outputQuality"] = max(adjusted.get("outputQuality", 85), 95)
-    
-    # Ensure output format is PNG for quality
-    adjusted["outputFormat"] = "PNG"
-    
-    return adjusted
+            # Update job status to failed
+            job = db.query(StyleJob).filter(StyleJob.id == uuid.UUID(job_id)).first()
+            if job:
+                job.status = JobStatus.FAILED
+                job.error_message = str(e)
+                job.retry_count = (job.retry_count or 0) + 1
+                db.commit()
+            
+            # Retry with exponential backoff
+            if self.request.retries < self.max_retries:
+                raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
+
 
 def generate_preview(image_data: bytes, max_size: int = 800) -> bytes:
-    """Generate preview image"""
+    """Generate a preview image with reduced size"""
     try:
         # Open image
         img = Image.open(io.BytesIO(image_data))
         
-        # Convert to RGB if necessary
-        if img.mode not in ('RGB', 'RGBA'):
-            img = img.convert('RGB')
+        # Convert RGBA to RGB if needed for JPEG
+        if img.mode == 'RGBA':
+            # Create a white background
+            background = Image.new('RGB', img.size, (255, 255, 255))
+            background.paste(img, mask=img.split()[3] if len(img.split()) > 3 else None)
+            img = background
         
-        # Resize maintaining aspect ratio
-        img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+        # Calculate new size maintaining aspect ratio
+        ratio = min(max_size / img.width, max_size / img.height)
+        if ratio < 1:
+            new_size = (int(img.width * ratio), int(img.height * ratio))
+            img = img.resize(new_size, Image.Resampling.LANCZOS)
         
-        # Save as JPEG with optimization
+        # Save as JPEG with compression
         output = io.BytesIO()
         img.save(output, format='JPEG', quality=85, optimize=True)
-        
         return output.getvalue()
+        
     except Exception as e:
         logger.error(f"Error generating preview: {str(e)}")
         # Return original if preview generation fails
         return image_data
+
+
+def adjust_params_for_style(params: dict, style_code: str, template_code: str = None) -> dict:
+    """Adjust generation parameters based on style and template"""
+    adjusted = params.copy()
+    
+    # Style-specific adjustments
+    style_adjustments = {
+        'one-line': {
+            'guidanceScale': 8.0,
+            'strength': 0.7,
+            'steps': 25
+        },
+        'watercolor': {
+            'guidanceScale': 7.5,
+            'strength': 0.8,
+            'steps': 30
+        },
+        'oil-painting': {
+            'guidanceScale': 9.0,
+            'strength': 0.85,
+            'steps': 35
+        },
+        'pencil-sketch': {
+            'guidanceScale': 6.5,
+            'strength': 0.75,
+            'steps': 20
+        },
+        'digital-art': {
+            'guidanceScale': 8.5,
+            'strength': 0.8,
+            'steps': 30
+        },
+        'anime': {
+            'guidanceScale': 9.0,
+            'strength': 0.9,
+            'steps': 35
+        },
+        'photorealistic': {
+            'guidanceScale': 7.0,
+            'strength': 0.6,
+            'steps': 40
+        },
+        'abstract': {
+            'guidanceScale': 10.0,
+            'strength': 0.95,
+            'steps': 30
+        }
+    }
+    
+    if style_code in style_adjustments:
+        adjusted.update(style_adjustments[style_code])
+    
+    # Template-specific adjustments (if any)
+    if template_code:
+        template_adjustments = {
+            'minimal': {
+                'steps': max(15, adjusted.get('steps', 20) - 5)
+            },
+            'detailed': {
+                'steps': min(50, adjusted.get('steps', 30) + 10),
+                'guidanceScale': min(12, adjusted.get('guidanceScale', 8) + 1)
+            },
+            'balanced': {
+                # Use default parameters
+            }
+        }
+        
+        if template_code in template_adjustments:
+            adjusted.update(template_adjustments[template_code])
+    
+    return adjusted

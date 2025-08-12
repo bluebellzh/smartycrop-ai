@@ -121,3 +121,50 @@ class UserStyleStorageService:
         except Exception as e:
             logger.error(f"Failed to delete job images: {str(e)}")
             # Non-critical error, don't raise
+    
+    # Synchronous methods for Celery workers
+    def upload_result_image_sync(
+        self,
+        user_id: str,
+        job_id: str,
+        image_data: bytes,
+        is_watermarked: bool = False
+    ) -> str:
+        """Upload style generation result (sync version for workers)"""
+        
+        filename = "result_watermarked.png" if is_watermarked else "result.png"
+        key = f"{self.BASE_PATH}/{user_id}/{job_id}/{filename}"
+        
+        try:
+            storage = LocalStorageService()
+            storage.upload_data_sync(
+                data=image_data,
+                key=key,
+                content_type='image/png'
+            )
+            return key
+        except Exception as e:
+            logger.error(f"Failed to upload result image: {str(e)}")
+            raise
+    
+    def upload_preview_image_sync(
+        self,
+        user_id: str,
+        job_id: str,
+        image_data: bytes
+    ) -> str:
+        """Upload preview image (sync version for workers)"""
+        
+        key = f"{self.BASE_PATH}/{user_id}/{job_id}/preview.jpg"
+        
+        try:
+            storage = LocalStorageService()
+            storage.upload_data_sync(
+                data=image_data,
+                key=key,
+                content_type='image/jpeg'
+            )
+            return key
+        except Exception as e:
+            logger.error(f"Failed to upload preview image: {str(e)}")
+            raise
