@@ -96,12 +96,12 @@ class StyleService:
             filename=filename
         )
         
-        # Build final prompt (combine template default + custom)
+        # Build final prompt (use custom prompt if provided, otherwise use template default)
         final_prompt = custom_prompt
-        if template_id:
+        if not final_prompt and template_id:
             template = await db.get(StyleTemplate, template_id)
             if template and template.default_prompt:
-                final_prompt = f"{template.default_prompt}. {custom_prompt}"
+                final_prompt = template.default_prompt
         
         # Create job record with background removal enabled by default
         job = StyleJob(

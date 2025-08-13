@@ -24,7 +24,7 @@ class RunwareResult:
 class RunwareIntegration:
     """Integration with Runware API for style generation"""
     
-    BASE_URL = "https://api.runware.ai/v1"
+    BASE_URL = settings.runware_http_url or "https://api.runware.ai/v1"
     
     @classmethod
     def _encode_image(cls, image_data: bytes) -> str:
@@ -141,17 +141,27 @@ class RunwareIntegration:
     ) -> RunwareResult:
         """Generate style using Runware API (sync version for workers)"""
         
+        logger.info(f"Starting generate_style_sync")
+        logger.info(f"Model: {model}")
+        logger.info(f"Prompt: {prompt}")
+        logger.info(f"Image data size: {len(image_data)} bytes")
+        logger.info(f"Additional params: {params}")
+        
         try:
             if not settings.RUNWARE_API_KEY:
+                logger.error("Runware API key not configured")
                 return RunwareResult(success=False, error="Runware API key not configured")
             
             # Convert image to base64
             image_base64 = cls._encode_image(image_data)
+            logger.info(f"Encoded image to base64, length: {len(image_base64)} chars")
+            logger.info(f"Image base64 prefix: {image_base64[:50]}..." if len(image_base64) > 50 else f"Image base64: {image_base64}")
             
             # Prepare payload
+            task_uuid = str(uuid.uuid4())
             payload = [{
                 "taskType": "imageInference",
-                "taskUUID": str(uuid.uuid4()),
+                "taskUUID": task_uuid,
                 "model": model,
                 "positivePrompt": prompt,
                 "referenceImages": [image_base64],
@@ -161,10 +171,17 @@ class RunwareIntegration:
                 **params
             }]
             
+            logger.info(f"Prepared payload for task {task_uuid}")
+            logger.info(f"Payload (excluding image): taskType={payload[0]['taskType']}, model={payload[0]['model']}, prompt={payload[0]['positivePrompt'][:100] if len(payload[0]['positivePrompt']) > 100 else payload[0]['positivePrompt']}")
+            logger.info(f"Payload params: steps={payload[0].get('steps')}, CFGScale={payload[0].get('CFGScale')}, strength={payload[0].get('strength')}, guidanceScale={payload[0].get('guidanceScale')}")
+            
             # Make synchronous API call
+            api_url = f"{cls.BASE_URL}/tasks"
+            logger.info(f"Making API call to {api_url}")
+            
             with httpx.Client(timeout=60) as client:
                 response = client.post(
-                    cls.BASE_URL,
+                    api_url,
                     json=payload,
                     headers={
                         "Authorization": f"Bearer {settings.RUNWARE_API_KEY}",
@@ -172,14 +189,23 @@ class RunwareIntegration:
                     }
                 )
                 
+                logger.info(f"API response status: {response.status_code}")
+                
                 if response.status_code == 200:
                     data = response.json()
+                    logger.info(f"API response data structure: {type(data)}")
+                    if isinstance(data, dict):
+                        logger.info(f"Response keys: {list(data.keys())}")
+                    
                     result = data[0] if isinstance(data, list) else data.get("data", [])[0]
+                    logger.info(f"Result keys: {list(result.keys()) if result else 'No result'}")
                     
                     # Extract image URL
                     image_url = result.get("imageURL") or result.get("outputImageURL")
+                    logger.info(f"Found image URL: {image_url[:100] if image_url else 'None'}")
                     if image_url:
                         # Download the image
+                        logger.info(f"Downloading image from URL")
                         image_response = client.get(image_url)
                         return RunwareResult(
                             success=True,

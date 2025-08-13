@@ -337,9 +337,24 @@ export default function StepPage({ params }: StepPageProps) {
     if (step === 'processing' && jobData?.jobId) {
       let pollInterval: NodeJS.Timeout | null = null
       let pollCount = 0
+      let isCleanedUp = false
       const maxPolls = 60 // Maximum 2 minutes of polling
       
+      const stopPolling = () => {
+        if (pollInterval && !isCleanedUp) {
+          clearInterval(pollInterval)
+          pollInterval = null
+          isCleanedUp = true
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Stopped polling')
+          }
+        }
+      }
+      
       const checkStatus = async () => {
+        // Don't continue if already cleaned up
+        if (isCleanedUp) return
+        
         try {
           pollCount++
           if (process.env.NODE_ENV === 'development') {
@@ -378,7 +393,7 @@ export default function StepPage({ params }: StepPageProps) {
             if (process.env.NODE_ENV === 'development') {
               console.log('Job completed! Getting results...')
             }
-            if (pollInterval) clearInterval(pollInterval)
+            stopPolling()
             
             // Small delay to ensure results are ready
             setTimeout(async () => {
@@ -430,13 +445,13 @@ export default function StepPage({ params }: StepPageProps) {
             if (process.env.NODE_ENV === 'development') {
               console.error('Job failed:', normalizedStatus.message)
             }
-            if (pollInterval) clearInterval(pollInterval)
+            stopPolling()
             setError(normalizedStatus.message || 'Processing failed. Please try again.')
           } else if (pollCount >= maxPolls) {
             if (process.env.NODE_ENV === 'development') {
               console.error('Polling timeout reached')
             }
-            if (pollInterval) clearInterval(pollInterval)
+            stopPolling()
             setError('Processing is taking longer than expected. Please refresh the page.')
           } else {
             // Log the status for debugging
@@ -444,20 +459,31 @@ export default function StepPage({ params }: StepPageProps) {
               console.log(`Job still processing. Status: "${normalizedStatus.status}", Progress: ${normalizedStatus.progress}`)
             }
           }
-        } catch (err) {
+        } catch (err: unknown) {
           if (process.env.NODE_ENV === 'development') {
             console.error('Poll error:', err)
             console.error('Poll error details:', {
               error: err,
               message: err instanceof Error ? err.message : 'Unknown error',
               jobId: jobData.jobId,
-              pollCount,
-              status: pollStatus
+              pollCount
             })
           }
-          // Don't immediately stop polling on error - might be temporary
+          
+          // Check for 404 error specifically
+          const error = err as { status?: number; message?: string }
+          if (error.status === 404 || (err instanceof Error && err.message.includes('404'))) {
+            if (process.env.NODE_ENV === 'development') {
+              console.error('Job not found (404), stopping polling')
+            }
+            stopPolling()
+            setError('Job not found. It may have expired or been deleted.')
+            return
+          }
+          
+          // Stop polling after 3 consecutive errors
           if (pollCount >= 3) {
-            if (pollInterval) clearInterval(pollInterval)
+            stopPolling()
             setError(err instanceof Error ? err.message : 'Failed to check processing status')
           }
         }
@@ -466,14 +492,16 @@ export default function StepPage({ params }: StepPageProps) {
       // Initial check
       checkStatus()
       
-      // Set up polling interval
-      pollInterval = setInterval(checkStatus, 2000)
+      // Set up polling interval only if not already cleaned up
+      if (!isCleanedUp) {
+        pollInterval = setInterval(checkStatus, 2000)
+      }
       
       return () => {
-        if (pollInterval) clearInterval(pollInterval)
+        stopPolling()
       }
     }
-  }, [step, jobData, mode, router, user, refreshUser, pollStatus])
+  }, [step, jobData?.jobId, mode, router, user, refreshUser]) // Remove pollStatus from deps to prevent re-runs
 
   // Preset grids configuration
   const PRESET_GRIDS = [
@@ -551,34 +579,36 @@ export default function StepPage({ params }: StepPageProps) {
 
   // Generate grid lines based on grid configuration
   const generateGridLines = useCallback((rows: number, cols: number, preserveCustomPositions = false) => {
-    const horizontal: typeof gridLines.horizontal = []
-    const vertical: typeof gridLines.vertical = []
-    
-    // If preserving custom positions and we have saved lines with matching count, keep them
-    if (preserveCustomPositions && 
-        gridLines.horizontal.length === rows - 1 && 
-        gridLines.vertical.length === cols - 1) {
-      return // Keep existing custom positions
-    }
-    
-    // Generate horizontal lines (exclude top and bottom edges)
-    for (let i = 1; i < rows; i++) {
-      horizontal.push({
-        id: `h-${i}`,
-        position: (i / rows) * 100
-      })
-    }
-    
-    // Generate vertical lines (exclude left and right edges)
-    for (let i = 1; i < cols; i++) {
-      vertical.push({
-        id: `v-${i}`,
-        position: (i / cols) * 100
-      })
-    }
-    
-    setGridLines({ horizontal, vertical })
-  }, [gridLines])
+    setGridLines(prevLines => {
+      // If preserving custom positions and we have saved lines with matching count, keep them
+      if (preserveCustomPositions && 
+          prevLines.horizontal.length === rows - 1 && 
+          prevLines.vertical.length === cols - 1) {
+        return prevLines // Keep existing custom positions
+      }
+      
+      const horizontal: typeof prevLines.horizontal = []
+      const vertical: typeof prevLines.vertical = []
+      
+      // Generate horizontal lines (exclude top and bottom edges)
+      for (let i = 1; i < rows; i++) {
+        horizontal.push({
+          id: `h-${i}`,
+          position: (i / rows) * 100
+        })
+      }
+      
+      // Generate vertical lines (exclude left and right edges)
+      for (let i = 1; i < cols; i++) {
+        vertical.push({
+          id: `v-${i}`,
+          position: (i / cols) * 100
+        })
+      }
+      
+      return { horizontal, vertical }
+    })
+  }, [])
 
   // Handle preset selection
   const handlePresetSelect = (rows: number, cols: number) => {
@@ -690,7 +720,16 @@ export default function StepPage({ params }: StepPageProps) {
 
   // Grid configuration handler
   const handleGridConfig = async () => {
-    if (!jobData) return
+    if (process.env.NODE_ENV === 'development') {
+      console.log('Process Icons button clicked', { jobData, gridRows, gridCols })
+    }
+    
+    if (!jobData) {
+      console.error('No job data available')
+      toast.error('No image data available. Please upload an image first.')
+      router.push(`/extract?mode=${mode}`)
+      return
+    }
     
     setIsLoading(true)
     setError('')
@@ -708,10 +747,16 @@ export default function StepPage({ params }: StepPageProps) {
       setJobData(updatedData)
       setLocalJobData(updatedData)
       
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Grid config saved, navigating to processing...')
+      }
+      
       // Navigate to processing
       router.push(`/extract/${mode}/processing`)
     } catch (err) {
+      console.error('Error in handleGridConfig:', err)
       setError(err instanceof Error ? err.message : 'Failed to configure grid')
+      toast.error(err instanceof Error ? err.message : 'Failed to configure grid')
     } finally {
       setIsLoading(false)
     }
@@ -842,10 +887,16 @@ export default function StepPage({ params }: StepPageProps) {
                 </div>
               </div>
               <Button 
-                onClick={handleGridConfig} 
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  handleGridConfig()
+                }} 
                 size="lg" 
-                disabled={isLoading}
-                className="bg-gradient-to-r from-indigo-600 to-purple-600"
+                disabled={isLoading || !jobData || !jobData.previewUrl}
+                className="bg-gradient-to-r from-indigo-600 to-purple-600 relative z-50 hover:shadow-lg transition-shadow cursor-pointer"
+                type="button"
+                style={{ pointerEvents: 'auto' }}
               >
                 {isLoading ? (
                   <>
@@ -868,7 +919,7 @@ export default function StepPage({ params }: StepPageProps) {
               {/* Image Preview with Grid Overlay */}
               <Card className="overflow-hidden">
                 <div className="p-0">
-                  <div className="relative bg-gray-50">
+                  <div className="relative bg-gray-50 overflow-hidden">
                     <div 
                       ref={containerRef}
                       className="relative inline-block"
@@ -886,10 +937,10 @@ export default function StepPage({ params }: StepPageProps) {
                       )}
                       
                       {/* Grid Overlay */}
-                      <div className="absolute inset-0 pointer-events-none">
+                      <div className="absolute inset-0">
                         {/* Background grid cells for visual feedback */}
                         {showGuides && (
-                          <div className="absolute inset-0 grid"
+                          <div className="absolute inset-0 grid pointer-events-none"
                             style={{
                               gridTemplateRows: `repeat(${gridRows}, 1fr)`,
                               gridTemplateColumns: `repeat(${gridCols}, 1fr)`
@@ -905,7 +956,7 @@ export default function StepPage({ params }: StepPageProps) {
                         )}
                         
                         {/* Draggable Grid Lines */}
-                        <div className="absolute inset-0 pointer-events-auto">
+                        <div className="absolute inset-0">
                           {/* Horizontal lines */}
                           {gridLines.horizontal.map(line => (
                             <div

@@ -23,6 +23,8 @@ def process_style_generation_with_bg_removal(self, job_id: str, image_data: byte
     """Process style generation with background removal using Runware API"""
 
     start_time = time.time()
+    logger.info(f"Starting style generation with bg removal for job {job_id}")
+    logger.info(f"Original image size: {len(image_data)} bytes")
 
     with SyncSessionLocal() as db:
         try:
@@ -63,13 +65,18 @@ def process_style_generation_with_bg_removal(self, job_id: str, image_data: byte
 
             # Step 1: Remove background (40% of progress)
             logger.info(f"Removing background for job {job_id}")
+            logger.info(f"Using model: {model.model_id if model else 'No model'}")
+            logger.info(f"Final prompt: {job.final_prompt}")
             job.step_progress = 0.2
             db.commit()
 
             try:
                 # Use RunwarePortraitService for background removal
+                logger.info(f"Calling RunwarePortraitService for job {job_id}")
                 service = RunwarePortraitService()
                 bg_removed_data, metadata = service.remove_background_sync(image_data)
+                logger.info(f"Background removed. New image size: {len(bg_removed_data)} bytes")
+                logger.info(f"BG removal metadata: {metadata}")
 
                 # Store background-removed image
                 storage = UserStyleStorageService()
@@ -100,6 +107,8 @@ def process_style_generation_with_bg_removal(self, job_id: str, image_data: byte
 
             # Step 2: Apply style transformation (50% of progress)
             logger.info(f"Applying style for job {job_id}")
+            logger.info(f"Style: {style.code if style else 'No style'}")
+            logger.info(f"Template: {template.code if template else 'No template'}")
             job.step_progress = 0.6
             db.commit()
 
@@ -114,12 +123,20 @@ def process_style_generation_with_bg_removal(self, job_id: str, image_data: byte
             )
 
             # Call Runware API for style generation
+            logger.info(f"Calling RunwareIntegration.generate_style_sync for job {job_id}")
+            logger.info(f"Model ID: {model.model_id}")
+            logger.info(f"Prompt: {job.final_prompt}")
+            logger.info(f"Parameters: {final_params}")
+            logger.info(f"Image data size for style gen: {len(bg_removed_data)} bytes")
+            
             result = RunwareIntegration.generate_style_sync(
                 image_data=bg_removed_data,
                 model=model.model_id,
                 prompt=job.final_prompt,
                 **final_params,
             )
+            
+            logger.info(f"Style generation result: success={result.success}, error={result.error}")
 
             if result.success:
                 # Update progress

@@ -456,6 +456,13 @@ export class APIClient {
         throw new Error(errorDetail || 'Access forbidden. Please check your permissions.')
       }
       
+      // Handle 404 Not Found
+      if (response.status === 404) {
+        const error = new Error(errorDetail || 'Resource not found')
+        ;(error as any).status = 404
+        throw error
+      }
+      
       // Handle 429 Rate Limit Exceeded
       if (response.status === 429) {
         const retryAfter = response.headers.get('Retry-After')
@@ -472,7 +479,9 @@ export class APIClient {
       }
       
       // Default error for other status codes
-      throw new Error(errorDetail || `HTTP error! status: ${response.status}`)
+      const error = new Error(errorDetail || `HTTP error! status: ${response.status}`)
+      ;(error as any).status = response.status
+      throw error
     }
 
     return response.json()
