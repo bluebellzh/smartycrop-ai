@@ -296,6 +296,13 @@ export interface StyleJob {
   model_parameters?: Record<string, unknown>
   processing_time_ms?: number
   points_charged: number
+  processing_steps?: Array<{
+    name: string
+    status: 'pending' | 'processing' | 'completed'
+    progress: number
+  }>
+  current_step?: string
+  step_progress?: number
   hd_points_charged?: number
   created_at: string
   completed_at?: string

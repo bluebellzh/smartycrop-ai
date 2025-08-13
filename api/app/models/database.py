@@ -824,6 +824,13 @@ class StyleJob(Base):
     hd_downloaded = Column(Boolean, default=False)
     hd_download_points = Column(Integer, default=0)
     
+    # Background removal fields
+    remove_background = Column(Boolean, default=True, nullable=False)
+    background_removed_url = Column(Text)
+    processing_steps = Column(JSON, default=list)
+    current_step = Column(String(100))
+    step_progress = Column(Float, default=0)
+    
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     started_at = Column(DateTime)

@@ -165,7 +165,7 @@ async def generate_style(
         if model.supports_styles and style_code not in model.supports_styles:
             raise HTTPException(400, f"Model {model_code} doesn't support {style_code} style")
         
-        # Check user points
+        # Check user points (still 2 points even with background removal)
         if current_user.points_balance < style.generation_cost:
             raise HTTPException(
                 402, 
@@ -190,11 +190,11 @@ async def generate_style(
             db=db
         )
         
-        # Import and queue the task
-        from worker.tasks.style_generation import process_style_generation_task
+        # Import and queue the new task with background removal
+        from worker.tasks.style_generation_with_bg_removal import process_style_generation_with_bg_removal
         
-        # Queue the task for background processing
-        task = process_style_generation_task.delay(
+        # Queue the task for background processing with background removal
+        task = process_style_generation_with_bg_removal.delay(
             job_id=str(job.id),
             image_data=image_data
         )
@@ -242,7 +242,10 @@ async def get_style_status(
             "result_url": f"/api/v1/storage/local/{job.processed_file_key}" if job.status == JobStatus.COMPLETED and job.processed_file_key else None,
             "original_url": f"/api/v1/storage/local/{job.original_file_key}" if job.original_file_key else None,
             "error": job.error_message,
-            "processing_time_ms": job.processing_time_ms
+            "processing_time_ms": job.processing_time_ms,
+            "processing_steps": job.processing_steps,
+            "current_step": job.current_step,
+            "step_progress": job.step_progress
         }
     except HTTPException:
         raise

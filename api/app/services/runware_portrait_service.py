@@ -198,6 +198,100 @@ class RunwarePortraitService:
         )
 
         return image_bytes
+    
+    def remove_background_sync(self, image_data: bytes) -> Tuple[bytes, Dict[str, Any]]:
+        """
+        Synchronous version of background removal for use in Celery workers
+        Returns tuple of (image_bytes, metadata)
+        """
+        import requests
+        
+        if not self.api_key:
+            raise ValueError("Runware API key not configured")
+        
+        try:
+            # Convert bytes to base64
+            image_base64 = base64.b64encode(image_data).decode("utf-8")
+            
+            # Create request payload
+            task_uuid = str(uuid.uuid4())
+            payload = [
+                {
+                    "taskType": "imageBackgroundRemoval",
+                    "taskUUID": task_uuid,
+                    "inputImage": f"data:image/png;base64,{image_base64}",
+                    "outputFormat": "PNG",
+                    "outputType": "base64Data",
+                    "model": self.model,
+                    "includeCost": True,
+                }
+            ]
+            
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
+            
+            # Make synchronous API request
+            response = requests.post(
+                f"{self.http_url}/tasks", 
+                json=payload, 
+                headers=headers,
+                timeout=30
+            )
+            response.raise_for_status()
+            
+            result = response.json()
+            
+            if result and "data" in result:
+                task_result = result["data"][0]
+                
+                # Extract cost
+                cost = task_result.get("cost", 0.0)
+                
+                # Find image data field
+                image_data_field = None
+                for field in ["imageBase64Data", "imageBase64", "base64Data", "imageDataURI"]:
+                    if field in task_result:
+                        image_data_field = task_result[field]
+                        break
+                
+                if not image_data_field:
+                    raise Exception("No image data in response")
+                
+                # Handle different formats
+                if image_data_field.startswith("data:"):
+                    image_base64_result = image_data_field.split(",")[1]
+                else:
+                    image_base64_result = image_data_field
+                
+                output_bytes = base64.b64decode(image_base64_result)
+                
+                # Ensure output is RGBA PNG
+                img = Image.open(BytesIO(output_bytes))
+                if img.mode != "RGBA":
+                    img = img.convert("RGBA")
+                
+                # Save as PNG to preserve transparency
+                output_buffer = BytesIO()
+                img.save(output_buffer, format="PNG", optimize=True)
+                output_buffer.seek(0)
+                
+                metadata = {
+                    "model": self.model,
+                    "cost": cost,
+                    "task_uuid": task_uuid,
+                    "original_size": img.size,
+                    "mode": img.mode,
+                }
+                
+                return output_buffer.read(), metadata
+            else:
+                raise Exception("No result from Runware API")
+                
+        except Exception as e:
+            logger.error(f"Sync background removal failed: {e}")
+            raise
 
     def _create_gradient_background(
         self,

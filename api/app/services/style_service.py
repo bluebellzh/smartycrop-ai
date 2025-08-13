@@ -103,7 +103,7 @@ class StyleService:
             if template and template.default_prompt:
                 final_prompt = f"{template.default_prompt}. {custom_prompt}"
         
-        # Create job record
+        # Create job record with background removal enabled by default
         job = StyleJob(
             id=job_id,
             user_id=user_id,
@@ -116,7 +116,14 @@ class StyleService:
             model_parameters=model_parameters,
             original_filename=filename,
             original_file_key=original_key,
-            points_charged=style.generation_cost
+            points_charged=style.generation_cost,
+            remove_background=True,  # Always remove background
+            processing_steps=[
+                {"name": "prepare", "status": "pending", "progress": 0},
+                {"name": "style", "status": "pending", "progress": 0},
+                {"name": "finalize", "status": "pending", "progress": 0}
+            ],
+            current_step="prepare"
         )
         
         db.add(job)

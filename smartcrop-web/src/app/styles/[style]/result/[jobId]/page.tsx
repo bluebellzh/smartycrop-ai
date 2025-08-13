@@ -113,11 +113,61 @@ export default function StyleResultPage() {
   };
 
   if (isLoading) {
+    const processingSteps = jobStatus?.processing_steps || [
+      { name: "prepare", status: "pending", progress: 0 },
+      { name: "style", status: "pending", progress: 0 },
+      { name: "finalize", status: "pending", progress: 0 }
+    ];
+    
+    const getStepLabel = (name: string) => {
+      switch(name) {
+        case "prepare": return "Preparing image";
+        case "style": return "Applying artistic style";
+        case "finalize": return "Finalizing artwork";
+        default: return name;
+      }
+    };
+    
+    const getStepStatus = (step: { status: string }) => {
+      if (step.status === "completed") return "✓";
+      if (step.status === "processing") return "...";
+      return "";
+    };
+    
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-lg text-gray-600 dark:text-gray-400">Processing your artwork...</p>
+        <div className="text-center max-w-md">
+          <div className="w-16 h-16 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
+          <p className="text-lg text-gray-600 dark:text-gray-400 mb-6">Creating your artwork...</p>
+          
+          {/* Progress Steps */}
+          <div className="space-y-3 text-left bg-white dark:bg-gray-800 rounded-lg p-4 shadow-lg">
+            {processingSteps.map((step: { name: string; status: string; progress: number }, index: number) => (
+              <div key={index} className="flex items-center justify-between">
+                <span className={`text-sm ${
+                  step.status === "completed" ? "text-green-600" : 
+                  step.status === "processing" ? "text-purple-600 font-semibold" : 
+                  "text-gray-400"
+                }`}>
+                  {getStepLabel(step.name)}
+                </span>
+                <span className="text-sm">
+                  {getStepStatus(step)}
+                </span>
+              </div>
+            ))}
+          </div>
+          
+          {jobStatus?.step_progress && (
+            <div className="mt-4">
+              <div className="w-full bg-gray-200 rounded-full h-2">
+                <div 
+                  className="bg-purple-600 h-2 rounded-full transition-all duration-500"
+                  style={{ width: `${(jobStatus.step_progress || 0) * 100}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );

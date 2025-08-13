@@ -168,3 +168,26 @@ class UserStyleStorageService:
         except Exception as e:
             logger.error(f"Failed to upload preview image: {str(e)}")
             raise
+    
+    def upload_intermediate_image_sync(
+        self,
+        user_id: str,
+        job_id: str,
+        image_data: bytes,
+        suffix: str = "intermediate"
+    ) -> str:
+        """Upload intermediate processing image (e.g., background removed)"""
+        
+        key = f"{self.BASE_PATH}/{user_id}/{job_id}/{suffix}.png"
+        
+        try:
+            storage = LocalStorageService()
+            storage.upload_data_sync(
+                data=image_data,
+                key=key,
+                content_type='image/png'
+            )
+            return key
+        except Exception as e:
+            logger.error(f"Failed to upload intermediate image: {str(e)}")
+            raise
