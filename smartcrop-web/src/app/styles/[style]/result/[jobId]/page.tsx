@@ -113,61 +113,79 @@ export default function StyleResultPage() {
   };
 
   if (isLoading) {
-    const processingSteps = jobStatus?.processing_steps || [
-      { name: "prepare", status: "pending", progress: 0 },
-      { name: "style", status: "pending", progress: 0 },
-      { name: "finalize", status: "pending", progress: 0 }
-    ];
-    
-    const getStepLabel = (name: string) => {
-      switch(name) {
-        case "prepare": return "Preparing image";
-        case "style": return "Applying artistic style";
-        case "finalize": return "Finalizing artwork";
-        default: return name;
-      }
-    };
-    
-    const getStepStatus = (step: { status: string }) => {
-      if (step.status === "completed") return "✓";
-      if (step.status === "processing") return "...";
-      return "";
-    };
-    
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <div className="w-16 h-16 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-          <p className="text-lg text-gray-600 dark:text-gray-400 mb-6">Creating your artwork...</p>
-          
-          {/* Progress Steps */}
-          <div className="space-y-3 text-left bg-white dark:bg-gray-800 rounded-lg p-4 shadow-lg">
-            {processingSteps.map((step: { name: string; status: string; progress: number }, index: number) => (
-              <div key={index} className="flex items-center justify-between">
-                <span className={`text-sm ${
-                  step.status === "completed" ? "text-green-600" : 
-                  step.status === "processing" ? "text-purple-600 font-semibold" : 
-                  "text-gray-400"
-                }`}>
-                  {getStepLabel(step.name)}
-                </span>
-                <span className="text-sm">
-                  {getStepStatus(step)}
-                </span>
-              </div>
-            ))}
-          </div>
-          
-          {jobStatus?.step_progress && (
-            <div className="mt-4">
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div 
-                  className="bg-purple-600 h-2 rounded-full transition-all duration-500"
-                  style={{ width: `${(jobStatus.step_progress || 0) * 100}%` }}
-                />
-              </div>
+      <div className="min-h-screen bg-gray-50 flex flex-col">
+        {/* Header */}
+        <div className="bg-white border-b">
+          <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => router.push('/styles')}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <h1 className="text-xl font-semibold">Processing Your {info.name}</h1>
             </div>
-          )}
+          </div>
+        </div>
+
+        {/* Progress Content - Similar to extract pages */}
+        <div className="flex-1 flex items-center justify-center p-8">
+          <Card className="max-w-md w-full">
+            <CardContent className="p-8">
+              <div className="text-center mb-8">
+                <div className="w-16 h-16 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                <h2 className="text-2xl font-semibold mb-2">Creating Your Artwork</h2>
+                <p className="text-gray-600">This usually takes 10-30 seconds</p>
+              </div>
+
+              {/* Progress Steps */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
+                    <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                  <span className="text-sm">Image uploaded successfully</span>
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
+                    <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                  <span className="text-sm">Style parameters configured</span>
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <div className="w-5 h-5 border-2 border-purple-600 rounded-full animate-spin" />
+                  <span className="text-sm font-medium text-purple-600">Applying {info.name.toLowerCase()}...</span>
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <div className="w-5 h-5 rounded-full border-2 border-gray-300" />
+                  <span className="text-sm text-gray-400">Finalizing result</span>
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="mt-8">
+                <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-purple-600 to-pink-600 transition-all duration-500"
+                    style={{ width: '66%' }}
+                  />
+                </div>
+                <p className="text-xs text-gray-500 mt-2 text-center">
+                  Processing...
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
     );
