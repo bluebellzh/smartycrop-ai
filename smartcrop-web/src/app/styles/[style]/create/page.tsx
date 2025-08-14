@@ -34,7 +34,6 @@ export default function StyleCreatePage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [customPrompt, setCustomPrompt] = useState<string>("");
 
   const loadStyleData = useCallback(async () => {
     try {
@@ -363,20 +362,6 @@ export default function StyleCreatePage() {
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
               )}
-
-              {/* Custom Prompt Input */}
-              <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Custom Instructions (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={customPrompt}
-                  onChange={(e) => setCustomPrompt(e.target.value)}
-                  placeholder="Add additional style instructions..."
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
-                />
-              </div>
 
               {/* Generate Button */}
               <div className="mt-8 space-y-4">
