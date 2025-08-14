@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PointsIcon } from "@/components/ui/points-icon";
 import { apiClient, type Style, type StyleTemplate, type AIModel } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { UserMenu } from "@/components/shared/UserMenu";
 
 
 
@@ -170,14 +171,17 @@ export default function StyleCreatePage() {
            style={{ background: currentStyle.gradient || `linear-gradient(135deg, ${getGradient()})` }}>
         <div className="absolute inset-0 bg-black/20" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <Button
-            variant="ghost"
-            className="mb-4 text-white hover:text-white/80"
-            onClick={() => router.push("/styles")}
-          >
-            <ChevronLeft className="mr-2" />
-            Back to Styles
-          </Button>
+          <div className="flex items-center justify-between mb-6">
+            <Button
+              variant="ghost"
+              className="text-white hover:text-white/80"
+              onClick={() => router.push("/styles")}
+            >
+              <ChevronLeft className="mr-2" />
+              Back to Styles
+            </Button>
+            <UserMenu />
+          </div>
           
           <motion.div
             initial={{ opacity: 0, y: 20 }}
