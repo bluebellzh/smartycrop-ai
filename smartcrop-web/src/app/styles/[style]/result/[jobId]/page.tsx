@@ -10,6 +10,7 @@ import { ImageIcon } from "lucide-react"
 import { PointsIcon } from "@/components/ui/points-icon";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient, type StyleJob } from "@/lib/api";
+import { UserMenu } from "@/components/shared/UserMenu";
 
 const styleInfo: Record<string, { name: string; gradient: string; hdCost: number }> = {
   "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", hdCost: 2 },
@@ -71,26 +72,14 @@ export default function StyleResultPage() {
     };
   }, [jobId]);
 
-  const handleDownloadHD = async () => {
-    if (!user) {
-      // Don't redirect, just show a message
-      alert("Please log in to download HD images");
-      return;
-    }
-
-    if (user.points_balance < info.hdCost) {
-      alert(`Insufficient points. You need ${info.hdCost} points for HD download.`);
-      return;
-    }
-
-    try {
-      // Use the apiClient to download HD version
-      if (jobStatus?.id) {
-        const response = await apiClient.downloadStyleHD(jobStatus.id);
-        window.open(response.download_url, "_blank");
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to download HD version");
+  const handleDownload = () => {
+    if (jobStatus?.result_url) {
+      // Simple download without points deduction
+      const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
+      const link = document.createElement('a');
+      link.href = fullUrl;
+      link.download = `styled_result_${jobId}.png`;
+      link.click();
     }
   };
 
@@ -217,23 +206,26 @@ export default function StyleResultPage() {
       {/* Header */}
       <div className={`relative overflow-hidden bg-gradient-to-r ${info.gradient} text-white`}>
         <div className="absolute inset-0 bg-black/20" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <Button
-            variant="ghost"
-            className="mb-4 text-white hover:text-white/80"
-            onClick={() => router.push("/styles")}
-          >
-            <ChevronLeft className="mr-2" />
-            Back to Gallery
-          </Button>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex items-center justify-between mb-4">
+            <Button
+              variant="ghost"
+              className="text-white hover:text-white/80 hover:bg-white/20"
+              onClick={() => router.push("/styles")}
+            >
+              <ChevronLeft className="mr-2 h-4 w-4" />
+              <span>Back to Gallery</span>
+            </Button>
+            <UserMenu />
+          </div>
           
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <h1 className="text-3xl font-bold mb-2">Your {info.name} is Ready!</h1>
-            <p className="text-lg text-white/90">
+            <h1 className="text-2xl font-bold mb-1">Your {info.name} is Ready!</h1>
+            <p className="text-base text-white/90">
               Download or share your AI-generated masterpiece
             </p>
           </motion.div>
@@ -325,26 +317,23 @@ export default function StyleResultPage() {
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
-              onClick={handleDownloadHD}
+              onClick={handleDownload}
               size="lg"
               className="bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
             >
               <Download className="mr-2" />
-              Download HD
-              <span className="ml-2 flex items-center">
-                {info.hdCost}
-                <PointsIcon className="ml-1 w-5 h-5" />
-              </span>
+              Download
             </Button>
             
-            <Button
+            {/* Share button - to be implemented later */}
+            {/* <Button
               onClick={handleShare}
               size="lg"
               variant="outline"
             >
               <Share2 className="mr-2" />
               Share
-            </Button>
+            </Button> */}
             
             <Button
               onClick={handleTryAnother}
@@ -363,31 +352,6 @@ export default function StyleResultPage() {
             </div>
           )}
 
-          {/* Success Message */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4, duration: 0.6 }}
-            className="mt-12"
-          >
-            <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
-              <CardContent className="p-6 text-center">
-                <Sparkles className="w-12 h-12 text-green-600 dark:text-green-400 mx-auto mb-4" />
-                <h3 className="text-xl font-semibold mb-2 text-gray-900 dark:text-white">
-                  Transformation Complete!
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400">
-                  Your photo has been successfully transformed into a beautiful {info.name.toLowerCase()}.
-                  Download it in HD quality or share it with friends!
-                </p>
-                {jobStatus?.processing_time_ms && (
-                  <p className="text-sm text-gray-500 dark:text-gray-500 mt-2">
-                    Generated in {(jobStatus.processing_time_ms / 1000).toFixed(1)} seconds
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
         </motion.div>
       </div>
     </div>
