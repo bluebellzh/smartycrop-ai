@@ -120,8 +120,7 @@ export default function StyleCreatePage() {
       const response = await apiClient.generateStyle(uploadedFile, {
         style_code: currentStyle.code,
         model_code: selectedModel.code,
-        template_code: selectedTemplate?.code,
-        custom_prompt: customPrompt || undefined
+        template_code: selectedTemplate?.code
       });
       
       // Navigate to result page with real job ID

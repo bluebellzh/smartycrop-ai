@@ -5,59 +5,28 @@ interface PointsIconProps {
 }
 
 export function PointsIcon({ className = "w-4 h-4" }: PointsIconProps) {
+  // Create a unique ID for each instance to avoid gradient conflicts
+  const gradientId = `points-gradient-${Math.random().toString(36).substr(2, 9)}`;
+  
   return (
     <svg 
       className={className} 
-      viewBox="0 0 20 20" 
+      viewBox="0 0 32 32" 
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* Outer circle */}
-      <circle 
-        cx="10" 
-        cy="10" 
-        r="8.5" 
-        stroke="currentColor" 
-        strokeWidth="1.5"
-        opacity="0.3"
-      />
-      {/* Inner circle with gradient effect */}
-      <circle 
-        cx="10" 
-        cy="10" 
-        r="6" 
-        fill="currentColor"
-        opacity="0.1"
-      />
-      {/* S-shaped coin symbol */}
-      <path 
-        d="M12.5 7C12.5 5.9 11.5 5.5 10 5.5S7.5 5.9 7.5 7C7.5 8.1 8.5 8.5 10 8.5C11.5 8.5 12.5 9 12.5 10.5C12.5 11.6 11.5 12.5 10 12.5S7.5 11.6 7.5 10.5" 
-        stroke="currentColor" 
-        strokeWidth="1.5" 
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Vertical lines for dollar/credit symbol */}
-      <line 
-        x1="10" 
-        y1="4" 
-        x2="10" 
-        y2="6" 
-        stroke="currentColor" 
-        strokeWidth="1.5" 
-        strokeLinecap="round"
-        opacity="0.6"
-      />
-      <line 
-        x1="10" 
-        y1="14" 
-        x2="10" 
-        y2="16" 
-        stroke="currentColor" 
-        strokeWidth="1.5" 
-        strokeLinecap="round"
-        opacity="0.6"
-      />
+      <defs>
+        <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style={{stopColor: '#6366F1', stopOpacity: 1}} />
+          <stop offset="100%" style={{stopColor: '#8B5CF6', stopOpacity: 1}} />
+        </linearGradient>
+      </defs>
+      {/* Rounded square background */}
+      <rect width="32" height="32" rx="8" fill={`url(#${gradientId})`} />
+      {/* Hexagon shape */}
+      <path d="M16 8 L24 12 L24 20 L16 24 L8 20 L8 12 Z" fill="white" opacity="0.9"/>
+      {/* Center circle */}
+      <circle cx="16" cy="16" r="3" fill={`url(#${gradientId})`} />
     </svg>
   );
 }
