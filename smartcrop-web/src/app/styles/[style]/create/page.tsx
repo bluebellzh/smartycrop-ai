@@ -170,15 +170,15 @@ export default function StyleCreatePage() {
       <div className={`relative overflow-hidden text-white`}
            style={{ background: currentStyle.gradient || `linear-gradient(135deg, ${getGradient()})` }}>
         <div className="absolute inset-0 bg-black/20" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="flex items-center justify-between mb-6">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex items-center justify-between mb-4">
             <Button
               variant="ghost"
-              className="text-white hover:text-white/80"
+              className="text-white hover:text-white/80 hover:bg-white/20"
               onClick={() => router.push("/styles")}
             >
-              <ChevronLeft className="mr-2" />
-              Back to Styles
+              <ChevronLeft className="mr-2 h-4 w-4" />
+              <span>Back to Styles</span>
             </Button>
             <UserMenu />
           </div>
@@ -188,8 +188,8 @@ export default function StyleCreatePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <h1 className="text-3xl font-bold mb-2">{currentStyle.name}</h1>
-            <p className="text-lg text-white/90">
+            <h1 className="text-2xl font-bold mb-1">{currentStyle.name}</h1>
+            <p className="text-base text-white/90">
               {currentStyle.description || "Choose a template to transform your photo"}
             </p>
           </motion.div>
