@@ -3,7 +3,7 @@ FROM python:3.11-slim
 # Set working directory
 WORKDIR /app
 
-# Install system dependencies
+# Install system dependencies including execstack for ONNX fix
 RUN apt-get update && apt-get install -y \
     build-essential \
     libglib2.0-0 \
@@ -13,7 +13,9 @@ RUN apt-get update && apt-get install -y \
     libgomp1 \
     libgl1-mesa-glx \
     libglib2.0-0 \
+    libpq-dev \
     curl \
+    execstack \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements first for better caching
@@ -31,6 +33,9 @@ RUN pip install --no-cache-dir \
     --timeout=${PIP_TIMEOUT} \
     --retries=${PIP_RETRIES} \
     -r requirements-consolidated.txt
+
+# Fix ONNX runtime executable stack issue
+RUN find /usr/local/lib/python3.11/site-packages/onnxruntime -name "*.so" -exec execstack -c {} \; 2>/dev/null || true
 
 # Pre-download rembg models to avoid runtime downloads
 RUN python -c "from rembg import new_session; \

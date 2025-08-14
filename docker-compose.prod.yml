@@ -162,6 +162,8 @@ services:
       context: ./api
       dockerfile: Dockerfile.production
     container_name: smartycrop_worker
+    security_opt:
+      - seccomp:unconfined
     env_file:
       - .env.production
     command: /app/worker_entrypoint.sh
