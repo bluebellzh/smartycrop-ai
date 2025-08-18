@@ -9,8 +9,53 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "SmartyCrop - Professional AI-Powered Image Processing",
-  description: "Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology. Free online tool for designers and developers.",
+  metadataBase: new URL('https://smartycrop.com'),
+  title: {
+    default: "SmartyCrop - Professional AI-Powered Image Processing",
+    template: "%s | SmartyCrop"
+  },
+  description: "AI-powered image processing and art generation. Remove backgrounds, extract icons, and transform portraits into one-line art, watercolors, and oil paintings.",
+  keywords: ['AI background remover', 'icon extractor', 'object segmentation', 'image processing', 'remove background', 'transparent PNG', 'batch processing', 'portrait editor', 'AI art generator', 'one-line art', 'watercolor portrait', 'oil painting generator', 'photo to art', 'portrait transformation'],
+  authors: [{ name: 'SmartyCrop Team' }],
+  creator: 'SmartyCrop',
+  publisher: 'SmartyCrop',
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  openGraph: {
+    title: 'SmartyCrop - Professional AI-Powered Image Processing',
+    description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology.',
+    url: 'https://smartycrop.com',
+    siteName: 'SmartyCrop',
+    locale: 'en_US',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'SmartyCrop - Professional AI-Powered Image Processing',
+    description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology.',
+    creator: '@smartycrop',
+    site: '@smartycrop',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  verification: {
+    google: 'your-google-verification-code', // Already verified via other method
+    other: {
+      'msvalidate.01': 'F52EAA632D4863C3C786E70F10939D13', // Bing verification
+    }
+  },
 };
 
 export default function RootLayout({
@@ -20,6 +65,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#6366F1" />
+      </head>
       <body
         className={`${inter.variable} font-sans antialiased`}
       >

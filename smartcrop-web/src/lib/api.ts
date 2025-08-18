@@ -458,8 +458,8 @@ export class APIClient {
       
       // Handle 404 Not Found
       if (response.status === 404) {
-        const error = new Error(errorDetail || 'Resource not found')
-        ;(error as any).status = 404
+        const error = new Error(errorDetail || 'Resource not found') as Error & { status?: number }
+        error.status = 404
         throw error
       }
       
@@ -479,8 +479,8 @@ export class APIClient {
       }
       
       // Default error for other status codes
-      const error = new Error(errorDetail || `HTTP error! status: ${response.status}`)
-      ;(error as any).status = response.status
+      const error = new Error(errorDetail || `HTTP error! status: ${response.status}`) as Error & { status?: number }
+      error.status = response.status
       throw error
     }
 

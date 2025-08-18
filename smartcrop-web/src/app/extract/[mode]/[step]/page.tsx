@@ -501,7 +501,7 @@ export default function StepPage({ params }: StepPageProps) {
         stopPolling()
       }
     }
-  }, [step, jobData?.jobId, mode, router, user, refreshUser]) // Remove pollStatus from deps to prevent re-runs
+  }, [step, jobData?.jobId, jobData, mode, router, user, refreshUser]) // Added jobData to deps
 
   // Preset grids configuration
   const PRESET_GRIDS = [

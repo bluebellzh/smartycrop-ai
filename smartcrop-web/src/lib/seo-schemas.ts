@@ -3,7 +3,7 @@ export const organizationSchema = {
   "@type": "Organization",
   "name": "SmartyCrop",
   "url": "https://smartycrop.com",
-  "logo": "https://smartycrop.com/logo.png",
+  "logo": "https://smartycrop.com/logo.svg",
   "description": "Professional AI-powered image processing tools for background removal, icon extraction, and object segmentation.",
   "sameAs": [
     "https://twitter.com/smartycrop",
@@ -75,7 +75,7 @@ export function createBlogPostSchema(post: {
       "name": "SmartyCrop",
       "logo": {
         "@type": "ImageObject",
-        "url": "https://smartycrop.com/logo.png"
+        "url": "https://smartycrop.com/logo.svg"
       }
     }
   }

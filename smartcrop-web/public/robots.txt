@@ -3,11 +3,17 @@
 
 User-agent: *
 Allow: /
+Allow: /styles/
+Allow: /styles/one-line
+Allow: /styles/watercolor
+Allow: /styles/oil-painting
 Disallow: /api/
 Disallow: /admin/
 Disallow: /dashboard/
 Disallow: /auth/
 Disallow: /verify-email/
+Disallow: /styles/*/result/
+Disallow: /styles/*/create/
 
 # Sitemap location
 Sitemap: https://smartycrop.com/sitemap.xml

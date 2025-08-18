@@ -92,10 +92,10 @@ export default function StylesPage() {
             className="text-center"
           >
             <h1 className="text-5xl font-bold mb-6">
-              Transform Your Photos with AI Styles
+              AI Portrait Art Generator - Transform Photos into Art
             </h1>
             <p className="text-xl mb-8 text-white/90">
-              Turn your photos into stunning artistic masterpieces with our AI-powered style transformations
+              Convert portraits into stunning one-line art, watercolor paintings, and oil masterpieces with advanced AI
             </p>
             <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-6 py-3 rounded-full">
               <Sparkles className="w-5 h-5" />

@@ -1,0 +1,33 @@
+{
+  "name": "SmartyCrop - Professional AI-Powered Image Processing",
+  "short_name": "SmartyCrop",
+  "description": "Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology",
+  "theme_color": "#6366F1",
+  "background_color": "#ffffff",
+  "display": "standalone",
+  "orientation": "portrait",
+  "scope": "/",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": ["productivity", "photo", "utilities"],
+  "screenshots": [
+    {
+      "src": "/images/demo-grids/ui-icons-grid.png",
+      "type": "image/png",
+      "sizes": "1280x720",
+      "label": "Icon extraction demo"
+    }
+  ]
+}

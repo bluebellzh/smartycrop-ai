@@ -4,9 +4,10 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, Share2, RefreshCw, ChevronLeft, Sparkles } from "lucide-react";
+import { Download, RefreshCw, ChevronLeft, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { ImageIcon } from "lucide-react"
+import Image from "next/image";
 import { PointsIcon } from "@/components/ui/points-icon";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient, type StyleJob } from "@/lib/api";
@@ -83,7 +84,7 @@ export default function StyleResultPage() {
     }
   };
 
-  const handleShare = () => {
+  const _handleShare = () => {
     if (navigator.share) {
       navigator.share({
         title: `My ${info.name} Creation`,
@@ -276,10 +277,11 @@ export default function StyleResultPage() {
                     </div>
                     <div className="relative aspect-square bg-gray-100 dark:bg-gray-800">
                       {jobStatus?.original_url ? (
-                        <img
+                        <Image
                           src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`}
                           alt="Original"
-                          className="w-full h-full object-cover"
+                          fill
+                          className="object-cover"
                         />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center">
@@ -298,10 +300,11 @@ export default function StyleResultPage() {
                   )}
                   <div className="relative aspect-square bg-gray-100 dark:bg-gray-800">
                     {jobStatus?.result_url ? (
-                      <img
+                      <Image
                         src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
                         alt="Styled Result"
-                        className="w-full h-full object-cover"
+                        fill
+                        className="object-cover"
                       />
                     ) : (
                       <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br ${info.gradient} opacity-20`}>
