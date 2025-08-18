@@ -201,10 +201,10 @@ class RunwarePortraitService:
     
     def remove_background_sync(self, image_data: bytes) -> Tuple[bytes, Dict[str, Any]]:
         """
-        Synchronous version of background removal for use in Celery workers
+        Synchronous version of background removal for use in Celery workers with connection pooling
         Returns tuple of (image_bytes, metadata)
         """
-        import requests
+        from app.core.http_pool import http_pool
         
         logger.info(f"Starting background removal sync, input image size: {len(image_data)} bytes")
         
@@ -235,16 +235,16 @@ class RunwarePortraitService:
                 "Content-Type": "application/json",
             }
             
-            # Make synchronous API request
+            # Make synchronous API request with connection pooling
             api_url = f"{self.http_url}/tasks"
-            logger.info(f"Making BG removal API call to {api_url}")
+            logger.info(f"Making BG removal API call to {api_url} with connection pooling")
             logger.info(f"Payload task type: {payload[0]['taskType']}, model: {payload[0]['model']}")
             
-            response = requests.post(
+            client = http_pool.get_sync_client()
+            response = client.post(
                 api_url, 
                 json=payload, 
-                headers=headers,
-                timeout=30
+                headers=headers
             )
             
             logger.info(f"BG removal API response status: {response.status_code}")

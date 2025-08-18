@@ -139,13 +139,10 @@ class RunwareIntegration:
         prompt: str,
         **params
     ) -> RunwareResult:
-        """Generate style using Runware API (sync version for workers)"""
+        """Generate style using Runware API (sync version for workers) with connection pooling"""
+        from app.core.http_pool import http_pool
         
-        logger.info(f"Starting generate_style_sync")
-        logger.info(f"Model: {model}")
-        logger.info(f"Prompt: {prompt}")
-        logger.info(f"Image data size: {len(image_data)} bytes")
-        logger.info(f"Additional params: {params}")
+        logger.debug(f"Starting generate_style_sync - Model: {model}, Image size: {len(image_data)} bytes")
         
         try:
             if not settings.RUNWARE_API_KEY:
@@ -154,8 +151,7 @@ class RunwareIntegration:
             
             # Convert image to base64
             image_base64 = cls._encode_image(image_data)
-            logger.info(f"Encoded image to base64, length: {len(image_base64)} chars")
-            logger.info(f"Image base64 prefix: {image_base64[:50]}..." if len(image_base64) > 50 else f"Image base64: {image_base64}")
+            logger.debug(f"Encoded image to base64, length: {len(image_base64)} chars")
             
             # Prepare payload
             task_uuid = str(uuid.uuid4())
@@ -171,65 +167,63 @@ class RunwareIntegration:
                 **params
             }]
             
-            logger.info(f"Prepared payload for task {task_uuid}")
-            logger.info(f"Payload (excluding image): taskType={payload[0]['taskType']}, model={payload[0]['model']}, prompt={payload[0]['positivePrompt'][:100] if len(payload[0]['positivePrompt']) > 100 else payload[0]['positivePrompt']}")
-            logger.info(f"Payload params: steps={payload[0].get('steps')}, CFGScale={payload[0].get('CFGScale')}, strength={payload[0].get('strength')}, guidanceScale={payload[0].get('guidanceScale')}")
+            logger.debug(f"Prepared payload for task {task_uuid}")
             
-            # Make synchronous API call
+            # Make synchronous API call with connection pooling
             api_url = f"{cls.BASE_URL}/tasks"
-            logger.info(f"Making API call to {api_url}")
+            logger.info(f"Making API call to {api_url} with connection pooling")
             
-            with httpx.Client(timeout=60) as client:
-                response = client.post(
-                    api_url,
-                    json=payload,
-                    headers={
-                        "Authorization": f"Bearer {settings.RUNWARE_API_KEY}",
-                        "Content-Type": "application/json"
-                    }
-                )
+            client = http_pool.get_sync_client()
+            response = client.post(
+                api_url,
+                json=payload,
+                headers={
+                    "Authorization": f"Bearer {settings.RUNWARE_API_KEY}",
+                    "Content-Type": "application/json"
+                }
+            )
+            
+            logger.info(f"API response status: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
+                logger.info(f"API response data structure: {type(data)}")
+                if isinstance(data, dict):
+                    logger.info(f"Response keys: {list(data.keys())}")
                 
-                logger.info(f"API response status: {response.status_code}")
+                result = data[0] if isinstance(data, list) else data.get("data", [])[0]
+                logger.info(f"Result keys: {list(result.keys()) if result else 'No result'}")
                 
-                if response.status_code == 200:
-                    data = response.json()
-                    logger.info(f"API response data structure: {type(data)}")
-                    if isinstance(data, dict):
-                        logger.info(f"Response keys: {list(data.keys())}")
-                    
-                    result = data[0] if isinstance(data, list) else data.get("data", [])[0]
-                    logger.info(f"Result keys: {list(result.keys()) if result else 'No result'}")
-                    
-                    # Extract image URL
-                    image_url = result.get("imageURL") or result.get("outputImageURL")
-                    logger.info(f"Found image URL: {image_url[:100] if image_url else 'None'}")
-                    if image_url:
-                        # Download the image
-                        logger.info(f"Downloading image from URL")
-                        image_response = client.get(image_url)
-                        return RunwareResult(
-                            success=True,
-                            image_data=image_response.content,
-                            cost=result.get("cost", 0),
-                            metadata=result
-                        )
-                    
-                    # Try base64 fallback
-                    image_data_uri = result.get("imageDataURI")
-                    if image_data_uri:
-                        image_bytes = cls._decode_data_uri(image_data_uri)
-                        return RunwareResult(
-                            success=True,
-                            image_data=image_bytes,
-                            cost=result.get("cost", 0),
-                            metadata=result
-                        )
-                    
-                    return RunwareResult(success=False, error="No image in response")
-                else:
-                    error_msg = f"API error: {response.status_code} - {response.text}"
-                    logger.error(error_msg)
-                    return RunwareResult(success=False, error=error_msg)
+                # Extract image URL
+                image_url = result.get("imageURL") or result.get("outputImageURL")
+                logger.info(f"Found image URL: {image_url[:100] if image_url else 'None'}")
+                if image_url:
+                    # Download the image
+                    logger.info(f"Downloading image from URL")
+                    image_response = client.get(image_url)
+                    return RunwareResult(
+                        success=True,
+                        image_data=image_response.content,
+                        cost=result.get("cost", 0),
+                        metadata=result
+                    )
+                
+                # Try base64 fallback
+                image_data_uri = result.get("imageDataURI")
+                if image_data_uri:
+                    image_bytes = cls._decode_data_uri(image_data_uri)
+                    return RunwareResult(
+                        success=True,
+                        image_data=image_bytes,
+                        cost=result.get("cost", 0),
+                        metadata=result
+                    )
+                
+                return RunwareResult(success=False, error="No image in response")
+            else:
+                error_msg = f"API error: {response.status_code} - {response.text}"
+                logger.error(error_msg)
+                return RunwareResult(success=False, error=error_msg)
                     
         except Exception as e:
             logger.error(f"Runware API error: {str(e)}")
