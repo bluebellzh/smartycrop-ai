@@ -198,24 +198,28 @@ class RunwarePortraitService:
         )
 
         return image_bytes
-    
+
     def remove_background_sync(self, image_data: bytes) -> Tuple[bytes, Dict[str, Any]]:
         """
         Synchronous version of background removal for use in Celery workers with connection pooling
         Returns tuple of (image_bytes, metadata)
         """
         from app.core.http_pool import http_pool
-        
-        logger.info(f"Starting background removal sync, input image size: {len(image_data)} bytes")
-        
+
+        logger.info(
+            f"Starting background removal sync, input image size: {len(image_data)} bytes"
+        )
+
         if not self.api_key:
             raise ValueError("Runware API key not configured")
-        
+
         try:
             # Convert bytes to base64
             image_base64 = base64.b64encode(image_data).decode("utf-8")
-            logger.info(f"Encoded input image to base64, length: {len(image_base64)} chars")
-            
+            logger.info(
+                f"Encoded input image to base64, length: {len(image_base64)} chars"
+            )
+
             # Create request payload
             task_uuid = str(uuid.uuid4())
             payload = [
@@ -229,70 +233,77 @@ class RunwarePortraitService:
                     "includeCost": True,
                 }
             ]
-            
+
             headers = {
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
             }
-            
+
             # Make synchronous API request with connection pooling
             api_url = f"{self.http_url}/tasks"
-            logger.info(f"Making BG removal API call to {api_url} with connection pooling")
-            logger.info(f"Payload task type: {payload[0]['taskType']}, model: {payload[0]['model']}")
-            
-            client = http_pool.get_sync_client()
-            response = client.post(
-                api_url, 
-                json=payload, 
-                headers=headers
+            logger.info(
+                f"Making BG removal API call to {api_url} with connection pooling"
             )
-            
+            logger.info(
+                f"Payload task type: {payload[0]['taskType']}, model: {payload[0]['model']}"
+            )
+
+            client = http_pool.get_sync_client()
+            response = client.post(api_url, json=payload, headers=headers)
+
             logger.info(f"BG removal API response status: {response.status_code}")
             response.raise_for_status()
-            
+
             result = response.json()
             logger.info(f"BG removal response structure: {type(result)}")
-            
+
             if result and "data" in result:
                 task_result = result["data"][0]
                 logger.info(f"BG removal result keys: {list(task_result.keys())}")
-                
+
                 # Extract cost
                 cost = task_result.get("cost", 0.0)
                 logger.info(f"BG removal cost: ${cost}")
-                
+
                 # Find image data field
                 image_data_field = None
-                for field in ["imageBase64Data", "imageBase64", "base64Data", "imageDataURI"]:
+                for field in [
+                    "imageBase64Data",
+                    "imageBase64",
+                    "base64Data",
+                    "imageDataURI",
+                ]:
                     if field in task_result:
                         image_data_field = task_result[field]
                         logger.info(f"Found BG removed image in field: {field}")
                         break
-                
+
                 if not image_data_field:
-                    logger.error(f"No image data found. Available fields: {list(task_result.keys())}")
+                    logger.error(
+                        f"No image data found. Available fields: {list(task_result.keys())}"
+                    )
                     raise Exception("No image data in response")
-                
+
                 # Handle different formats
                 if image_data_field.startswith("data:"):
                     image_base64_result = image_data_field.split(",")[1]
                 else:
                     image_base64_result = image_data_field
-                
+
                 output_bytes = base64.b64decode(image_base64_result)
-                
+
                 # Ensure output is RGBA PNG
                 img = Image.open(BytesIO(output_bytes))
                 logger.info(f"BG removed image mode: {img.mode}, size: {img.size}")
                 if img.mode != "RGBA":
                     logger.info(f"Converting image from {img.mode} to RGBA")
                     img = img.convert("RGBA")
-                
+
                 # Save as PNG to preserve transparency
                 output_buffer = BytesIO()
                 img.save(output_buffer, format="PNG", optimize=True)
                 output_buffer.seek(0)
-                
+
                 metadata = {
                     "model": self.model,
                     "cost": cost,
@@ -300,14 +311,16 @@ class RunwarePortraitService:
                     "original_size": img.size,
                     "mode": img.mode,
                 }
-                
+
                 final_bytes = output_buffer.read()
-                logger.info(f"BG removal complete. Output size: {len(final_bytes)} bytes")
-                
+                logger.info(
+                    f"BG removal complete. Output size: {len(final_bytes)} bytes"
+                )
+
                 return final_bytes, metadata
             else:
                 raise Exception("No result from Runware API")
-                
+
         except Exception as e:
             logger.error(f"Sync background removal failed: {e}")
             raise

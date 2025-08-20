@@ -11,28 +11,41 @@ export class StyleBackgroundService {
    */
   private static async fetchImageAsBlob(imageUrl: string): Promise<string> {
     try {
+      // Build full URL if it's a relative path
+      let fullUrl = imageUrl;
+      if (imageUrl.startsWith('/api/')) {
+        const apiBase = process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000';
+        fullUrl = `${apiBase}${imageUrl}`;
+      }
+      
       // For backend URLs, we need to ensure we have the token
-      const headers: HeadersInit = {};
+      const headers: HeadersInit = {
+        'Accept': 'image/*',
+      };
       const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
       
-      if (token && (imageUrl.includes('localhost:8000') || imageUrl.includes('/api/v1/'))) {
+      if (token && (fullUrl.includes('localhost:8000') || fullUrl.includes('/api/'))) {
         headers['Authorization'] = `Bearer ${token}`;
       }
       
-      const response = await fetch(imageUrl, {
+      const response = await fetch(fullUrl, {
         headers,
-        credentials: 'include'
+        mode: 'cors',
+        credentials: 'omit', // Don't send credentials for image fetching
+        cache: 'no-cache'
       });
       
       if (!response.ok) {
-        throw new Error(`Failed to fetch image: ${response.status}`);
+        throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);
       }
       
       const blob = await response.blob();
       return URL.createObjectURL(blob);
     } catch (error) {
       console.error('Error fetching image as blob:', error);
-      throw error;
+      // If CORS fails, try using the image directly without fetching as blob
+      // This works if the server sends proper CORS headers
+      return imageUrl;
     }
   }
 
@@ -48,8 +61,9 @@ export class StyleBackgroundService {
       try {
         workingUrl = await this.fetchImageAsBlob(imageUrl);
       } catch (error) {
-        console.error('Failed to fetch image as blob:', error);
-        throw new Error('Failed to load image due to CORS restrictions');
+        console.error('Failed to fetch image as blob, using original URL:', error);
+        // Use the original URL as fallback
+        workingUrl = imageUrl;
       }
     }
 
@@ -62,6 +76,7 @@ export class StyleBackgroundService {
       }
 
       const img = new Image();
+      img.crossOrigin = 'anonymous'; // Enable CORS for the image
       
       img.onload = () => {
         canvas.width = img.width;
@@ -147,6 +162,7 @@ export class StyleBackgroundService {
         }
 
         const img = new Image();
+        img.crossOrigin = 'anonymous'; // Enable CORS for the image
         
         img.onload = () => {
           // Set canvas size to match image (1024x1024 for style results)
@@ -345,6 +361,7 @@ export class StyleBackgroundService {
         canvas.height = size;
 
         const img = new Image();
+        img.crossOrigin = 'anonymous'; // Enable CORS for the image
         
         img.onload = () => {
           // Apply background to preview

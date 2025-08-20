@@ -684,10 +684,12 @@ class PasswordResetToken(Base):
 
 # Style Gallery Models
 
+
 class Style(Base):
     """Style definitions table"""
+
     __tablename__ = "styles"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code = Column(String(50), unique=True, nullable=False, index=True)
     name = Column(String(100), nullable=False)
@@ -696,93 +698,98 @@ class Style(Base):
     icon = Column(String(50))
     is_active = Column(Boolean, default=True)
     display_order = Column(Integer, default=0)
-    
+
     # Pricing
     generation_cost = Column(Integer, default=2)
     hd_download_cost = Column(Integer, default=2)
-    
+
     # Metadata
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
-    templates = relationship("StyleTemplate", back_populates="style", cascade="all, delete-orphan")
+    templates = relationship(
+        "StyleTemplate", back_populates="style", cascade="all, delete-orphan"
+    )
     jobs = relationship("StyleJob", back_populates="style")
 
 
 class StyleTemplate(Base):
     """Style templates table"""
+
     __tablename__ = "style_templates"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     style_id = Column(UUID(as_uuid=True), ForeignKey("styles.id"), nullable=False)
     code = Column(String(50), nullable=False)
     name = Column(String(100), nullable=False)
     description = Column(Text)
-    
+
     # Template preview image paths (local storage)
     preview_image_path = Column(String(500))
     thumbnail_image_path = Column(String(500))
     preview_image_url = Column(String(1000))
     thumbnail_image_url = Column(String(1000))
-    
+
     # Default parameters for this template
     default_model = Column(String(100))
     default_prompt = Column(Text)
     default_parameters = Column(JSON)
-    
+
     is_active = Column(Boolean, default=True)
     display_order = Column(Integer, default=0)
     usage_count = Column(Integer, default=0)
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     style = relationship("Style", back_populates="templates")
-    
+
     # Unique constraint
     __table_args__ = (
-        UniqueConstraint('style_id', 'code', name='uq_style_template_code'),
-        Index('idx_style_template_active', 'style_id', 'is_active'),
+        UniqueConstraint("style_id", "code", name="uq_style_template_code"),
+        Index("idx_style_template_active", "style_id", "is_active"),
     )
 
 
 class AIModel(Base):
     """AI models configuration table"""
+
     __tablename__ = "ai_models"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code = Column(String(50), unique=True, nullable=False)
     model_id = Column(String(100), unique=True, nullable=False)
     name = Column(String(100), nullable=False)
     provider = Column(String(50))
-    
+
     # Model capabilities
-    task_type = Column(String(50), default='imageInference')
+    task_type = Column(String(50), default="imageInference")
     supports_styles = Column(JSON)
-    
+
     # Default parameters
     default_parameters = Column(JSON)
     parameter_schema = Column(JSON)
-    
+
     # Cost and limits
     cost_per_generation = Column(Float, default=0.0)
     max_resolution = Column(Integer, default=2048)
-    
+
     is_active = Column(Boolean, default=True)
     is_premium = Column(Boolean, default=False)
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class StyleJob(Base):
     """Style generation jobs table"""
+
     __tablename__ = "style_jobs"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    
+
     # User and status
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     status = Column(
@@ -794,95 +801,103 @@ class StyleJob(Base):
         ),
         nullable=False,
         default=JobStatus.PENDING,
-        index=True
+        index=True,
     )
-    
+
     # Style configuration
     style_id = Column(UUID(as_uuid=True), ForeignKey("styles.id"), nullable=False)
     template_id = Column(UUID(as_uuid=True), ForeignKey("style_templates.id"))
     model_id = Column(UUID(as_uuid=True), ForeignKey("ai_models.id"))
-    
+
     # Generation parameters
     custom_prompt = Column(Text)
     final_prompt = Column(Text)
     model_parameters = Column(JSON)
-    
+
     # Files
     original_filename = Column(String(255))
     original_file_key = Column(String(500))
     processed_file_key = Column(String(500))
     preview_file_key = Column(String(500))
-    
+
     # Processing details
     celery_task_id = Column(String(200))
     processing_time_ms = Column(Integer)
     api_response = Column(JSON)
     api_cost = Column(Float)
-    
+
     # Points and billing
     points_charged = Column(Integer, default=2)
     hd_downloaded = Column(Boolean, default=False)
     hd_download_points = Column(Integer, default=0)
-    
+
     # Background removal fields
     remove_background = Column(Boolean, default=True, nullable=False)
     background_removed_url = Column(Text)
     processing_steps = Column(JSON, default=list)
     current_step = Column(String(100))
     step_progress = Column(Float, default=0)
-    
+
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     started_at = Column(DateTime)
     completed_at = Column(DateTime)
-    
+
     # Error handling
     error_message = Column(Text)
     retry_count = Column(Integer, default=0)
-    
+
     # Relationships
     user = relationship("User", back_populates="style_jobs")
     style = relationship("Style", back_populates="jobs")
     template = relationship("StyleTemplate")
     model = relationship("AIModel")
-    
+
     # Indexes
     __table_args__ = (
-        Index('idx_style_job_user_status', 'user_id', 'status'),
-        Index('idx_style_job_created', 'created_at'),
+        Index("idx_style_job_user_status", "user_id", "status"),
+        Index("idx_style_job_created", "created_at"),
     )
 
 
 class StyleAnalytics(Base):
     """Analytics for style usage"""
+
     __tablename__ = "style_analytics"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    
+
     # Dimensions
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     style_id = Column(UUID(as_uuid=True), ForeignKey("styles.id"), nullable=False)
     template_id = Column(UUID(as_uuid=True), ForeignKey("style_templates.id"))
     model_id = Column(UUID(as_uuid=True), ForeignKey("ai_models.id"))
-    
+
     # Metrics
     generation_count = Column(Integer, default=0)
     hd_download_count = Column(Integer, default=0)
     total_points_spent = Column(Integer, default=0)
     total_processing_time_ms = Column(BigInteger, default=0)
-    
+
     # Time dimensions
     date = Column(Date, nullable=False)
     hour = Column(Integer)
-    
+
     # Metadata
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Unique constraint for aggregation
     __table_args__ = (
-        UniqueConstraint('user_id', 'style_id', 'template_id', 'model_id', 'date', 'hour', 
-                        name='uq_style_analytics_dimensions'),
-        Index('idx_style_analytics_date', 'date'),
-        Index('idx_style_analytics_user', 'user_id', 'date'),
+        UniqueConstraint(
+            "user_id",
+            "style_id",
+            "template_id",
+            "model_id",
+            "date",
+            "hour",
+            name="uq_style_analytics_dimensions",
+        ),
+        Index("idx_style_analytics_date", "date"),
+        Index("idx_style_analytics_user", "user_id", "date"),
     )

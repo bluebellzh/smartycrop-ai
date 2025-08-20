@@ -37,7 +37,7 @@ class PricingConfig(BaseSettings):
     extraction_cost_points: int = Field(1, env="EXTRACTION_COST_POINTS")
     style_generation_cost_points: int = Field(2, env="STYLE_GENERATION_COST_POINTS")
     style_hd_download_cost_points: int = Field(2, env="STYLE_HD_DOWNLOAD_COST_POINTS")
-    
+
     # Individual style costs (configurable per style type)
     style_one_line_cost: int = Field(2, env="STYLE_ONE_LINE_COST_POINTS")
     style_watercolor_cost: int = Field(2, env="STYLE_WATERCOLOR_COST_POINTS")

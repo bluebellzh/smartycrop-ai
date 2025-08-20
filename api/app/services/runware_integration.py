@@ -13,6 +13,7 @@ settings = get_settings()
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass
 class RunwareResult:
     success: bool
@@ -21,28 +22,29 @@ class RunwareResult:
     cost: Optional[float] = None
     metadata: Optional[dict] = None
 
+
 class RunwareIntegration:
     """Integration with Runware API for style generation"""
-    
+
     BASE_URL = settings.runware_http_url or "https://api.runware.ai/v1"
-    
+
     @classmethod
     def _encode_image(cls, image_data: bytes) -> str:
         """Convert image bytes to data URI format"""
-        base64_data = base64.b64encode(image_data).decode('utf-8')
-        
+        base64_data = base64.b64encode(image_data).decode("utf-8")
+
         # Detect image format from bytes
-        if image_data.startswith(b'\x89PNG'):
-            mime_type = 'image/png'
-        elif image_data.startswith(b'\xFF\xD8\xFF'):
-            mime_type = 'image/jpeg'
-        elif image_data.startswith(b'RIFF') and b'WEBP' in image_data[:12]:
-            mime_type = 'image/webp'
+        if image_data.startswith(b"\x89PNG"):
+            mime_type = "image/png"
+        elif image_data.startswith(b"\xFF\xD8\xFF"):
+            mime_type = "image/jpeg"
+        elif image_data.startswith(b"RIFF") and b"WEBP" in image_data[:12]:
+            mime_type = "image/webp"
         else:
-            mime_type = 'image/png'
-        
+            mime_type = "image/png"
+
         return f"data:{mime_type};base64,{base64_data}"
-    
+
     @classmethod
     def _decode_data_uri(cls, data_uri: str) -> bytes:
         """Decode data URI to bytes"""
@@ -52,37 +54,37 @@ class RunwareIntegration:
         except Exception as e:
             logger.error(f"Failed to decode data URI: {str(e)}")
             raise
-    
+
     @classmethod
     async def generate_style(
-        cls,
-        image_data: bytes,
-        model: str,
-        prompt: str,
-        **params
+        cls, image_data: bytes, model: str, prompt: str, **params
     ) -> RunwareResult:
         """Generate style using Runware API (async)"""
-        
+
         try:
             if not settings.RUNWARE_API_KEY:
-                return RunwareResult(success=False, error="Runware API key not configured")
-            
+                return RunwareResult(
+                    success=False, error="Runware API key not configured"
+                )
+
             # Convert image to base64
             image_base64 = cls._encode_image(image_data)
-            
+
             # Prepare payload
-            payload = [{
-                "taskType": "imageInference",
-                "taskUUID": str(uuid.uuid4()),
-                "model": model,
-                "positivePrompt": prompt,
-                "referenceImages": [image_base64],
-                "includeCost": True,
-                "numberResults": 1,
-                "outputType": ["dataURI", "URL"],
-                **params
-            }]
-            
+            payload = [
+                {
+                    "taskType": "imageInference",
+                    "taskUUID": str(uuid.uuid4()),
+                    "model": model,
+                    "positivePrompt": prompt,
+                    "referenceImages": [image_base64],
+                    "includeCost": True,
+                    "numberResults": 1,
+                    "outputType": ["dataURI", "URL"],
+                    **params,
+                }
+            ]
+
             # Make API call
             async with httpx.AsyncClient(timeout=60) as client:
                 response = await client.post(
@@ -90,14 +92,16 @@ class RunwareIntegration:
                     json=payload,
                     headers={
                         "Authorization": f"Bearer {settings.RUNWARE_API_KEY}",
-                        "Content-Type": "application/json"
-                    }
+                        "Content-Type": "application/json",
+                    },
                 )
-                
+
                 if response.status_code == 200:
                     data = response.json()
-                    result = data[0] if isinstance(data, list) else data.get("data", [])[0]
-                    
+                    result = (
+                        data[0] if isinstance(data, list) else data.get("data", [])[0]
+                    )
+
                     # Extract image URL
                     image_url = result.get("imageURL") or result.get("outputImageURL")
                     if image_url:
@@ -107,9 +111,9 @@ class RunwareIntegration:
                             success=True,
                             image_data=image_response.content,
                             cost=result.get("cost", 0),
-                            metadata=result
+                            metadata=result,
                         )
-                    
+
                     # Try base64 fallback
                     image_data_uri = result.get("imageDataURI")
                     if image_data_uri:
@@ -118,85 +122,91 @@ class RunwareIntegration:
                             success=True,
                             image_data=image_bytes,
                             cost=result.get("cost", 0),
-                            metadata=result
+                            metadata=result,
                         )
-                    
+
                     return RunwareResult(success=False, error="No image in response")
                 else:
                     error_msg = f"API error: {response.status_code} - {response.text}"
                     logger.error(error_msg)
                     return RunwareResult(success=False, error=error_msg)
-                    
+
         except Exception as e:
             logger.error(f"Runware API error: {str(e)}")
             return RunwareResult(success=False, error=str(e))
-    
+
     @classmethod
     def generate_style_sync(
-        cls,
-        image_data: bytes,
-        model: str,
-        prompt: str,
-        **params
+        cls, image_data: bytes, model: str, prompt: str, **params
     ) -> RunwareResult:
         """Generate style using Runware API (sync version for workers) with connection pooling"""
         from app.core.http_pool import http_pool
-        
-        logger.debug(f"Starting generate_style_sync - Model: {model}, Image size: {len(image_data)} bytes")
-        
+
+        logger.debug(
+            f"Starting generate_style_sync - Model: {model}, Image size: {len(image_data)} bytes"
+        )
+
         try:
             if not settings.RUNWARE_API_KEY:
                 logger.error("Runware API key not configured")
-                return RunwareResult(success=False, error="Runware API key not configured")
-            
+                return RunwareResult(
+                    success=False, error="Runware API key not configured"
+                )
+
             # Convert image to base64
             image_base64 = cls._encode_image(image_data)
             logger.debug(f"Encoded image to base64, length: {len(image_base64)} chars")
-            
+
             # Prepare payload
             task_uuid = str(uuid.uuid4())
-            payload = [{
-                "taskType": "imageInference",
-                "taskUUID": task_uuid,
-                "model": model,
-                "positivePrompt": prompt,
-                "referenceImages": [image_base64],
-                "includeCost": True,
-                "numberResults": 1,
-                "outputType": ["dataURI", "URL"],
-                **params
-            }]
-            
+            payload = [
+                {
+                    "taskType": "imageInference",
+                    "taskUUID": task_uuid,
+                    "model": model,
+                    "positivePrompt": prompt,
+                    "referenceImages": [image_base64],
+                    "includeCost": True,
+                    "numberResults": 1,
+                    "outputType": ["dataURI", "URL"],
+                    **params,
+                }
+            ]
+
             logger.debug(f"Prepared payload for task {task_uuid}")
-            
+
             # Make synchronous API call with connection pooling
             api_url = f"{cls.BASE_URL}/tasks"
             logger.info(f"Making API call to {api_url} with connection pooling")
-            
+
             client = http_pool.get_sync_client()
             response = client.post(
                 api_url,
                 json=payload,
                 headers={
                     "Authorization": f"Bearer {settings.RUNWARE_API_KEY}",
-                    "Content-Type": "application/json"
-                }
+                    "Content-Type": "application/json",
+                },
             )
-            
+
             logger.info(f"API response status: {response.status_code}")
-            
+
             if response.status_code == 200:
                 data = response.json()
                 logger.info(f"API response data structure: {type(data)}")
                 if isinstance(data, dict):
                     logger.info(f"Response keys: {list(data.keys())}")
-                
+
                 result = data[0] if isinstance(data, list) else data.get("data", [])[0]
-                logger.info(f"Result keys: {list(result.keys()) if result else 'No result'}")
-                
+                logger.info(
+                    f"Result keys: {list(result.keys()) if result else 'No result'}"
+                )
+
                 # Extract image URL
                 image_url = result.get("imageURL") or result.get("outputImageURL")
-                logger.info(f"Found image URL: {image_url[:100] if image_url else 'None'}")
+                logger.info(
+                    f"Found image URL: {image_url[:100] if image_url else 'None'}"
+                )
                 if image_url:
                     # Download the image
                     logger.info(f"Downloading image from URL")
@@ -205,9 +215,9 @@ class RunwareIntegration:
                         success=True,
                         image_data=image_response.content,
                         cost=result.get("cost", 0),
-                        metadata=result
+                        metadata=result,
                     )
-                
+
                 # Try base64 fallback
                 image_data_uri = result.get("imageDataURI")
                 if image_data_uri:
@@ -216,46 +226,43 @@ class RunwareIntegration:
                         success=True,
                         image_data=image_bytes,
                         cost=result.get("cost", 0),
-                        metadata=result
+                        metadata=result,
                     )
-                
+
                 return RunwareResult(success=False, error="No image in response")
             else:
                 error_msg = f"API error: {response.status_code} - {response.text}"
                 logger.error(error_msg)
                 return RunwareResult(success=False, error=error_msg)
-                    
+
         except Exception as e:
             logger.error(f"Runware API error: {str(e)}")
             return RunwareResult(success=False, error=str(e))
-    
+
     @classmethod
     async def test_connection(cls) -> tuple[bool, str]:
         """Test connection to Runware API"""
         try:
             if not settings.RUNWARE_API_KEY:
                 return False, "Runware API key not configured"
-            
+
             # Simple ping test
-            payload = [{
-                "taskType": "ping",
-                "taskUUID": str(uuid.uuid4())
-            }]
-            
+            payload = [{"taskType": "ping", "taskUUID": str(uuid.uuid4())}]
+
             async with httpx.AsyncClient(timeout=10) as client:
                 response = await client.post(
                     cls.BASE_URL,
                     json=payload,
                     headers={
                         "Authorization": f"Bearer {settings.RUNWARE_API_KEY}",
-                        "Content-Type": "application/json"
-                    }
+                        "Content-Type": "application/json",
+                    },
                 )
-                
+
                 if response.status_code == 200:
                     return True, "Connection successful"
                 else:
                     return False, f"Connection failed: {response.status_code}"
-                    
+
         except Exception as e:
             return False, f"Connection test failed: {str(e)}"

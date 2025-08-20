@@ -107,10 +107,10 @@ class Settings(BaseSettings):
 
     # Job Processing
     max_image_size_mb: int = 50
-    
+
     # Runware API
     RUNWARE_API_KEY: Optional[str] = None
-    
+
     # Style Generation
     STYLE_GENERATION_COST: int = 2
     STYLE_HD_DOWNLOAD_COST: int = 2

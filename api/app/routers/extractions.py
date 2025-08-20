@@ -1,7 +1,17 @@
 """
 Icon extraction endpoints
 """
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, BackgroundTasks, Form, Request, Response
+from fastapi import (
+    APIRouter,
+    HTTPException,
+    Depends,
+    UploadFile,
+    File,
+    BackgroundTasks,
+    Form,
+    Request,
+    Response,
+)
 from fastapi.responses import StreamingResponse
 from typing import Optional
 import structlog
@@ -22,9 +32,16 @@ from app.models.schemas import (
     GridSpecification,
     CustomGridLines,
 )
-from app.models.database import ProcessingStep as ProcessingStepEnum, JobStatus as JobStatusDB
+from app.models.database import (
+    ProcessingStep as ProcessingStepEnum,
+    JobStatus as JobStatusDB,
+)
 from app.core.auth import get_current_api_key, get_current_user
-from app.core.auth_optional import get_optional_api_key, get_api_key_id_or_anonymous, get_optional_current_user
+from app.core.auth_optional import (
+    get_optional_api_key,
+    get_api_key_id_or_anonymous,
+    get_optional_current_user,
+)
 from app.core.dependencies import get_db, get_redis
 from app.services.extraction import ExtractionService
 from app.services.storage import StorageService, get_storage_service
@@ -67,7 +84,7 @@ async def create_extraction(
     This endpoint accepts multipart form data with an image file and optional parameters.
     The extraction is processed asynchronously, and you can poll the status endpoint
     or provide a webhook URL for completion notification.
-    
+
     Modes:
     - icon: Extract icons from grid layouts
     - portrait: Remove background from portraits (internally mapped to portrait_removal)
@@ -78,16 +95,16 @@ async def create_extraction(
         is_authenticated = bool(current_user)
         will_watermark = False
         anon_id = None
-        
+
         # Check authentication status and handle anonymous users
         if not is_authenticated:
             # Initialize anonymous tracker
             anonymous_tracker = AnonymousUserTracker(redis)
             anon_id = await anonymous_tracker.get_user_identifier(request, response)
-            
+
             # Check anonymous usage limit
             can_use, usage_count = await anonymous_tracker.check_usage_limit(anon_id)
-            
+
             if not can_use:
                 raise HTTPException(
                     status_code=429,
@@ -96,25 +113,25 @@ async def create_extraction(
                         "message": f"You've used all {settings.anonymous_free_limit} free watermarked extractions. Sign up for {settings.signup_bonus_credits} free credits!",
                         "usage": usage_count,
                         "limit": settings.anonymous_free_limit,
-                        "signup_bonus": settings.signup_bonus_credits
-                    }
+                        "signup_bonus": settings.signup_bonus_credits,
+                    },
                 )
-            
+
             will_watermark = True
             logger.info(
                 "Anonymous extraction request",
                 anon_id=anon_id,
                 usage_count=usage_count,
-                will_watermark=will_watermark
+                will_watermark=will_watermark,
             )
         else:
             # Check authenticated user points
             if current_user.points_balance < 1:
                 raise HTTPException(
                     status_code=402,
-                    detail="Insufficient points. Please purchase more points to continue."
+                    detail="Insufficient points. Please purchase more points to continue.",
                 )
-        
+
         # Log incoming request details
         logger.info(
             "Extraction request received",
@@ -126,7 +143,7 @@ async def create_extraction(
             file_type=file.content_type if file else None,
             file_size=file.size if file else None,
             mode=mode,
-            api_key_id=api_key_id
+            api_key_id=api_key_id,
         )
         # Validate file
         if not file.content_type.startswith("image/"):
@@ -152,7 +169,9 @@ async def create_extraction(
                 if grid_rows and grid_cols:
                     grid_spec.update({"rows": grid_rows, "cols": grid_cols})
             except json.JSONDecodeError:
-                raise HTTPException(status_code=400, detail="Invalid custom grid lines format")
+                raise HTTPException(
+                    status_code=400, detail="Invalid custom grid lines format"
+                )
         elif grid_rows and grid_cols:
             grid_spec = {"rows": grid_rows, "cols": grid_cols}
 
@@ -164,40 +183,40 @@ async def create_extraction(
             image_url=None,
             image_key=file_key,
             grid_spec=grid_spec,
-            export_formats=[fmt.strip() for fmt in export_formats.split(",")] if export_formats else ["png"],
+            export_formats=[fmt.strip() for fmt in export_formats.split(",")]
+            if export_formats
+            else ["png"],
             webhook_url=webhook_url,
             metadata={
                 "mode": mode,
                 "is_anonymous": not is_authenticated,
                 "will_watermark": will_watermark,
-                "anon_id": anon_id
+                "anon_id": anon_id,
             },
             processing_step=ProcessingStepEnum.SINGLE,
             background_config=None,  # Background config handled separately in two-phase process
-            is_watermarked=will_watermark
+            is_watermarked=will_watermark,
         )
-        
+
         # Increment usage for anonymous users after job creation
         if not is_authenticated and anon_id:
             await anonymous_tracker.increment_usage(anon_id)
             remaining = await anonymous_tracker.get_remaining_uses(anon_id)
             logger.info(
-                "Anonymous usage incremented",
-                anon_id=anon_id,
-                remaining_uses=remaining
+                "Anonymous usage incremented", anon_id=anon_id, remaining_uses=remaining
             )
 
         # Queue for processing
         background_tasks.add_task(extraction_service.queue_job, job_id=str(job.id))
 
         logger.info(
-            "Extraction job created", 
-            job_id=str(job.id), 
+            "Extraction job created",
+            job_id=str(job.id),
             api_key_id=api_key_id,
             user_id=str(current_user.id) if current_user else None,
             anon_id=anon_id,
             will_deduct_points=is_authenticated,
-            will_watermark=will_watermark
+            will_watermark=will_watermark,
         )
 
         return JobResponse(
@@ -213,16 +232,28 @@ async def create_extraction(
         raise HTTPException(status_code=400, detail=str(e))
     except HTTPException as e:
         # Re-raise HTTP exceptions as-is
-        logger.error("HTTPException in extraction", status_code=e.status_code, detail=e.detail)
+        logger.error(
+            "HTTPException in extraction", status_code=e.status_code, detail=e.detail
+        )
         raise
     except Exception as e:
-        logger.error("Failed to create extraction job", error=str(e), exc_info=True, error_type=type(e).__name__)
+        logger.error(
+            "Failed to create extraction job",
+            error=str(e),
+            exc_info=True,
+            error_type=type(e).__name__,
+        )
         # Return more detailed error in development
         import os
+
         if os.getenv("DEBUG", "false").lower() == "true":
-            raise HTTPException(status_code=500, detail=f"Failed to create extraction job: {str(e)}")
+            raise HTTPException(
+                status_code=500, detail=f"Failed to create extraction job: {str(e)}"
+            )
         else:
-            raise HTTPException(status_code=500, detail="Failed to create extraction job")
+            raise HTTPException(
+                status_code=500, detail="Failed to create extraction job"
+            )
 
 
 @router.post("/upload-legacy", response_model=JobResponse, deprecated=True)

@@ -115,10 +115,11 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 # CORS middleware (runs last, handles OPTIONS)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=False,  # Using Bearer tokens, not cookies
+    allow_origins=["*"],  # Allow all origins for development
+    allow_credentials=True,  # Allow credentials for authenticated requests
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"],  # Expose all headers to the client
 )
 
 # Include routers
