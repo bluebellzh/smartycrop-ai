@@ -31,8 +31,10 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
-      - ./redis/redis.dev.conf:/usr/local/etc/redis/redis.conf:ro
+      - ./redis/redis.optimized.conf:/usr/local/etc/redis/redis.conf:ro
     command: redis-server /usr/local/etc/redis/redis.conf
+    sysctls:
+      - net.core.somaxconn=1024
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -77,6 +79,11 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
+      CACHE_REDIS_URL: redis://redis:6379/3
+      
+      # Redis Pool Settings
+      REDIS_POOL_SIZE: "20"
+      REDIS_MAX_CONNECTIONS: "50"
       
       # Storage (Local)
       STORAGE_BACKEND: local
@@ -85,9 +92,22 @@ services:
       
       # App settings
       DEBUG: "true"
+      ENVIRONMENT: development
       SECRET_KEY: dev-secret-key-change-in-production
       LOG_LEVEL: DEBUG
       LOG_FORMAT: text
+      
+      # Database Pool Settings
+      DATABASE_POOL_SIZE: "10"
+      DATABASE_MAX_OVERFLOW: "20"
+      DATABASE_POOL_PRE_PING: "true"
+      DATABASE_POOL_RECYCLE: "3600"
+      
+      # HTTP Client Pool Settings
+      HTTP_POOL_MAX_CONNECTIONS: "20"
+      HTTP_POOL_MAX_KEEPALIVE: "10"
+      HTTP_POOL_KEEPALIVE_EXPIRY: "30"
+      HTTP2_ENABLED: "true"
       
       # JWT Settings
       ACCESS_TOKEN_EXPIRE_MINUTES: "120"
@@ -133,6 +153,8 @@ services:
       
       # Runware AI Configuration
       RUNWARE_API_KEY: ${RUNWARE_API_KEY:-}
+      RUNWARE_HTTP_URL: ${RUNWARE_HTTP_URL:-https://api.runware.ai/v1}
+      RUNWARE_WS_URL: ${RUNWARE_WS_URL:-wss://api.runware.ai/v1}
       ENABLE_RUNWARE_PORTRAIT: ${ENABLE_RUNWARE_PORTRAIT:-false}
       RUNWARE_MODEL: ${RUNWARE_MODEL:-runware:110@1}
       RUNWARE_COST_LIMIT_PER_DAY: ${RUNWARE_COST_LIMIT_PER_DAY:-10.0}
@@ -188,6 +210,11 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
+      CACHE_REDIS_URL: redis://redis:6379/3
+      
+      # Redis Pool Settings
+      REDIS_POOL_SIZE: "20"
+      REDIS_MAX_CONNECTIONS: "50"
       
       # Storage (Local)
       STORAGE_BACKEND: local
@@ -196,14 +223,44 @@ services:
       
       # App settings
       DEBUG: "true"
+      ENVIRONMENT: development
       SECRET_KEY: dev-secret-key-change-in-production
       LOG_LEVEL: DEBUG
       LOG_FORMAT: text
       
+      # Celery Optimizations
+      CELERY_WORKER_CONCURRENCY: "2"
+      CELERY_WORKER_PREFETCH_MULTIPLIER: "4"
+      CELERY_TASK_SOFT_TIME_LIMIT: "120"
+      CELERY_TASK_TIME_LIMIT: "180"
+      CELERY_TASK_ACKS_LATE: "true"
+      CELERY_WORKER_MAX_TASKS_PER_CHILD: "1000"
+      CELERY_WORKER_MAX_MEMORY_PER_CHILD: "200000"
+      CELERY_RESULT_EXPIRES: "3600"
+      
+      # Circuit Breaker Settings
+      CIRCUIT_BREAKER_FAILURE_THRESHOLD: "3"
+      CIRCUIT_BREAKER_RECOVERY_TIMEOUT: "30"
+      CIRCUIT_BREAKER_SUCCESS_THRESHOLD: "2"
+      
+      # Database Pool Settings
+      DATABASE_POOL_SIZE: "10"
+      DATABASE_MAX_OVERFLOW: "20"
+      DATABASE_POOL_PRE_PING: "true"
+      DATABASE_POOL_RECYCLE: "3600"
+      
+      # HTTP Client Pool Settings
+      HTTP_POOL_MAX_CONNECTIONS: "20"
+      HTTP_POOL_MAX_KEEPALIVE: "10"
+      HTTP_POOL_KEEPALIVE_EXPIRY: "30"
+      HTTP2_ENABLED: "true"
+      
       # Runware AI (for portrait mode)
       ENABLE_RUNWARE_PORTRAIT: "true"
       RUNWARE_API_KEY: ${RUNWARE_API_KEY}
+      RUNWARE_HTTP_URL: ${RUNWARE_HTTP_URL:-https://api.runware.ai/v1}
       RUNWARE_MODEL: "runware:110@1"
+      RUNWARE_COST_LIMIT_PER_DAY: ${RUNWARE_COST_LIMIT_PER_DAY:-10.0}
       
       # Cleanup Configuration
       JOB_RETENTION_DAYS: "7"
@@ -225,8 +282,17 @@ services:
       sh -c "
       echo 'Waiting for services...';
       sleep 15;
-      echo 'Starting Celery worker...';
-      celery -A worker.celery_app worker --loglevel=info --concurrency=2
+      echo 'Starting Celery worker with optimizations...';
+      celery -A worker.celery_app worker \
+        --loglevel=info \
+        --concurrency=${CELERY_WORKER_CONCURRENCY:-2} \
+        --prefetch-multiplier=4 \
+        --max-tasks-per-child=1000 \
+        --max-memory-per-child=200000 \
+        --time-limit=180 \
+        --soft-time-limit=120 \
+        -Q celery,extraction,style_generation,webhook,cleanup \
+        -O fair
       "
     healthcheck:
       test: ["CMD-SHELL", "celery -A worker.celery_app inspect ping -d celery@$(hostname) | grep -q 'OK'"]
@@ -248,6 +314,11 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
+      CACHE_REDIS_URL: redis://redis:6379/3
+      
+      # Redis Pool Settings
+      REDIS_POOL_SIZE: "20"
+      REDIS_MAX_CONNECTIONS: "50"
       
       # App settings
       DEBUG: "true"

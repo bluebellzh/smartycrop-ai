@@ -9,6 +9,16 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-YOUR_DATABASE_PASSWORD_HASH}
       TZ: America/New_York
       PGTZ: America/New_York
+      # PostgreSQL Performance Tuning
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --data-checksums"
+      POSTGRES_MAX_CONNECTIONS: "200"
+      POSTGRES_SHARED_BUFFERS: "256MB"
+      POSTGRES_EFFECTIVE_CACHE_SIZE: "1GB"
+      POSTGRES_MAINTENANCE_WORK_MEM: "64MB"
+      POSTGRES_CHECKPOINT_COMPLETION_TARGET: "0.9"
+      POSTGRES_WAL_BUFFERS: "16MB"
+      POSTGRES_DEFAULT_STATISTICS_TARGET: "100"
+      POSTGRES_RANDOM_PAGE_COST: "1.1"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql
@@ -28,8 +38,10 @@ services:
     # NO PUBLIC PORT EXPOSURE - Only accessible within Docker network
     volumes:
       - redis_data:/data
-      - ./redis/redis.prod.conf:/usr/local/etc/redis/redis.conf:ro
+      - ./redis/redis.optimized.conf:/usr/local/etc/redis/redis.conf:ro
     command: redis-server /usr/local/etc/redis/redis.conf --requirepass ${REDIS_PASSWORD:-changeme}
+    sysctls:
+      - net.core.somaxconn=1024
     healthcheck:
       test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD:-changeme}", "ping"]
       interval: 5s
@@ -57,6 +69,11 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
       CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/1
       CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/2
+      CACHE_REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/3
+      
+      # Redis Pool Settings
+      REDIS_POOL_SIZE: "20"
+      REDIS_MAX_CONNECTIONS: "50"
       
       # Storage
       STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
@@ -71,11 +88,24 @@ services:
       
       # App settings
       DEBUG: ${DEBUG:-false}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
       SECRET_KEY: ${SECRET_KEY:-change_this_secret_key_for_production}
       API_BASE_URL: ${API_BASE_URL:-https://www.smartycrop.com/api/v1}
       FRONTEND_URL: ${FRONTEND_URL:-https://www.smartycrop.com}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       LOG_FORMAT: ${LOG_FORMAT:-json}
+      
+      # Database Pool Settings
+      DATABASE_POOL_SIZE: "20"
+      DATABASE_MAX_OVERFLOW: "40"
+      DATABASE_POOL_PRE_PING: "true"
+      DATABASE_POOL_RECYCLE: "3600"
+      
+      # HTTP Client Pool Settings
+      HTTP_POOL_MAX_CONNECTIONS: "20"
+      HTTP_POOL_MAX_KEEPALIVE: "10"
+      HTTP_POOL_KEEPALIVE_EXPIRY: "30"
+      HTTP2_ENABLED: "true"
       
       # JWT Settings
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
@@ -119,9 +149,16 @@ services:
       
       # AI Services
       RUNWARE_API_KEY: ${RUNWARE_API_KEY}
+      RUNWARE_HTTP_URL: ${RUNWARE_HTTP_URL:-https://api.runware.ai/v1}
+      RUNWARE_WS_URL: ${RUNWARE_WS_URL:-wss://api.runware.ai/v1}
       ENABLE_RUNWARE_PORTRAIT: ${ENABLE_RUNWARE_PORTRAIT:-true}
       RUNWARE_MODEL: ${RUNWARE_MODEL:-runware:110@1}
       RUNWARE_COST_LIMIT_PER_DAY: ${RUNWARE_COST_LIMIT_PER_DAY:-999}
+      
+      # Circuit Breaker Settings
+      CIRCUIT_BREAKER_FAILURE_THRESHOLD: "3"
+      CIRCUIT_BREAKER_RECOVERY_TIMEOUT: "30"
+      CIRCUIT_BREAKER_SUCCESS_THRESHOLD: "2"
       
       # Cleanup Configuration
       JOB_RETENTION_DAYS: ${JOB_RETENTION_DAYS:-7}
@@ -166,7 +203,20 @@ services:
       - seccomp:unconfined
     env_file:
       - .env.production
-    command: /app/worker_entrypoint.sh
+    command: >
+      sh -c "
+      echo 'Starting optimized Celery worker...';
+      celery -A worker.celery_app worker \
+        --loglevel=${LOG_LEVEL:-warning} \
+        --concurrency=${CELERY_WORKER_CONCURRENCY:-4} \
+        --prefetch-multiplier=4 \
+        --max-tasks-per-child=1000 \
+        --max-memory-per-child=200000 \
+        --time-limit=180 \
+        --soft-time-limit=120 \
+        -Q celery,extraction,style_generation,webhook,cleanup \
+        -O fair
+      "
     environment:
       # Force Runware to be enabled
       ENABLE_RUNWARE_PORTRAIT: "true"
@@ -177,6 +227,11 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
       CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/1
       CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/2
+      CACHE_REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/3
+      
+      # Redis Pool Settings
+      REDIS_POOL_SIZE: "20"
+      REDIS_MAX_CONNECTIONS: "50"
       
       # Storage
       STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
@@ -191,14 +246,45 @@ services:
       
       # App settings
       DEBUG: ${DEBUG:-false}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
       SECRET_KEY: ${SECRET_KEY:-change_this_secret_key_for_production}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_LEVEL: ${LOG_LEVEL:-WARNING}
       LOG_FORMAT: ${LOG_FORMAT:-json}
+      
+      # Celery Optimizations
+      CELERY_WORKER_CONCURRENCY: ${CELERY_WORKER_CONCURRENCY:-4}
+      CELERY_WORKER_PREFETCH_MULTIPLIER: "4"
+      CELERY_TASK_SOFT_TIME_LIMIT: "120"
+      CELERY_TASK_TIME_LIMIT: "180"
+      CELERY_TASK_ACKS_LATE: "true"
+      CELERY_WORKER_MAX_TASKS_PER_CHILD: "1000"
+      CELERY_WORKER_MAX_MEMORY_PER_CHILD: "200000"
+      CELERY_RESULT_EXPIRES: "3600"
+      CELERY_TASK_COMPRESSION: "gzip"
+      
+      # Circuit Breaker Settings
+      CIRCUIT_BREAKER_FAILURE_THRESHOLD: "3"
+      CIRCUIT_BREAKER_RECOVERY_TIMEOUT: "30"
+      CIRCUIT_BREAKER_SUCCESS_THRESHOLD: "2"
+      
+      # Database Pool Settings
+      DATABASE_POOL_SIZE: "20"
+      DATABASE_MAX_OVERFLOW: "40"
+      DATABASE_POOL_PRE_PING: "true"
+      DATABASE_POOL_RECYCLE: "3600"
+      
+      # HTTP Client Pool Settings
+      HTTP_POOL_MAX_CONNECTIONS: "20"
+      HTTP_POOL_MAX_KEEPALIVE: "10"
+      HTTP_POOL_KEEPALIVE_EXPIRY: "30"
+      HTTP2_ENABLED: "true"
       
       # AI Services
       ENABLE_AI_MODELS: ${ENABLE_AI_MODELS:-true}
       RUNWARE_API_KEY: ${RUNWARE_API_KEY}
+      RUNWARE_HTTP_URL: ${RUNWARE_HTTP_URL:-https://api.runware.ai/v1}
       RUNWARE_MODEL: ${RUNWARE_MODEL:-runware:110@1}
+      RUNWARE_COST_LIMIT_PER_DAY: ${RUNWARE_COST_LIMIT_PER_DAY:-999}
       
       # Celery specific
       C_FORCE_ROOT: "true"
@@ -237,6 +323,11 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
       CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/1
       CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/2
+      CACHE_REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/3
+      
+      # Redis Pool Settings
+      REDIS_POOL_SIZE: "20"
+      REDIS_MAX_CONNECTIONS: "50"
       
       # App settings
       DEBUG: ${DEBUG:-false}
@@ -275,6 +366,11 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
       CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/1
       CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/2
+      CACHE_REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/3
+      
+      # Redis Pool Settings
+      REDIS_POOL_SIZE: "20"
+      REDIS_MAX_CONNECTIONS: "50"
       
       # Flower settings
       FLOWER_PORT: 5555

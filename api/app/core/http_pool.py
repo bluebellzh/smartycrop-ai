@@ -54,7 +54,7 @@ class HTTPClientPool:
                     keepalive_expiry=30.0
                 ),
                 follow_redirects=True,
-                http2=True
+                http2=True  # Enable HTTP/2 for better performance
             )
             logger.info("Created async HTTP client with connection pooling")
         return self._async_client

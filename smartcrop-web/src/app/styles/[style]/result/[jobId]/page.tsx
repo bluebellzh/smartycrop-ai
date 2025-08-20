@@ -282,6 +282,7 @@ export default function StyleResultPage() {
                           alt="Original"
                           fill
                           className="object-cover"
+                          unoptimized
                         />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center">
@@ -305,6 +306,7 @@ export default function StyleResultPage() {
                         alt="Styled Result"
                         fill
                         className="object-cover"
+                        unoptimized
                       />
                     ) : (
                       <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br ${info.gradient} opacity-20`}>
