@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, RefreshCw, ChevronLeft, Sparkles } from "lucide-react";
+import { Download, RefreshCw, ChevronLeft, Sparkles, Palette } from "lucide-react";
 import { motion } from "framer-motion";
 import { ImageIcon } from "lucide-react"
 import Image from "next/image";
@@ -12,6 +12,9 @@ import { PointsIcon } from "@/components/ui/points-icon";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient, type StyleJob } from "@/lib/api";
 import { UserMenu } from "@/components/shared/UserMenu";
+import { StyleBackgroundSelector, type BackgroundOption } from "@/components/styles/StyleBackgroundSelector";
+import { StyleBackgroundService } from "@/lib/styleBackgroundService";
+import { toast } from "@/lib/toast";
 
 const styleInfo: Record<string, { name: string; gradient: string; hdCost: number }> = {
   "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", hdCost: 2 },
@@ -31,6 +34,9 @@ export default function StyleResultPage() {
   const [jobStatus, setJobStatus] = useState<StyleJob | null>(null);
   const [showComparison, setShowComparison] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [backgroundOption, setBackgroundOption] = useState<BackgroundOption>({ type: 'transparent' });
+  const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null);
+  const [showBackgroundPanel, setShowBackgroundPanel] = useState(false);
 
   const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", hdCost: 2 };
 
@@ -73,16 +79,47 @@ export default function StyleResultPage() {
     };
   }, [jobId]);
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (jobStatus?.result_url) {
-      // Simple download without points deduction
-      const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
-      const link = document.createElement('a');
-      link.href = fullUrl;
-      link.download = `styled_result_${jobId}.png`;
-      link.click();
+      try {
+        const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
+        
+        // If background is applied, download with background
+        if (backgroundOption.type !== 'transparent') {
+          await StyleBackgroundService.downloadWithBackground(
+            processedImageUrl || fullUrl,
+            backgroundOption,
+            `${style}_styled_with_background_${jobId}.png`
+          );
+        } else {
+          // Simple download without background
+          const link = document.createElement('a');
+          link.href = fullUrl;
+          link.download = `${style}_styled_${jobId}.png`;
+          link.click();
+        }
+      } catch (err) {
+        console.error('Download failed:', err);
+        toast.error('Failed to download image');
+      }
     }
   };
+
+  // Apply background when option changes
+  useEffect(() => {
+    if (jobStatus?.result_url && backgroundOption.type !== 'transparent') {
+      const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
+      
+      StyleBackgroundService.applyBackground(fullUrl, backgroundOption)
+        .then(url => setProcessedImageUrl(url))
+        .catch(err => {
+          console.error('Failed to apply background:', err);
+          toast.error('Failed to apply background');
+        });
+    } else {
+      setProcessedImageUrl(null);
+    }
+  }, [backgroundOption, jobStatus?.result_url]);
 
   const _handleShare = () => {
     if (navigator.share) {
@@ -302,11 +339,12 @@ export default function StyleResultPage() {
                   <div className="relative aspect-square bg-gray-100 dark:bg-gray-800">
                     {jobStatus?.result_url ? (
                       <Image
-                        src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
+                        src={processedImageUrl || `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
                         alt="Styled Result"
                         fill
                         className="object-cover"
                         unoptimized
+                        key={processedImageUrl || jobStatus.result_url}
                       />
                     ) : (
                       <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br ${info.gradient} opacity-20`}>
@@ -319,6 +357,33 @@ export default function StyleResultPage() {
             </CardContent>
           </Card>
 
+          {/* Background Customization Panel */}
+          <div className="mb-8">
+            <Button
+              onClick={() => setShowBackgroundPanel(!showBackgroundPanel)}
+              variant="outline"
+              className="mb-4"
+            >
+              <Palette className="mr-2 h-4 w-4" />
+              {showBackgroundPanel ? 'Hide' : 'Customize'} Background
+            </Button>
+            
+            {showBackgroundPanel && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                <StyleBackgroundSelector
+                  onBackgroundChange={setBackgroundOption}
+                  currentBackground={backgroundOption}
+                  styleType={style as 'one-line' | 'watercolor' | 'oil-painting'}
+                />
+              </motion.div>
+            )}
+          </div>
+
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
@@ -327,7 +392,7 @@ export default function StyleResultPage() {
               className="bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
             >
               <Download className="mr-2" />
-              Download
+              Download {backgroundOption.type !== 'transparent' ? 'with Background' : ''}
             </Button>
             
             {/* Share button - to be implemented later */}

@@ -247,6 +247,7 @@ export interface Style {
   description?: string
   gradient?: string
   icon?: string
+  preview_image_url?: string
   generation_cost: number
   hd_download_cost: number
   is_active: boolean
