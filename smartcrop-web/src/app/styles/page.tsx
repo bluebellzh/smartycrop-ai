@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Palette, Brush, ArrowLeft } from "lucide-react";
@@ -10,6 +11,23 @@ import { apiClient, type Style } from "@/lib/api";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { PointsIcon } from "@/components/ui/points-icon";
 import { toast } from "@/lib/toast";
+
+// Sample images for each style (replace with actual images)
+const getStyleSampleImage = (code: string) => {
+  switch (code) {
+    case "one-line":
+      // Replace with actual one-line art sample
+      return "/images/style-samples/one-line-sample.jpg";
+    case "watercolor":
+      // Replace with actual watercolor sample
+      return "/images/style-samples/watercolor-sample.jpg";
+    case "oil-painting":
+      // Replace with actual oil painting sample
+      return "/images/style-samples/oil-painting-sample.jpg";
+    default:
+      return "/images/portrait-after.webp";
+  }
+};
 
 // Default icon mapping for styles
 const getStyleIcon = (code: string) => {
@@ -153,9 +171,51 @@ export default function StylesPage() {
                   }`} />
                   
                   <CardContent className="p-0">
-                    {/* Preview Image */}
-                    <div className="relative h-64 bg-gray-200 dark:bg-gray-700 overflow-hidden">
-                      <div className="absolute inset-0 flex items-center justify-center">
+                    {/* Preview Image - Square aspect ratio for 1024x1024 */}
+                    <div className="relative aspect-square bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 overflow-hidden group">
+                      {/* Sample Image */}
+                      <div className="absolute inset-0">
+                        <Image
+                          src={style.preview_image_url || getStyleSampleImage(style.code)}
+                          alt={`${style.name} sample`}
+                          fill
+                          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                          className="object-contain bg-white dark:bg-gray-900 transition-transform duration-700 group-hover:scale-105"
+                          quality={90}
+                          onError={(e) => {
+                            // Fallback to gradient with icon if image fails to load
+                            const target = e.target as HTMLImageElement;
+                            target.style.display = 'none';
+                          }}
+                        />
+                      </div>
+                      
+                      {/* Overlay gradient on hover */}
+                      <div className={`absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
+                      
+                      {/* Style badge */}
+                      <div className="absolute top-4 left-4 z-10">
+                        <div className={`bg-gradient-to-r ${getStyleGradient(style.code)} text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg`}>
+                          {style.name}
+                        </div>
+                      </div>
+                      
+                      {/* Floating icon on hover */}
+                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                        <motion.div
+                          initial={{ scale: 0.8, opacity: 0 }}
+                          whileHover={{ scale: 1.2 }}
+                          animate={hoveredCategory === style.code ? { scale: 1, opacity: 1 } : { scale: 0.8, opacity: 0 }}
+                          className="p-4 rounded-full bg-white/90 backdrop-blur-sm shadow-2xl"
+                        >
+                          <div className={`bg-gradient-to-r ${getStyleGradient(style.code)} bg-clip-text text-transparent`}>
+                            {style.icon || getStyleIcon(style.code)}
+                          </div>
+                        </motion.div>
+                      </div>
+                      
+                      {/* Fallback if no image available */}
+                      <div className="absolute inset-0 flex items-center justify-center" style={{ display: 'none' }}>
                         <div 
                           className="p-4 rounded-full text-white"
                           style={{ background: style.gradient || `linear-gradient(135deg, ${getStyleGradient(style.code).replace('from-', '').replace('to-', '').replace(' ', ', ')})` }}
@@ -166,30 +226,36 @@ export default function StylesPage() {
                     </div>
                     
                     {/* Style Info */}
-                    <div className="p-6">
-                      <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-white">
-                        {style.name.toUpperCase()}
-                      </h3>
-                      <p className="text-gray-600 dark:text-gray-400 mb-4">
-                        {style.description || "Transform your photos with AI"}
-                      </p>
+                    <div className="p-6 space-y-4">
+                      <div>
+                        <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                          {style.name}
+                        </h3>
+                        <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
+                          {style.description || "Transform your photos into stunning artwork with AI"}
+                        </p>
+                      </div>
                       
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-sm text-gray-500 flex items-center">
-                          {style.generation_cost} <PointsIcon className="ml-1 w-4 h-4" /> per image
-                        </span>
-                        {style.templates && (
-                          <span className="text-sm text-gray-500">
-                            {style.templates.length} templates
+                      <div className="flex items-center justify-between py-3 border-t border-gray-100 dark:border-gray-800">
+                        <div className="flex items-center gap-4">
+                          <span className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <PointsIcon className="mr-1.5 w-4 h-4 text-purple-600" />
+                            {style.generation_cost} credits
                           </span>
-                        )}
+                          {style.templates && style.templates.length > 0 && (
+                            <span className="text-sm text-gray-500 dark:text-gray-400">
+                              {style.templates.length} styles
+                            </span>
+                          )}
+                        </div>
                       </div>
                       
                       <Button
-                        className={`w-full bg-gradient-to-r ${getStyleGradient(style.code)} text-white hover:opacity-90 transition-opacity`}
+                        className={`w-full bg-gradient-to-r ${getStyleGradient(style.code)} text-white hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200 font-semibold`}
+                        size="lg"
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
-                        Select Style
+                        Create Artwork
                       </Button>
                     </div>
                   </CardContent>
