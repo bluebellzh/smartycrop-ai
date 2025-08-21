@@ -248,7 +248,7 @@ export default function TemplatesPage() {
                           </h3>
                           <div className="flex items-center justify-between">
                             <span className="text-sm text-gray-500 dark:text-gray-400">
-                              {template.style_name}
+                              {template.description || template.style_name}
                             </span>
                             <span className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                               <PointsIcon className="mr-1 w-3.5 h-3.5 text-purple-600" />
