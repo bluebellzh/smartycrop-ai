@@ -50,8 +50,8 @@ export class StyleBackgroundService {
   }
 
   /**
-   * Remove white background from styled images
-   * This is needed because Runware API outputs with white background
+   * Remove white background from styled images by preserving only dark line art
+   * This approach focuses on keeping the line art rather than removing white
    */
   static async removeWhiteBackground(imageUrl: string): Promise<string> {
     // First, ensure we have a blob URL to avoid CORS issues
@@ -89,29 +89,129 @@ export class StyleBackgroundService {
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = imageData.data;
         
-        // Remove white background
-        // Threshold for white detection (adjust if needed)
-        const whiteThreshold = 250; // RGB values above this are considered white
+        // NEW APPROACH: Preserve only dark pixels (line art)
+        // This inverts our logic - instead of removing white, we keep dark
+        const darkThreshold = 180; // Pixels darker than this are considered line art
+        const edgeThreshold = 220; // Pixels between dark and edge might be anti-aliasing
+        
+        // First pass: Mark pixels to keep
+        const pixelsToKeep = new Uint8Array(data.length / 4);
         
         for (let i = 0; i < data.length; i += 4) {
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
+          const alpha = data[i + 3];
+          const pixelIndex = i / 4;
           
-          // Check if pixel is white or near-white
-          if (r > whiteThreshold && g > whiteThreshold && b > whiteThreshold) {
-            // Make it transparent
-            data[i + 3] = 0;
-          } else if (r > 240 && g > 240 && b > 240) {
-            // For near-white pixels, reduce opacity based on how white they are
-            const whiteness = (r + g + b) / 3;
-            const opacity = Math.max(0, 255 - whiteness);
-            data[i + 3] = Math.min(data[i + 3], opacity);
+          // Calculate pixel darkness
+          const brightness = (r + g + b) / 3;
+          
+          // Determine if this is line art
+          if (brightness < darkThreshold) {
+            // Definitely line art - keep it
+            pixelsToKeep[pixelIndex] = 1;
+          } else if (brightness < edgeThreshold) {
+            // Might be anti-aliasing on edges - check neighbors
+            pixelsToKeep[pixelIndex] = 2; // Mark for edge checking
+          } else {
+            // Too bright - definitely background
+            pixelsToKeep[pixelIndex] = 0;
           }
         }
         
-        // Put the modified image data back
-        ctx.putImageData(imageData, 0, 0);
+        // Second pass: Check edge pixels (marked as 2)
+        const width = canvas.width;
+        const height = canvas.height;
+        
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const idx = y * width + x;
+            
+            if (pixelsToKeep[idx] === 2) {
+              // Check if any neighbor is definitely line art
+              let hasLineArtNeighbor = false;
+              
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (dx === 0 && dy === 0) continue;
+                  
+                  const nx = x + dx;
+                  const ny = y + dy;
+                  
+                  if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                    const nIdx = ny * width + nx;
+                    if (pixelsToKeep[nIdx] === 1) {
+                      hasLineArtNeighbor = true;
+                      break;
+                    }
+                  }
+                }
+                if (hasLineArtNeighbor) break;
+              }
+              
+              // Keep edge pixel only if it's connected to line art
+              pixelsToKeep[idx] = hasLineArtNeighbor ? 1 : 0;
+            }
+          }
+        }
+        
+        // Third pass: Apply the mask with smooth alpha transitions
+        for (let i = 0; i < data.length; i += 4) {
+          const pixelIndex = i / 4;
+          
+          if (pixelsToKeep[pixelIndex] === 0) {
+            // Make background completely transparent
+            data[i + 3] = 0;
+          } else {
+            // Keep line art, but adjust alpha based on darkness
+            const brightness = (data[i] + data[i + 1] + data[i + 2]) / 3;
+            
+            if (brightness < darkThreshold) {
+              // Full opacity for dark pixels
+              data[i + 3] = data[i + 3];
+            } else {
+              // Smooth fade for edge pixels
+              const fadeRange = edgeThreshold - darkThreshold;
+              const fadeFactor = 1 - ((brightness - darkThreshold) / fadeRange);
+              data[i + 3] = Math.floor(data[i + 3] * fadeFactor);
+            }
+          }
+        }
+        
+        // Fourth pass: Remove isolated pixels (noise removal)
+        const cleanedData = new Uint8ClampedArray(data);
+        
+        for (let y = 1; y < height - 1; y++) {
+          for (let x = 1; x < width - 1; x++) {
+            const idx = (y * width + x) * 4;
+            
+            if (data[idx + 3] > 0) { // If pixel is not transparent
+              // Count non-transparent neighbors
+              let neighbors = 0;
+              
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (dx === 0 && dy === 0) continue;
+                  
+                  const nIdx = ((y + dy) * width + (x + dx)) * 4;
+                  if (data[nIdx + 3] > 0) {
+                    neighbors++;
+                  }
+                }
+              }
+              
+              // Remove isolated pixels (less than 2 neighbors)
+              if (neighbors < 2) {
+                cleanedData[idx + 3] = 0;
+              }
+            }
+          }
+        }
+        
+        // Put the cleaned image data back
+        const cleanedImageData = new ImageData(cleanedData, canvas.width, canvas.height);
+        ctx.putImageData(cleanedImageData, 0, 0);
         
         // Convert to blob URL
         canvas.toBlob((blob) => {
