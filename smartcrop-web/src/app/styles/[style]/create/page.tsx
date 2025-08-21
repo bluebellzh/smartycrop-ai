@@ -341,11 +341,10 @@ export default function StyleCreatePage() {
                 {previewUrl ? (
                   <div className="space-y-4">
                     <div className="relative w-full max-w-md mx-auto aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
-                      <Image
+                      <img
                         src={previewUrl}
                         alt="Preview"
-                        fill
-                        className="object-contain"
+                        className="absolute inset-0 w-full h-full object-contain"
                       />
                     </div>
                     <p className="text-gray-600 dark:text-gray-400">
