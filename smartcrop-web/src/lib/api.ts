@@ -286,17 +286,20 @@ export interface StyleJob {
   user_id: string
   style_id: string
   template_id?: string
+  template?: string  // template code returned from API
   model_id: string
+  model?: string     // model code returned from API
+  style?: string     // style code returned from API
   status: 'pending' | 'processing' | 'completed' | 'failed'
   original_url?: string
   result_url?: string
   original_file_key?: string
   processed_file_key?: string
   preview_file_key?: string
-  final_prompt: string
+  final_prompt?: string
   model_parameters?: Record<string, unknown>
   processing_time_ms?: number
-  points_charged: number
+  points_charged?: number
   processing_steps?: Array<{
     name: string
     status: 'pending' | 'processing' | 'completed'

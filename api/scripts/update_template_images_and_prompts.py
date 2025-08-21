@@ -30,6 +30,10 @@ TEMPLATE_UPDATES = {
             "prompt": "continuous single line drawing, minimalist style, simple clean lines, artistic sketch",
             "image_path": "/path/to/minimal-preview.jpg"  # Update with actual path
         },
+        "outline": {
+            "prompt": "keep the same people, minimalist line art, simple black outlines, flat solid colours for clothing, clean white background, soft shadows, elegant and warm atmosphere",
+            "image_path": "/path/to/outline-preview.jpg"  # Update with actual path
+        },
         "detailed": {
             "prompt": "keep the same people, make it clean vector art style, flat colors, smooth outlines, clean background, neutral pastel backdrop, warm and cheerful mood.",
             "image_path": "/path/to/detailed-preview.jpg"  # Update with actual path

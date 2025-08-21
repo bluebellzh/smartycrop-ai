@@ -122,6 +122,18 @@ async def seed_styles_data():
                             usage_count=0
                         ),
                         StyleTemplate(
+                            code="outline",
+                            name="Outline",
+                            description="Clean outlines with flat colors",
+                            default_model="flux_dev",
+                            default_prompt="keep the same people, minimalist line art, simple black outlines, flat solid colours for clothing, clean white background, soft shadows, elegant and warm atmosphere",
+                            preview_image_url="/api/v1/styles/templates/one-line/outline/preview",
+                            thumbnail_image_url="/api/v1/styles/templates/one-line/outline/thumbnail",
+                            is_active=True,
+                            display_order=2,
+                            usage_count=0
+                        ),
+                        StyleTemplate(
                             code="detailed",
                             name="Detailed",
                             description="Complex line patterns",
@@ -130,7 +142,7 @@ async def seed_styles_data():
                             preview_image_url="/api/v1/styles/templates/one-line/detailed/preview",
                             thumbnail_image_url="/api/v1/styles/templates/one-line/detailed/thumbnail",
                             is_active=True,
-                            display_order=2
+                            display_order=3
                         )
                     ]
                 },

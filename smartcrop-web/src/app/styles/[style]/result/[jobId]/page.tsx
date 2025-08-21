@@ -40,6 +40,9 @@ export default function StyleResultPage() {
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
 
   const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", hdCost: 2 };
+  
+  // Only show Background Studio for one-line style with minimal template
+  const showBackgroundStudio = style === 'one-line' && jobStatus?.template === 'minimal';
 
   useEffect(() => {
     let pollTimeout: NodeJS.Timeout;
@@ -279,15 +282,17 @@ export default function StyleResultPage() {
             </div>
 
             {/* Mobile Background Toggle */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsPanelCollapsed(!isPanelCollapsed)}
-              className="lg:hidden gap-2"
-            >
-              <Palette className="h-4 w-4" />
-              Background
-            </Button>
+            {showBackgroundStudio && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPanelCollapsed(!isPanelCollapsed)}
+                className="lg:hidden gap-2"
+              >
+                <Palette className="h-4 w-4" />
+                Background
+              </Button>
+            )}
           </div>
 
           {/* Image Container */}
@@ -367,11 +372,12 @@ export default function StyleResultPage() {
         </div>
 
         {/* Right Panel - Background Settings (Desktop) */}
-        <div className={cn(
-          "w-full lg:w-96 border-t lg:border-t-0 lg:border-l dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-300",
-          "lg:block",
-          isPanelCollapsed ? "hidden" : "block"
-        )}>
+        {showBackgroundStudio && (
+          <div className={cn(
+            "w-full lg:w-96 border-t lg:border-t-0 lg:border-l dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-300",
+            "lg:block",
+            isPanelCollapsed ? "hidden" : "block"
+          )}>
           <div className="h-full flex flex-col">
             {/* Panel Header */}
             <div className="p-4 border-b dark:border-gray-700">
@@ -434,9 +440,10 @@ export default function StyleResultPage() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Collapsed Panel Button (Desktop) */}
-        {isPanelCollapsed && (
+        {showBackgroundStudio && isPanelCollapsed && (
           <div className="hidden lg:block">
             <Button
               variant="outline"
