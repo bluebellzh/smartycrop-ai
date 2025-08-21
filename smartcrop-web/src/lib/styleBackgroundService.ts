@@ -268,23 +268,23 @@ export class StyleBackgroundService {
     
     ctx.save();
     
-    // Position center in bottom-right area
-    const centerX = width * 0.7;  // 70% from left
-    const centerY = height * 0.7; // 70% from top
+    // Position center more to the left and slightly lower
+    const centerX = width * 0.55;  // 55% from left (moved left)
+    const centerY = height * 0.75; // 75% from top (slightly lower)
     
     // Create multiple soft layers for watercolor effect
     const layers = [
-      { scale: 1.2, opacity: 0.15, offsetX: -30, offsetY: -30 },
-      { scale: 1.1, opacity: 0.18, offsetX: -20, offsetY: -20 },
-      { scale: 1.0, opacity: 0.20, offsetX: -10, offsetY: -10 },
-      { scale: 0.9, opacity: 0.22, offsetX: 0, offsetY: 0 },
-      { scale: 0.8, opacity: 0.25, offsetX: 5, offsetY: 5 },
-      { scale: 0.7, opacity: 0.28, offsetX: 10, offsetY: 10 },
+      { scale: 1.2, opacity: 0.15, offsetX: -50, offsetY: -40 },
+      { scale: 1.1, opacity: 0.18, offsetX: -35, offsetY: -30 },
+      { scale: 1.0, opacity: 0.20, offsetX: -20, offsetY: -20 },
+      { scale: 0.9, opacity: 0.22, offsetX: -5, offsetY: -10 },
+      { scale: 0.8, opacity: 0.25, offsetX: 10, offsetY: 0 },
+      { scale: 0.7, opacity: 0.28, offsetX: 25, offsetY: 10 },
     ];
     
     // Draw multiple soft layers
     layers.forEach((layer, layerIndex) => {
-      const layerRadius = Math.min(width, height) * 0.35 * layer.scale * shadowConfig.scale;
+      const layerRadius = Math.min(width, height) * 0.5 * layer.scale * shadowConfig.scale;  // Increased from 0.35 to 0.5
       const layerCenterX = centerX + layer.offsetX;
       const layerCenterY = centerY + layer.offsetY;
       
@@ -354,10 +354,10 @@ export class StyleBackgroundService {
       console.log(`[Shadow Debug] Layer ${layerIndex + 1} rendered with opacity ${layer.opacity}`);
     });
     
-    // Add final ambient layer for overall softness
+    // Add final ambient layer for overall softness (larger coverage)
     const ambientGradient = ctx.createRadialGradient(
-      centerX - width * 0.1, centerY - height * 0.1, 0,
-      centerX, centerY, Math.min(width, height) * 0.5
+      centerX - width * 0.2, centerY - height * 0.15, 0,
+      centerX + width * 0.1, centerY, Math.min(width, height) * 0.7
     );
     ambientGradient.addColorStop(0, 'rgba(150, 150, 150, 0.08)');
     ambientGradient.addColorStop(0.5, 'rgba(160, 160, 160, 0.05)');
