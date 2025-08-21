@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, RefreshCw, ChevronLeft, Sparkles, Palette } from "lucide-react";
-import { motion } from "framer-motion";
+import { Download, RefreshCw, ChevronLeft, Sparkles, Palette, Layers, Eye, EyeOff } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ImageIcon } from "lucide-react"
 import Image from "next/image";
 import { PointsIcon } from "@/components/ui/points-icon";
@@ -15,6 +15,7 @@ import { UserMenu } from "@/components/shared/UserMenu";
 import { StyleBackgroundSelector, type BackgroundOption } from "@/components/styles/StyleBackgroundSelector";
 import { StyleBackgroundService } from "@/lib/styleBackgroundService";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 const styleInfo: Record<string, { name: string; gradient: string; hdCost: number }> = {
   "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", hdCost: 2 },
@@ -32,11 +33,11 @@ export default function StyleResultPage() {
   
   const [isLoading, setIsLoading] = useState(true);
   const [jobStatus, setJobStatus] = useState<StyleJob | null>(null);
-  const [showComparison, setShowComparison] = useState(true);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [backgroundOption, setBackgroundOption] = useState<BackgroundOption>({ type: 'transparent' });
   const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null);
-  const [showBackgroundPanel, setShowBackgroundPanel] = useState(false);
+  const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
 
   const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", hdCost: 2 };
 
@@ -45,11 +46,9 @@ export default function StyleResultPage() {
     
     const fetchJobStatus = async () => {
       try {
-        // Use apiClient which handles authentication properly
         const data = await apiClient.getStyleJobStatus(jobId);
         setJobStatus(data);
 
-        // If job is still processing, poll again
         if (data.status === "pending" || data.status === "processing") {
           pollTimeout = setTimeout(fetchJobStatus, 2000);
         } else {
@@ -58,9 +57,7 @@ export default function StyleResultPage() {
       } catch (err) {
         console.error("Error fetching job status:", err);
         
-        // Check if it's an authentication error
         if (err instanceof Error && err.message.includes('Authentication required')) {
-          // Don't redirect, just show error
           setError("Session expired. Please refresh the page and try again.");
         } else {
           setError(err instanceof Error ? err.message : "Failed to load result");
@@ -71,7 +68,6 @@ export default function StyleResultPage() {
 
     fetchJobStatus();
     
-    // Cleanup timeout on unmount
     return () => {
       if (pollTimeout) {
         clearTimeout(pollTimeout);
@@ -84,7 +80,6 @@ export default function StyleResultPage() {
       try {
         const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
         
-        // If background is applied, download with background
         if (backgroundOption.type !== 'transparent') {
           await StyleBackgroundService.downloadWithBackground(
             processedImageUrl || fullUrl,
@@ -92,7 +87,6 @@ export default function StyleResultPage() {
             `${style}_styled_with_background_${jobId}.png`
           );
         } else {
-          // Simple download without background
           const link = document.createElement('a');
           link.href = fullUrl;
           link.download = `${style}_styled_${jobId}.png`;
@@ -105,7 +99,6 @@ export default function StyleResultPage() {
     }
   };
 
-  // Apply background when option changes
   useEffect(() => {
     if (jobStatus?.result_url && backgroundOption.type !== 'transparent') {
       const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
@@ -121,20 +114,6 @@ export default function StyleResultPage() {
     }
   }, [backgroundOption, jobStatus?.result_url]);
 
-  const _handleShare = () => {
-    if (navigator.share) {
-      navigator.share({
-        title: `My ${info.name} Creation`,
-        text: "Check out my AI-generated artwork!",
-        url: window.location.href,
-      });
-    } else {
-      // Fallback to copy link
-      navigator.clipboard.writeText(window.location.href);
-      alert("Link copied to clipboard!");
-    }
-  };
-
   const handleTryAnother = () => {
     router.push(`/styles/${style}`);
   };
@@ -142,7 +121,6 @@ export default function StyleResultPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col">
-        {/* Header */}
         <div className="bg-white border-b">
           <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -158,7 +136,6 @@ export default function StyleResultPage() {
           </div>
         </div>
 
-        {/* Progress Content - Similar to extract pages */}
         <div className="flex-1 flex items-center justify-center p-8">
           <Card className="max-w-md w-full">
             <CardContent className="p-8">
@@ -168,7 +145,6 @@ export default function StyleResultPage() {
                 <p className="text-gray-600">This usually takes 10-30 seconds</p>
               </div>
 
-              {/* Progress Steps */}
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
@@ -199,7 +175,6 @@ export default function StyleResultPage() {
                 </div>
               </div>
 
-              {/* Progress Bar */}
               <div className="mt-8">
                 <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
                   <div 
@@ -240,189 +215,239 @@ export default function StyleResultPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
-      {/* Header */}
-      <div className={`relative overflow-hidden bg-gradient-to-r ${info.gradient} text-white`}>
-        <div className="absolute inset-0 bg-black/20" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center justify-between mb-4">
-            <Button
-              variant="ghost"
-              className="text-white hover:text-white/80 hover:bg-white/20"
-              onClick={() => router.push("/styles")}
-            >
-              <ChevronLeft className="mr-2 h-4 w-4" />
-              <span>Back to Gallery</span>
-            </Button>
-            <UserMenu />
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      {/* Compact Header */}
+      <div className="bg-white dark:bg-gray-800 border-b dark:border-gray-700">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push("/styles")}
+                className="text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                Back
+              </Button>
+              <div className="hidden sm:block w-px h-8 bg-gray-200 dark:bg-gray-700" />
+              <div className="hidden sm:block">
+                <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                  {info.name} Result
+                </h1>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-4">
+              {user && (
+                <div className="hidden sm:flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+                  <span>{user.points_balance}</span>
+                  <PointsIcon className="w-4 h-4" />
+                </div>
+              )}
+              <UserMenu />
+            </div>
           </div>
-          
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <h1 className="text-2xl font-bold mb-1">Your {info.name} is Ready!</h1>
-            <p className="text-base text-white/90">
-              Download or share your AI-generated masterpiece
-            </p>
-          </motion.div>
         </div>
       </div>
 
-      {/* Result Section */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.6 }}
-        >
-          {/* Comparison Toggle */}
-          <div className="flex justify-center mb-6">
-            <div className="inline-flex rounded-lg bg-white dark:bg-gray-800 shadow-sm p-1">
-              <button
-                onClick={() => setShowComparison(true)}
-                className={`px-4 py-2 rounded-md transition-colors ${
-                  showComparison
-                    ? "bg-purple-600 text-white"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
-                }`}
+      {/* Main Content Area */}
+      <div className="flex flex-col lg:flex-row h-[calc(100vh-4rem)]">
+        {/* Left Panel - Image Display */}
+        <div className="flex-1 flex flex-col p-4 lg:p-6">
+          {/* View Toggle */}
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Button
+                variant={showOriginal ? "outline" : "default"}
+                size="sm"
+                onClick={() => setShowOriginal(false)}
+                className="gap-2"
               >
-                Before & After
-              </button>
-              <button
-                onClick={() => setShowComparison(false)}
-                className={`px-4 py-2 rounded-md transition-colors ${
-                  !showComparison
-                    ? "bg-purple-600 text-white"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
-                }`}
+                <Sparkles className="h-4 w-4" />
+                Styled
+              </Button>
+              <Button
+                variant={showOriginal ? "default" : "outline"}
+                size="sm"
+                onClick={() => setShowOriginal(true)}
+                className="gap-2"
               >
-                Result Only
-              </button>
+                <ImageIcon className="h-4 w-4" />
+                Original
+              </Button>
             </div>
+
+            {/* Mobile Background Toggle */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsPanelCollapsed(!isPanelCollapsed)}
+              className="lg:hidden gap-2"
+            >
+              <Palette className="h-4 w-4" />
+              Background
+            </Button>
           </div>
 
-          {/* Image Display */}
-          <Card className="overflow-hidden mb-8">
-            <CardContent className="p-0">
-              <div className={`grid ${showComparison ? "md:grid-cols-2" : "md:grid-cols-1"} gap-0`}>
-                {showComparison && (
-                  <div className="relative">
-                    <div className="absolute top-4 left-4 z-10 bg-black/50 text-white px-3 py-1 rounded-md text-sm">
-                      Original
-                    </div>
-                    <div className="relative aspect-square bg-gray-100 dark:bg-gray-800">
-                      {jobStatus?.original_url ? (
-                        <Image
-                          src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`}
-                          alt="Original"
-                          fill
-                          className="object-cover"
-                          unoptimized
-                        />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <ImageIcon className="w-20 h-20 text-gray-400" />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-                
-                <div className="relative">
-                  {showComparison && (
-                    <div className="absolute top-4 left-4 z-10 bg-purple-600 text-white px-3 py-1 rounded-md text-sm">
-                      Styled
-                    </div>
-                  )}
-                  <div className="relative aspect-square bg-gray-100 dark:bg-gray-800">
-                    {jobStatus?.result_url ? (
+          {/* Image Container */}
+          <div className="flex-1 relative bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow-sm">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={showOriginal ? 'original' : 'styled'}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                className="absolute inset-0"
+              >
+                <div className="w-full h-full flex items-center justify-center p-4">
+                  <div className="relative max-w-full max-h-full aspect-square">
+                    {showOriginal && jobStatus?.original_url ? (
+                      <Image
+                        src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`}
+                        alt="Original"
+                        width={800}
+                        height={800}
+                        className="object-contain rounded-lg"
+                        unoptimized
+                      />
+                    ) : jobStatus?.result_url ? (
                       <Image
                         src={processedImageUrl || `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
                         alt="Styled Result"
-                        fill
-                        className="object-cover"
+                        width={800}
+                        height={800}
+                        className="object-contain rounded-lg"
                         unoptimized
                         key={processedImageUrl || jobStatus.result_url}
                       />
                     ) : (
-                      <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br ${info.gradient} opacity-20`}>
-                        <Sparkles className="w-20 h-20 text-white" />
+                      <div className="w-full h-full flex items-center justify-center">
+                        <ImageIcon className="w-20 h-20 text-gray-400" />
                       </div>
                     )}
                   </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
 
-          {/* Background Customization Panel */}
-          <div className="mb-8">
-            <Button
-              onClick={() => setShowBackgroundPanel(!showBackgroundPanel)}
-              variant="outline"
-              className="mb-4"
-            >
-              <Palette className="mr-2 h-4 w-4" />
-              {showBackgroundPanel ? 'Hide' : 'Customize'} Background
-            </Button>
-            
-            {showBackgroundPanel && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-                <StyleBackgroundSelector
-                  onBackgroundChange={setBackgroundOption}
-                  currentBackground={backgroundOption}
-                  styleType={style as 'one-line' | 'watercolor' | 'oil-painting'}
-                />
+                {/* Image Label */}
+                <div className="absolute top-4 left-4">
+                  <div className={cn(
+                    "px-3 py-1 rounded-md text-sm font-medium text-white",
+                    showOriginal ? "bg-gray-600" : "bg-gradient-to-r " + info.gradient
+                  )}>
+                    {showOriginal ? 'Original' : 'Styled'}
+                  </div>
+                </div>
               </motion.div>
-            )}
+            </AnimatePresence>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex flex-wrap gap-3 mt-4">
             <Button
               onClick={handleDownload}
-              size="lg"
-              className="bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
+              size="default"
+              className="flex-1 sm:flex-initial bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
             >
-              <Download className="mr-2" />
+              <Download className="mr-2 h-4 w-4" />
               Download {backgroundOption.type !== 'transparent' ? 'with Background' : ''}
             </Button>
             
-            {/* Share button - to be implemented later */}
-            {/* <Button
-              onClick={handleShare}
-              size="lg"
-              variant="outline"
-            >
-              <Share2 className="mr-2" />
-              Share
-            </Button> */}
-            
             <Button
               onClick={handleTryAnother}
-              size="lg"
+              size="default"
               variant="outline"
+              className="flex-1 sm:flex-initial"
             >
-              <RefreshCw className="mr-2" />
+              <RefreshCw className="mr-2 h-4 w-4" />
               Try Another
             </Button>
           </div>
+        </div>
 
-          {/* User Balance Info */}
-          {user && (
-            <div className="text-center mt-6 text-sm text-gray-600 dark:text-gray-400">
-              Your balance: {user.points_balance} <PointsIcon className="inline w-4 h-4" />
+        {/* Right Panel - Background Settings (Desktop) */}
+        <div className={cn(
+          "w-full lg:w-96 border-t lg:border-t-0 lg:border-l dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-300",
+          "lg:block",
+          isPanelCollapsed ? "hidden" : "block"
+        )}>
+          <div className="h-full flex flex-col">
+            {/* Panel Header */}
+            <div className="p-4 border-b dark:border-gray-700">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Layers className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                  <h2 className="text-lg font-semibold">Background Studio</h2>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setIsPanelCollapsed(true)}
+                  className="hidden lg:flex"
+                >
+                  <EyeOff className="h-4 w-4" />
+                </Button>
+              </div>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                Customize your artwork background
+              </p>
             </div>
-          )}
 
-        </motion.div>
+            {/* Background Selector */}
+            <div className="flex-1 overflow-y-auto p-4">
+              <StyleBackgroundSelector
+                onBackgroundChange={setBackgroundOption}
+                currentBackground={backgroundOption}
+                styleType={style as 'one-line' | 'watercolor' | 'oil-painting'}
+              />
+            </div>
+
+            {/* Quick Actions */}
+            <div className="p-4 border-t dark:border-gray-700">
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setBackgroundOption({ type: 'transparent' })}
+                  className="text-xs"
+                >
+                  Reset
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const recommended = style === 'one-line' 
+                      ? { type: 'shadow-blob' as const, shadowConfig: { color: '#E5E5E5', opacity: 0.6, blur: 80, offsetX: 0, offsetY: 20, scale: 0.9 }}
+                      : style === 'watercolor'
+                      ? { type: 'morandi-gradient' as const, gradient: { start: '#D4A5A5', end: '#E8DCC4', direction: 'vertical' as const }}
+                      : { type: 'morandi-solid' as const, value: '#C4B5A0' };
+                    setBackgroundOption(recommended);
+                  }}
+                  className="text-xs"
+                >
+                  <Sparkles className="w-3 h-3 mr-1" />
+                  Recommended
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsed Panel Button (Desktop) */}
+        {isPanelCollapsed && (
+          <div className="hidden lg:block">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setIsPanelCollapsed(false)}
+              className="absolute right-4 top-20 z-10"
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
