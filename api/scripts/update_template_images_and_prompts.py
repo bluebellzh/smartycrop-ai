@@ -28,35 +28,42 @@ TEMPLATE_UPDATES = {
     "one-line": {
         "minimal": {
             "prompt": "continuous single line drawing, minimalist style, simple clean lines, artistic sketch",
-            "image_path": "/path/to/minimal-preview.jpg"  # Update with actual path
+            "image_path": "/path/to/minimal-preview.jpg",  # Update with actual path
+            "default_model": "flux_dev"  # Optional: specify default AI model
         },
         "outline": {
             "prompt": "keep the same people, minimalist line art, simple black outlines, flat solid colours for clothing, clean white background, soft shadows, elegant and warm atmosphere",
-            "image_path": "/path/to/outline-preview.jpg"  # Update with actual path
+            "image_path": "/path/to/outline-preview.jpg",  # Update with actual path
+            "default_model": "flux_dev"
         },
         "detailed": {
             "prompt": "keep the same people, make it clean vector art style, flat colors, smooth outlines, clean background, neutral pastel backdrop, warm and cheerful mood.",
-            "image_path": "/path/to/detailed-preview.jpg"  # Update with actual path
+            "image_path": "/path/to/detailed-preview.jpg",  # Update with actual path
+            "default_model": "flux_dev"
         }
     },
     "watercolor": {
         "soft": {
-            "prompt": "watercolor painting, soft wash technique, light dreamy colors, gentle blending, artistic portrait",
-            "image_path": "/path/to/soft-preview.jpg"  # Update with actual path
+            "prompt": "keep the same object, minimal watercolor illustration, strong clean black ink outlines, defined contour lines around face and fur, soft watercolor brush fills inside the outlines, clean white background, bright and clean style",
+            "image_path": "/path/to/soft-preview.jpg",  # Update with actual path
+            "default_model": "flux_dev"
         },
         "vibrant": {
-            "prompt": "watercolor painting, vibrant bold colors, high saturation, dynamic brushwork, artistic style",
-            "image_path": "/path/to/vibrant-preview.jpg"  # Update with actual path
+            "prompt": "keep the same object, digital watercolor portrait, hand-drawn ink outlines with soft watercolor brush strokes, textured paper background, detailed fur and expressive eyes, warm and playful style, cute and artistic illustration, vibrant but gentle colors",
+            "image_path": "/path/to/vibrant-preview.jpg",  # Update with actual path
+            "default_model": "flux_dev"
         }
     },
     "oil-painting": {
         "impressionist": {
-            "prompt": "oil painting, impressionist style, loose brushwork, light and color effects, artistic masterpiece",
-            "image_path": "/path/to/impressionist-preview.jpg"  # Update with actual path
+            "prompt": "keep the same object, minimal oil painting illustration, strong clean black ink outlines, defined contour lines around face and fur, soft oil brush fills inside the outlines, clean white background, bright and clean style",
+            "image_path": "/path/to/impressionist-preview.jpg",  # Update with actual path
+            "default_model": "flux_dev"
         },
         "realistic": {
             "prompt": "oil painting, realistic style, detailed rendering, lifelike textures, classical art",
-            "image_path": "/path/to/realistic-preview.jpg"  # Update with actual path
+            "image_path": "/path/to/realistic-preview.jpg",  # Update with actual path
+            "default_model": "kontext_pro"  # Premium model for realistic style
         }
     }
 }
@@ -81,6 +88,11 @@ async def update_template(db: AsyncSession, style_code: str, template_code: str,
     if "prompt" in updates:
         template.default_prompt = updates["prompt"]
         print(f"✅ Updated prompt for {style_code}/{template_code}")
+    
+    # Update default model if provided
+    if "default_model" in updates:
+        template.default_model = updates["default_model"]
+        print(f"✅ Updated default model for {style_code}/{template_code} to {updates['default_model']}")
     
     # Update image if provided and exists
     if "image_path" in updates:
@@ -150,6 +162,7 @@ async def show_current_prompts():
                 print(f"\n🎨 {style.name} ({style.code}):")
             
             print(f"  📌 {template.name} ({template.code}):")
+            print(f"     Model: {template.default_model}")
             print(f"     Prompt: {template.default_prompt}")
             if template.preview_image_url:
                 print(f"     Image: ✅ {template.preview_image_url}")

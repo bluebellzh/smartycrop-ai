@@ -58,7 +58,7 @@ export default function Home() {
           </div>
           
           <div className="grid md:grid-cols-3 gap-8">
-            <Link href="/styles/one-line" className="group">
+            <Link href="/templates" className="group">
               <div className="bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden">
                 <div className="h-48 bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center">
                   <svg className="w-24 h-24 text-white" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="2">
@@ -72,7 +72,7 @@ export default function Home() {
               </div>
             </Link>
             
-            <Link href="/styles/watercolor" className="group">
+            <Link href="/templates" className="group">
               <div className="bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden">
                 <div className="h-48 bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
                   <div className="w-24 h-24 rounded-full bg-white/30 backdrop-blur-sm"></div>
@@ -84,7 +84,7 @@ export default function Home() {
               </div>
             </Link>
             
-            <Link href="/styles/oil-painting" className="group">
+            <Link href="/templates" className="group">
               <div className="bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden">
                 <div className="h-48 bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
                   <div className="w-24 h-24 bg-white/20 rounded-lg transform rotate-12"></div>
@@ -99,7 +99,7 @@ export default function Home() {
           
           <div className="text-center mt-12">
             <Link
-              href="/styles"
+              href="/templates"
               className="inline-flex items-center px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl hover:from-purple-700 hover:to-pink-700 transform hover:-translate-y-0.5 transition-all duration-200 shadow-lg hover:shadow-xl"
             >
               Explore All Art Styles

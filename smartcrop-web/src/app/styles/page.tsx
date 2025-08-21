@@ -64,8 +64,9 @@ export default function StylesPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadStyles();
-  }, []);
+    // Redirect to templates page
+    router.replace('/templates');
+  }, [router]);
 
   const loadStyles = async () => {
     try {

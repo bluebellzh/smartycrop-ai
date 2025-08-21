@@ -11,7 +11,7 @@ import { useAuth } from "@/contexts/AuthContext"
 
 const navigationItems = [
   { name: 'Extract', href: '/extract' },
-  { name: 'Style Gallery', href: '/styles', isPremium: true },
+  { name: 'Style Gallery', href: '/templates', isPremium: true },
   { name: 'Pricing', href: '/pricing' },
 ]
 
