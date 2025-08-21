@@ -252,8 +252,8 @@ export class StyleBackgroundService {
       color: '#AAAAAA',
       opacity: 0.7,
       blur: 40,
-      offsetX: 0,  // No additional offset needed
-      offsetY: 0,  // No additional offset needed
+      offsetX: 0,
+      offsetY: 0,
       scale: 0.8,
     };
 
@@ -268,87 +268,107 @@ export class StyleBackgroundService {
     
     ctx.save();
     
-    // Position center in bottom-right area (but keep it within canvas)
-    const centerX = width * 0.65;  // 65% from left
-    const centerY = height * 0.65; // 65% from top
-    const radius = Math.min(width, height) * 0.3 * shadowConfig.scale;
+    // Position center in bottom-right area
+    const centerX = width * 0.7;  // 70% from left
+    const centerY = height * 0.7; // 70% from top
     
-    console.log('[Shadow Debug] Shadow position calculated:', {
-      centerX,
-      centerY,
-      radius,
-      boundsLeft: centerX - radius,
-      boundsRight: centerX + radius,
-      boundsTop: centerY - radius,
-      boundsBottom: centerY + radius
-    });
+    // Create multiple soft layers for watercolor effect
+    const layers = [
+      { scale: 1.2, opacity: 0.15, offsetX: -30, offsetY: -30 },
+      { scale: 1.1, opacity: 0.18, offsetX: -20, offsetY: -20 },
+      { scale: 1.0, opacity: 0.20, offsetX: -10, offsetY: -10 },
+      { scale: 0.9, opacity: 0.22, offsetX: 0, offsetY: 0 },
+      { scale: 0.8, opacity: 0.25, offsetX: 5, offsetY: 5 },
+      { scale: 0.7, opacity: 0.28, offsetX: 10, offsetY: 10 },
+    ];
     
-    // Create simple visible gradient first to test
-    const gradient = ctx.createRadialGradient(
-      centerX, centerY, 0,
-      centerX, centerY, radius
-    );
-    // Use solid colors first to ensure visibility
-    gradient.addColorStop(0, 'rgba(100, 100, 100, 0.8)');  // Dark center
-    gradient.addColorStop(0.3, 'rgba(130, 130, 130, 0.6)');
-    gradient.addColorStop(0.6, 'rgba(160, 160, 160, 0.4)');
-    gradient.addColorStop(0.9, 'rgba(190, 190, 190, 0.2)');
-    gradient.addColorStop(1, 'rgba(200, 200, 200, 0)');
-    
-    console.log('[Shadow Debug] Simple gradient created from center', {
-      center: { x: centerX, y: centerY },
-      radius: radius
-    });
-    
-    ctx.fillStyle = gradient;
-    ctx.globalAlpha = 1.0; // Full opacity to test
-    console.log('[Shadow Debug] Setting globalAlpha to: 1.0 (full)');
-    
-    // Create irregular watercolor blob path
-    ctx.beginPath();
-    console.log('[Shadow Debug] Starting path for shadow blob');
-    
-    const points = 12;
-    const angleStep = (Math.PI * 2) / points;
-    
-    const pathPoints = [];
-    for (let i = 0; i <= points; i++) {
-      const angle = i * angleStep;
+    // Draw multiple soft layers
+    layers.forEach((layer, layerIndex) => {
+      const layerRadius = Math.min(width, height) * 0.35 * layer.scale * shadowConfig.scale;
+      const layerCenterX = centerX + layer.offsetX;
+      const layerCenterY = centerY + layer.offsetY;
       
-      // Create watercolor-like variations
-      const variation = Math.sin(angle * 3) * 0.15 + Math.cos(angle * 5) * 0.1;
-      // Stretch toward top-left for directional spread
-      const stretchFactor = 1 + 0.3 * Math.cos(angle - Math.PI * 0.75);
+      // Create very soft gradient for each layer
+      const gradient = ctx.createRadialGradient(
+        layerCenterX, layerCenterY, 0,
+        layerCenterX - layerRadius * 0.3, layerCenterY - layerRadius * 0.3, layerRadius * 1.5
+      );
       
-      const radiusVariation = radius * (1 + variation) * stretchFactor;
-      const x = centerX + Math.cos(angle) * radiusVariation;
-      const y = centerY + Math.sin(angle) * radiusVariation;
+      // Soft gray transitions for visible but gentle shadow
+      gradient.addColorStop(0, `rgba(140, 140, 140, ${layer.opacity})`);
+      gradient.addColorStop(0.2, `rgba(150, 150, 150, ${layer.opacity * 0.9})`);
+      gradient.addColorStop(0.4, `rgba(160, 160, 160, ${layer.opacity * 0.7})`);
+      gradient.addColorStop(0.6, `rgba(170, 170, 170, ${layer.opacity * 0.5})`);
+      gradient.addColorStop(0.8, `rgba(180, 180, 180, ${layer.opacity * 0.3})`);
+      gradient.addColorStop(1, 'rgba(190, 190, 190, 0)');
       
-      pathPoints.push({ x, y });
+      ctx.fillStyle = gradient;
+      ctx.globalAlpha = 1.0;
       
-      if (i === 0) {
-        ctx.moveTo(x, y);
-        console.log('[Shadow Debug] MoveTo first point:', { x, y });
-      } else {
-        // Use quadratic curves for smoother watercolor edges
-        const cp1x = centerX + Math.cos(angle - angleStep / 2) * radius * 1.1;
-        const cp1y = centerY + Math.sin(angle - angleStep / 2) * radius * 1.1;
-        ctx.quadraticCurveTo(cp1x, cp1y, x, y);
+      // Create irregular organic shape for each layer
+      ctx.beginPath();
+      
+      const points = 16; // More points for smoother curves
+      const angleStep = (Math.PI * 2) / points;
+      
+      for (let i = 0; i <= points; i++) {
+        const angle = i * angleStep;
+        
+        // Complex variations for organic watercolor shape
+        const noise1 = Math.sin(angle * 2 + layerIndex) * 0.1;
+        const noise2 = Math.cos(angle * 3 - layerIndex * 0.5) * 0.08;
+        const noise3 = Math.sin(angle * 5 + layerIndex * 0.3) * 0.05;
+        const variation = noise1 + noise2 + noise3;
+        
+        // Asymmetric stretch toward top-left
+        const stretchAngle = angle - Math.PI * 0.75; // -135 degrees (top-left)
+        const stretchFactor = 1 + 0.4 * Math.max(0, Math.cos(stretchAngle));
+        
+        const radiusVariation = layerRadius * (1 + variation) * stretchFactor;
+        const x = layerCenterX + Math.cos(angle) * radiusVariation;
+        const y = layerCenterY + Math.sin(angle) * radiusVariation;
+        
+        if (i === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          // Smooth cubic curves for very soft edges
+          const prevAngle = (i - 1) * angleStep;
+          const nextAngle = angle;
+          const midAngle = (prevAngle + nextAngle) / 2;
+          
+          const cp1Radius = layerRadius * (1 + Math.sin(midAngle * 4) * 0.1) * stretchFactor;
+          const cp1x = layerCenterX + Math.cos(midAngle) * cp1Radius * 1.2;
+          const cp1y = layerCenterY + Math.sin(midAngle) * cp1Radius * 1.2;
+          
+          ctx.quadraticCurveTo(cp1x, cp1y, x, y);
+        }
       }
-    }
+      
+      ctx.closePath();
+      
+      // Apply blur for softer edges (reduced blur for better visibility)
+      ctx.filter = `blur(${3 + layerIndex}px)`;
+      ctx.fill();
+      ctx.filter = 'none';
+      
+      console.log(`[Shadow Debug] Layer ${layerIndex + 1} rendered with opacity ${layer.opacity}`);
+    });
     
-    console.log('[Shadow Debug] Path points created:', pathPoints.length, 'points');
-    console.log('[Shadow Debug] First 3 points:', pathPoints.slice(0, 3));
+    // Add final ambient layer for overall softness
+    const ambientGradient = ctx.createRadialGradient(
+      centerX - width * 0.1, centerY - height * 0.1, 0,
+      centerX, centerY, Math.min(width, height) * 0.5
+    );
+    ambientGradient.addColorStop(0, 'rgba(150, 150, 150, 0.08)');
+    ambientGradient.addColorStop(0.5, 'rgba(160, 160, 160, 0.05)');
+    ambientGradient.addColorStop(1, 'rgba(170, 170, 170, 0)');
     
-    ctx.closePath();
-    ctx.fill();
-    console.log('[Shadow Debug] Layer 1 filled');
-    
-    // Skip Layer 2 for now - let's just get Layer 1 working
-    console.log('[Shadow Debug] Skipping Layer 2 - focusing on getting Layer 1 visible');
+    ctx.fillStyle = ambientGradient;
+    ctx.globalAlpha = 1.0;
+    ctx.fillRect(0, 0, width, height);
     
     ctx.restore();
-    console.log('[Shadow Debug] Shadow blob rendering complete - context restored');
+    console.log('[Shadow Debug] Shadow blob rendering complete - all layers applied');
   }
 
   /**
