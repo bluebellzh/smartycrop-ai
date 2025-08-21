@@ -175,6 +175,10 @@ export class StyleBackgroundService {
           // Apply background based on type
           switch (backgroundOption.type) {
             case 'shadow-blob':
+              // First fill with white background
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              // Then draw the shadow on top
               this.applyShadowBlob(ctx, canvas.width, canvas.height, backgroundOption.shadowConfig);
               break;
               
@@ -245,61 +249,106 @@ export class StyleBackgroundService {
     }
   ) {
     const shadowConfig = config || {
-      color: '#E5E5E5',
-      opacity: 0.6,
-      blur: 80,
-      offsetX: 0,
-      offsetY: 20,
-      scale: 0.9,
+      color: '#AAAAAA',
+      opacity: 0.7,
+      blur: 40,
+      offsetX: 0,  // No additional offset needed
+      offsetY: 0,  // No additional offset needed
+      scale: 0.8,
     };
 
-    // First, fill with white background
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, width, height);
+    console.log('[Shadow Debug] Starting shadow blob rendering', {
+      canvasSize: { width, height },
+      shadowConfig
+    });
 
-    // Create organic blob shape using bezier curves
+    // DO NOT fill with white - keep canvas transparent
+    // The white background should be drawn BEFORE calling this function
+    // This function ONLY draws the shadow
+    
     ctx.save();
     
-    // Calculate center and apply transformations
-    const centerX = width / 2 + shadowConfig.offsetX;
-    const centerY = height / 2 + shadowConfig.offsetY;
-    const radius = Math.min(width, height) * 0.35 * shadowConfig.scale;
+    // Position center in bottom-right area (but keep it within canvas)
+    const centerX = width * 0.65;  // 65% from left
+    const centerY = height * 0.65; // 65% from top
+    const radius = Math.min(width, height) * 0.3 * shadowConfig.scale;
     
-    // Set shadow properties
-    ctx.shadowColor = shadowConfig.color;
-    ctx.shadowBlur = shadowConfig.blur;
-    ctx.globalAlpha = shadowConfig.opacity;
+    console.log('[Shadow Debug] Shadow position calculated:', {
+      centerX,
+      centerY,
+      radius,
+      boundsLeft: centerX - radius,
+      boundsRight: centerX + radius,
+      boundsTop: centerY - radius,
+      boundsBottom: centerY + radius
+    });
     
-    // Create organic blob path
+    // Create simple visible gradient first to test
+    const gradient = ctx.createRadialGradient(
+      centerX, centerY, 0,
+      centerX, centerY, radius
+    );
+    // Use solid colors first to ensure visibility
+    gradient.addColorStop(0, 'rgba(100, 100, 100, 0.8)');  // Dark center
+    gradient.addColorStop(0.3, 'rgba(130, 130, 130, 0.6)');
+    gradient.addColorStop(0.6, 'rgba(160, 160, 160, 0.4)');
+    gradient.addColorStop(0.9, 'rgba(190, 190, 190, 0.2)');
+    gradient.addColorStop(1, 'rgba(200, 200, 200, 0)');
+    
+    console.log('[Shadow Debug] Simple gradient created from center', {
+      center: { x: centerX, y: centerY },
+      radius: radius
+    });
+    
+    ctx.fillStyle = gradient;
+    ctx.globalAlpha = 1.0; // Full opacity to test
+    console.log('[Shadow Debug] Setting globalAlpha to: 1.0 (full)');
+    
+    // Create irregular watercolor blob path
     ctx.beginPath();
+    console.log('[Shadow Debug] Starting path for shadow blob');
     
-    // Generate organic blob using multiple control points
-    const points = 8;
+    const points = 12;
     const angleStep = (Math.PI * 2) / points;
     
+    const pathPoints = [];
     for (let i = 0; i <= points; i++) {
       const angle = i * angleStep;
       
-      // Add some randomness for organic feel
-      const radiusVariation = radius * (0.8 + Math.random() * 0.4);
+      // Create watercolor-like variations
+      const variation = Math.sin(angle * 3) * 0.15 + Math.cos(angle * 5) * 0.1;
+      // Stretch toward top-left for directional spread
+      const stretchFactor = 1 + 0.3 * Math.cos(angle - Math.PI * 0.75);
+      
+      const radiusVariation = radius * (1 + variation) * stretchFactor;
       const x = centerX + Math.cos(angle) * radiusVariation;
       const y = centerY + Math.sin(angle) * radiusVariation;
       
+      pathPoints.push({ x, y });
+      
       if (i === 0) {
         ctx.moveTo(x, y);
+        console.log('[Shadow Debug] MoveTo first point:', { x, y });
       } else {
-        // Use quadratic curves for smoother blob
-        const cp1x = centerX + Math.cos(angle - angleStep / 2) * radius * 1.2;
-        const cp1y = centerY + Math.sin(angle - angleStep / 2) * radius * 1.2;
+        // Use quadratic curves for smoother watercolor edges
+        const cp1x = centerX + Math.cos(angle - angleStep / 2) * radius * 1.1;
+        const cp1y = centerY + Math.sin(angle - angleStep / 2) * radius * 1.1;
         ctx.quadraticCurveTo(cp1x, cp1y, x, y);
       }
     }
     
+    console.log('[Shadow Debug] Path points created:', pathPoints.length, 'points');
+    console.log('[Shadow Debug] First 3 points:', pathPoints.slice(0, 3));
+    
     ctx.closePath();
-    ctx.fillStyle = shadowConfig.color;
     ctx.fill();
+    console.log('[Shadow Debug] Layer 1 filled');
+    
+    // Skip Layer 2 for now - let's just get Layer 1 working
+    console.log('[Shadow Debug] Skipping Layer 2 - focusing on getting Layer 1 visible');
     
     ctx.restore();
+    console.log('[Shadow Debug] Shadow blob rendering complete - context restored');
   }
 
   /**
@@ -367,14 +416,29 @@ export class StyleBackgroundService {
           // Apply background to preview
           switch (backgroundOption.type) {
             case 'shadow-blob':
-              // Simplified shadow for preview
+              // Watercolor shadow for preview
               ctx.fillStyle = '#FFFFFF';
               ctx.fillRect(0, 0, size, size);
               ctx.save();
-              ctx.globalAlpha = 0.3;
-              ctx.fillStyle = backgroundOption.shadowConfig?.color || '#E5E5E5';
+              
+              // Position in bottom-right
+              const shadowCenterX = size * 0.65;
+              const shadowCenterY = size * 0.65;
+              const shadowRadius = size * 0.35;
+              
+              // Create gradient for watercolor effect
+              const shadowGradient = ctx.createRadialGradient(
+                shadowCenterX, shadowCenterY, shadowRadius * 0.2,
+                shadowCenterX - shadowRadius * 0.3, shadowCenterY - shadowRadius * 0.3, shadowRadius
+              );
+              shadowGradient.addColorStop(0, 'rgba(200, 200, 200, 0.25)');
+              shadowGradient.addColorStop(0.6, 'rgba(220, 220, 220, 0.15)');
+              shadowGradient.addColorStop(1, 'rgba(235, 235, 235, 0)');
+              
+              ctx.globalAlpha = 0.4;
+              ctx.fillStyle = shadowGradient;
               ctx.beginPath();
-              ctx.arc(size/2, size/2 + 10, size * 0.3, 0, Math.PI * 2);
+              ctx.ellipse(shadowCenterX, shadowCenterY, shadowRadius, shadowRadius * 0.9, 0, 0, Math.PI * 2);
               ctx.fill();
               ctx.restore();
               break;
