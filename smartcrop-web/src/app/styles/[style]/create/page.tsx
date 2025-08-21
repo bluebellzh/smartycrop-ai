@@ -8,7 +8,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ChevronLeft, Upload, Sparkles, AlertCircle, Check, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useDropzone } from "react-dropzone";
-import Image from "next/image";
 import { useAuth } from "@/contexts/AuthContext";
 import { PointsIcon } from "@/components/ui/points-icon";
 import { apiClient, type Style, type StyleTemplate, type AIModel } from "@/lib/api";
@@ -58,6 +57,13 @@ export default function StyleCreatePage() {
       if (defaultModel) setSelectedModel(defaultModel);
       
       if (foundStyle.templates && foundStyle.templates.length > 0) {
+        // Use local template images
+        foundStyle.templates = foundStyle.templates.map(t => ({
+          ...t,
+          preview_image_url: `/images/templates/${styleCode}/${t.code}/preview.jpg`,
+          thumbnail_image_url: `/images/templates/${styleCode}/${t.code}/thumbnail.jpg`
+        }));
+        
         const templateParam = searchParams.get("template");
         const defaultTemplate = templateParam 
           ? foundStyle.templates.find(t => t.code === templateParam) || foundStyle.templates[0]
@@ -223,23 +229,38 @@ export default function StyleCreatePage() {
                     }`}
                     onClick={() => setSelectedTemplate(template)}
                   >
-                    <CardContent className="p-4">
-                      <div className="flex items-start gap-3">
-                        {/* Template Preview */}
-                        <div className="relative w-16 h-16 flex-shrink-0 bg-gray-200 dark:bg-gray-700 rounded-lg overflow-hidden">
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <Sparkles className={`w-6 h-6 ${
-                              selectedTemplate?.id === template.id 
-                                ? "text-purple-600" 
-                                : "text-gray-400"
-                            }`} />
-                          </div>
+                    <CardContent className="p-3">
+                      <div className="relative">
+                        {/* Template Preview Image */}
+                        <div className="relative w-full aspect-square bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden">
+                          {template.preview_image_url ? (
+                            <img
+                              src={template.preview_image_url}
+                              alt={template.name}
+                              className="absolute inset-0 w-full h-full object-cover"
+                              onError={(e) => {
+                                // Show placeholder on error
+                                const target = e.target as HTMLImageElement;
+                                target.style.display = 'none';
+                                const placeholder = target.nextElementSibling as HTMLElement;
+                                if (placeholder) placeholder.style.display = 'flex';
+                              }}
+                            />
+                          ) : (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <Sparkles className={`w-8 h-8 ${
+                                selectedTemplate?.id === template.id 
+                                  ? "text-purple-600" 
+                                  : "text-gray-400"
+                              }`} />
+                            </div>
+                          )}
                         </div>
                         
-                        {/* Template Info */}
-                        <div className="flex-1">
+                        {/* Template Name Overlay */}
+                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3">
                           <div className="flex items-center justify-between">
-                            <h3 className="font-semibold text-gray-900 dark:text-white">
+                            <h3 className="font-semibold text-white text-sm">
                               {template.name}
                             </h3>
                             {selectedTemplate?.id === template.id && (
@@ -248,9 +269,6 @@ export default function StyleCreatePage() {
                               </div>
                             )}
                           </div>
-                          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                            {template.description}
-                          </p>
                         </div>
                       </div>
                     </CardContent>
