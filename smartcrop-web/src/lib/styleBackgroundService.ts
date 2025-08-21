@@ -272,14 +272,16 @@ export class StyleBackgroundService {
     const centerX = width * 0.55;  // 55% from left (moved left)
     const centerY = height * 0.75; // 75% from top (slightly lower)
     
-    // Create multiple soft layers for watercolor effect
+    // Create multiple soft layers for watercolor effect with lower opacity for softer look
     const layers = [
-      { scale: 1.2, opacity: 0.15, offsetX: -50, offsetY: -40 },
-      { scale: 1.1, opacity: 0.18, offsetX: -35, offsetY: -30 },
-      { scale: 1.0, opacity: 0.20, offsetX: -20, offsetY: -20 },
-      { scale: 0.9, opacity: 0.22, offsetX: -5, offsetY: -10 },
-      { scale: 0.8, opacity: 0.25, offsetX: 10, offsetY: 0 },
-      { scale: 0.7, opacity: 0.28, offsetX: 25, offsetY: 10 },
+      { scale: 1.4, opacity: 0.08, offsetX: -60, offsetY: -50 },
+      { scale: 1.3, opacity: 0.10, offsetX: -45, offsetY: -40 },
+      { scale: 1.2, opacity: 0.12, offsetX: -30, offsetY: -30 },
+      { scale: 1.1, opacity: 0.14, offsetX: -15, offsetY: -20 },
+      { scale: 1.0, opacity: 0.16, offsetX: 0, offsetY: -10 },
+      { scale: 0.9, opacity: 0.18, offsetX: 15, offsetY: 0 },
+      { scale: 0.8, opacity: 0.20, offsetX: 30, offsetY: 10 },
+      { scale: 0.7, opacity: 0.22, offsetX: 45, offsetY: 20 },
     ];
     
     // Draw multiple soft layers
@@ -294,13 +296,15 @@ export class StyleBackgroundService {
         layerCenterX - layerRadius * 0.3, layerCenterY - layerRadius * 0.3, layerRadius * 1.5
       );
       
-      // Soft gray transitions for visible but gentle shadow
-      gradient.addColorStop(0, `rgba(140, 140, 140, ${layer.opacity})`);
-      gradient.addColorStop(0.2, `rgba(150, 150, 150, ${layer.opacity * 0.9})`);
-      gradient.addColorStop(0.4, `rgba(160, 160, 160, ${layer.opacity * 0.7})`);
-      gradient.addColorStop(0.6, `rgba(170, 170, 170, ${layer.opacity * 0.5})`);
-      gradient.addColorStop(0.8, `rgba(180, 180, 180, ${layer.opacity * 0.3})`);
-      gradient.addColorStop(1, 'rgba(190, 190, 190, 0)');
+      // Very soft watercolor-like transitions
+      gradient.addColorStop(0, `rgba(160, 160, 160, ${layer.opacity})`);
+      gradient.addColorStop(0.15, `rgba(165, 165, 165, ${layer.opacity * 0.85})`);
+      gradient.addColorStop(0.3, `rgba(170, 170, 170, ${layer.opacity * 0.7})`);
+      gradient.addColorStop(0.45, `rgba(175, 175, 175, ${layer.opacity * 0.55})`);
+      gradient.addColorStop(0.6, `rgba(180, 180, 180, ${layer.opacity * 0.4})`);
+      gradient.addColorStop(0.75, `rgba(185, 185, 185, ${layer.opacity * 0.25})`);
+      gradient.addColorStop(0.9, `rgba(190, 190, 190, ${layer.opacity * 0.1})`);
+      gradient.addColorStop(1, 'rgba(195, 195, 195, 0)');
       
       ctx.fillStyle = gradient;
       ctx.globalAlpha = 1.0;
@@ -346,8 +350,8 @@ export class StyleBackgroundService {
       
       ctx.closePath();
       
-      // Apply blur for softer edges (reduced blur for better visibility)
-      ctx.filter = `blur(${3 + layerIndex}px)`;
+      // Apply stronger blur for watercolor-like soft edges
+      ctx.filter = `blur(${12 + layerIndex * 3}px)`;
       ctx.fill();
       ctx.filter = 'none';
       
