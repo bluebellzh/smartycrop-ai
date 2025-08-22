@@ -11,7 +11,7 @@ import { useAuth } from "@/contexts/AuthContext"
 
 const navigationItems = [
   { name: 'Extract', href: '/extract' },
-  { name: 'Style Gallery', href: '/templates', isPremium: true },
+  { name: 'Art Styles', href: '/templates', isPremium: true, badge: 'NEW' },
   { name: 'Pricing', href: '/pricing' },
 ]
 
@@ -56,6 +56,8 @@ export function Navigation() {
                       ? 'relative inline-flex items-center gap-1.5 px-3 py-1.5 -mx-3 -my-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 text-purple-700 font-semibold transition-all duration-300 shadow-sm hover:shadow-md' 
                       : item.isPremium
                       ? 'inline-flex items-center gap-1.5 text-purple-600 hover:text-purple-700 font-medium transition-colors duration-200 relative group'
+                      : item.highlight
+                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 -mx-3 -my-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold transition-all duration-300 shadow-md hover:shadow-lg'
                       : 'text-gray-700 hover:text-indigo-600 font-medium transition-colors duration-200 relative group'
                     }
                   `}
@@ -76,12 +78,12 @@ export function Navigation() {
                     </motion.div>
                   )}
                   {item.name}
-                  {item.isPremium && user && (
+                  {item.badge && (
                     <span className="ml-1.5 px-1.5 py-0.5 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-pink-600 rounded-full animate-pulse">
-                      NEW
+                      {item.badge}
                     </span>
                   )}
-                  {!item.isPremium && (
+                  {!item.isPremium && !item.highlight && (
                     <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:w-full transition-all duration-300"></span>
                   )}
                 </motion.a>
@@ -140,6 +142,8 @@ export function Navigation() {
                   ? 'text-purple-700 font-semibold hover:text-purple-800' 
                   : item.isPremium
                   ? 'text-purple-600 hover:text-purple-700 font-medium'
+                  : item.highlight
+                  ? 'text-indigo-600 font-semibold hover:text-indigo-700'
                   : 'text-gray-700 hover:text-indigo-600 font-medium'
                 }
               `}
@@ -149,9 +153,9 @@ export function Navigation() {
                 <Sparkles className="w-4 h-4 text-purple-600" />
               )}
               {item.name}
-              {item.isPremium && user && (
+              {item.badge && (
                 <span className="ml-auto px-1.5 py-0.5 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-pink-600 rounded-full">
-                  NEW
+                  {item.badge}
                 </span>
               )}
             </motion.a>

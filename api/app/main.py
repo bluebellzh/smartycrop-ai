@@ -24,6 +24,7 @@ from app.routers import (
     admin,
     webhooks,
     styles,
+    enhancement,
 )
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
@@ -157,6 +158,9 @@ app.include_router(webhooks.router, prefix=settings.api_v1_prefix, tags=["webhoo
 
 # Styles router for AI style generation
 app.include_router(styles.router, prefix=settings.api_v1_prefix, tags=["styles"])
+
+# Enhancement router for HD generation, upscaling, and restoration
+app.include_router(enhancement.router, tags=["enhancement"])
 
 # Mount Prometheus metrics
 if settings.prometheus_enabled:

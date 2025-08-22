@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Sparkles, ArrowLeft, Loader2 } from "lucide-react";
+import { Sparkles, ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
 import { apiClient, type Style, type StyleTemplate } from "@/lib/api";
 import { UserMenu } from "@/components/shared/UserMenu";
@@ -16,6 +16,7 @@ interface TemplateWithStyle extends StyleTemplate {
   style_name: string;
   style_gradient?: string;
   style_cost: number;
+  style_icon?: string;
 }
 
 // Get template preview image URL
@@ -37,20 +38,22 @@ const getStyleGradient = (code: string) => {
   }
 };
 
+
 export default function TemplatesPage() {
   const router = useRouter();
   const [templates, setTemplates] = useState<TemplateWithStyle[]>([]);
-  const [displayedTemplates, setDisplayedTemplates] = useState<TemplateWithStyle[]>([]);
+  const [filteredTemplates, setFilteredTemplates] = useState<TemplateWithStyle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [hoveredTemplate, setHoveredTemplate] = useState<string | null>(null);
-  
-  const INITIAL_LOAD = 9;
-  const LOAD_MORE_COUNT = 3;
+  const [selectedCategory] = useState('all');
+  const [, setHoveredTemplate] = useState<string | null>(null);
 
   useEffect(() => {
     loadTemplates();
   }, []);
+
+  useEffect(() => {
+    filterTemplates();
+  }, [selectedCategory, templates]);
 
   const loadTemplates = async () => {
     try {
@@ -67,22 +70,15 @@ export default function TemplatesPage() {
               style_code: style.code,
               style_name: style.name,
               style_gradient: style.gradient,
-              style_cost: style.generation_cost
+              style_cost: style.generation_cost,
+              style_icon: style.icon
             });
           });
         }
       });
       
-      // Sort by style display order, then template display order
-      allTemplates.sort((a, b) => {
-        const styleOrder = response.styles.findIndex((s: Style) => s.code === a.style_code) - 
-                          response.styles.findIndex((s: Style) => s.code === b.style_code);
-        if (styleOrder !== 0) return styleOrder;
-        return a.display_order - b.display_order;
-      });
-      
       setTemplates(allTemplates);
-      setDisplayedTemplates(allTemplates.slice(0, INITIAL_LOAD));
+      setFilteredTemplates(allTemplates);
     } catch (error) {
       console.error('Failed to load templates:', error);
       toast.error('Failed to load templates');
@@ -91,19 +87,13 @@ export default function TemplatesPage() {
     }
   };
 
-  const loadMore = useCallback(() => {
-    if (isLoadingMore) return;
-    
-    setIsLoadingMore(true);
-    setTimeout(() => {
-      const currentCount = displayedTemplates.length;
-      const nextTemplates = templates.slice(currentCount, currentCount + LOAD_MORE_COUNT);
-      setDisplayedTemplates([...displayedTemplates, ...nextTemplates]);
-      setIsLoadingMore(false);
-    }, 500); // Simulate loading delay
-  }, [displayedTemplates, templates, isLoadingMore]);
-
-  const hasMore = displayedTemplates.length < templates.length;
+  const filterTemplates = () => {
+    if (selectedCategory === 'all') {
+      setFilteredTemplates(templates);
+    } else {
+      setFilteredTemplates(templates.filter(t => t.style_code === selectedCategory));
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
@@ -184,7 +174,7 @@ export default function TemplatesPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {displayedTemplates.map((template, index) => {
+              {filteredTemplates.map((template, index) => {
                 const templateKey = `${template.style_code}-${template.code}`;
                 return (
                   <motion.div
@@ -263,27 +253,6 @@ export default function TemplatesPage() {
               })}
             </div>
             
-            {/* Load More Button */}
-            {hasMore && (
-              <div className="mt-12 text-center">
-                <Button
-                  onClick={loadMore}
-                  disabled={isLoadingMore}
-                  variant="outline"
-                  size="lg"
-                  className="min-w-[200px]"
-                >
-                  {isLoadingMore ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    <>Load More Templates</>
-                  )}
-                </Button>
-              </div>
-            )}
           </>
         )}
       </div>
