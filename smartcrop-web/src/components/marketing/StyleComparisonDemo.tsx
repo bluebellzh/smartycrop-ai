@@ -8,27 +8,35 @@ import { Button } from '@/components/ui/button'
 const comparisons = [
   {
     id: 1,
-    title: "Portrait to One-Line Art",
-    before: "/images/before-after/portrait-original.jpg",
-    after: "/images/before-after/portrait-oneline.jpg",
-    style: "one-line",
+    title: "Portrait Background Removal",
+    before: "/images/portrait-before.png",
+    after: "/images/portrait-after.png",
+    style: "background-removal",
     gradient: "from-purple-600 to-pink-600"
   },
   {
     id: 2,
-    title: "Photo to Watercolor",
-    before: "/images/before-after/photo-original.jpg",
-    after: "/images/before-after/photo-watercolor.jpg",
-    style: "watercolor",
+    title: "Object Extraction",
+    before: "/images/object-before.png",
+    after: "/images/object-after.png",
+    style: "object",
     gradient: "from-cyan-500 to-blue-600"
   },
   {
     id: 3,
-    title: "Portrait to Oil Painting",
-    before: "/images/before-after/portrait-original-2.jpg",
-    after: "/images/before-after/portrait-oil.jpg",
-    style: "oil-painting",
+    title: "Portrait to One-Line Art",
+    before: "/images/before-after/one-line-before.png",
+    after: "/images/before-after/one-line-after.jpg",
+    style: "one-line",
     gradient: "from-amber-500 to-orange-600"
+  },
+  {
+    id: 4,
+    title: "Portrait to Watercolor",
+    before: "/images/before-after/watercolor-before.png",
+    after: "/images/style-samples/watercolor-sample.jpg",
+    style: "watercolor",
+    gradient: "from-cyan-500 to-blue-600"
   }
 ]
 
@@ -134,27 +142,29 @@ export function StyleComparisonDemo() {
                 onTouchEnd={() => setIsDragging(false)}
               >
                 {/* After Image (Background) */}
-                <div className="absolute inset-0">
-                  <div className="relative w-full h-full bg-gradient-to-br from-gray-100 to-gray-200">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className={`w-3/4 h-3/4 bg-gradient-to-br ${comparison.gradient} rounded-xl opacity-20`} />
-                    </div>
-                    <div className="absolute bottom-4 right-4 bg-black/70 text-white px-3 py-1.5 rounded-lg text-sm font-semibold">
-                      After
-                    </div>
+                <div className="absolute inset-0 bg-white">
+                  <img 
+                    src={comparison.after}
+                    alt={`${comparison.title} - After`}
+                    className="w-full h-full object-contain"
+                  />
+                  <div className="absolute bottom-4 right-4 bg-black/70 text-white px-3 py-1.5 rounded-lg text-sm font-semibold z-10">
+                    After
                   </div>
                 </div>
 
                 {/* Before Image (Overlay) */}
                 <div 
-                  className="absolute inset-0 overflow-hidden"
+                  className="absolute inset-0 overflow-hidden bg-white"
                   style={{ width: `${sliderPosition}%` }}
                 >
-                  <div className="relative w-full h-full bg-gradient-to-br from-gray-200 to-gray-300" style={{ width: `${containerRef.current?.offsetWidth || 0}px` }}>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-3/4 h-3/4 bg-gray-400 rounded-xl opacity-30" />
-                    </div>
-                    <div className="absolute bottom-4 left-4 bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-sm font-semibold">
+                  <div className="relative h-full" style={{ width: `${containerRef.current?.offsetWidth || 0}px` }}>
+                    <img 
+                      src={comparison.before}
+                      alt={`${comparison.title} - Before`}
+                      className="w-full h-full object-contain"
+                    />
+                    <div className="absolute bottom-4 left-4 bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-sm font-semibold z-10">
                       Before
                     </div>
                   </div>
