@@ -206,17 +206,13 @@ export function HeroWithStyles() {
                         {styleExamples[currentStyle].name}
                       </span>
                     </div>
-                    <div className="w-full h-full flex items-center justify-center p-8 bg-gradient-to-br from-gray-50 to-gray-100">
+                    <div className="w-full h-full bg-gradient-to-br from-gray-50 to-gray-100">
                       {/* Display actual demo images */}
-                      {styleExamples[currentStyle].image ? (
-                        <img 
-                          src={styleExamples[currentStyle].image} 
-                          alt={styleExamples[currentStyle].name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className={`w-48 h-48 bg-gradient-to-br ${styleExamples[currentStyle].gradient} rounded-2xl opacity-20`} />
-                      )}
+                      <img 
+                        src={styleExamples[currentStyle].image} 
+                        alt={styleExamples[currentStyle].name}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
                   </div>
                 </motion.div>
