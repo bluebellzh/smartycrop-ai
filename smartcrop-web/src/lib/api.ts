@@ -1029,6 +1029,115 @@ export class APIClient {
     })
   }
 
+  async upscaleStyleImage(imageUrl: string, factor: number = 2) {
+    // Handle both blob URLs and regular URLs
+    let blob: Blob;
+    
+    if (imageUrl.startsWith('blob:')) {
+      // If it's already a blob URL, fetch it directly
+      const response = await fetch(imageUrl);
+      blob = await response.blob();
+    } else {
+      // Convert relative URL to full URL
+      const fullUrl = imageUrl.startsWith('http') 
+        ? imageUrl 
+        : `${this.baseURL?.replace('/api/v1', '') || 'http://localhost:8000'}${imageUrl}`;
+      
+      // Fetch image
+      const response = await fetch(fullUrl);
+      blob = await response.blob();
+    }
+    
+    // Create a File object from the blob
+    const file = new File([blob], 'image.png', { type: 'image/png' });
+    
+    // Create FormData
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upscale_factor', factor.toString());
+    formData.append('output_format', 'PNG');
+    
+    // Make the request with FormData
+    const headers: Record<string, string> = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+    // Don't set Content-Type for FormData - browser will set it with boundary
+    
+    const response = await fetch(`${this.baseURL}/enhancement/upscale`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      let errorDetail = `HTTP error! status: ${response.status}`;
+      
+      try {
+        const errorJson = JSON.parse(errorText);
+        errorDetail = errorJson.detail || errorJson.message || errorDetail;
+      } catch {
+        errorDetail = errorText || errorDetail;
+      }
+      
+      throw new Error(errorDetail);
+    }
+    
+    const result = await response.json();
+    
+    // Convert the response to match expected format
+    return {
+      success: result.success,
+      image_data: result.image_key ? await this.fetchImageAsBase64(result.image_key) : undefined,
+      cost: result.cost,
+      error: result.error
+    };
+  }
+  
+  private async fetchImageAsBase64(imageKey: string): Promise<string> {
+    try {
+      // Handle different types of image keys
+      let fullUrl: string;
+      
+      if (imageKey.startsWith('http')) {
+        // Already a full URL
+        fullUrl = imageKey;
+      } else if (imageKey.startsWith('/storage/') || imageKey.startsWith('/api/')) {
+        // API path that needs base URL
+        fullUrl = `${this.baseURL?.replace('/api/v1', '') || 'http://localhost:8000'}${imageKey}`;
+      } else {
+        // Assume it's a storage key that needs the full storage endpoint with API prefix
+        fullUrl = `${this.baseURL || 'http://localhost:8000/api/v1'}/storage/local/${imageKey}`;
+      }
+      
+      const headers: Record<string, string> = {};
+      if (this.token) {
+        headers['Authorization'] = `Bearer ${this.token}`;
+      }
+      
+      const response = await fetch(fullUrl, { headers });
+      if (!response.ok) {
+        console.error(`Failed to fetch image from ${fullUrl}: ${response.status}`);
+        throw new Error(`Failed to fetch image: ${response.status}`);
+      }
+      
+      const blob = await response.blob();
+      
+      return new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64String = reader.result as string;
+          resolve(base64String.split(',')[1]);
+        };
+        reader.readAsDataURL(blob);
+      });
+    } catch (error) {
+      console.error('Error fetching image as base64:', error);
+      throw error;
+    }
+  }
+
   async getStyleHistory(limit = 20, offset = 0) {
     return this.request<{ jobs: StyleJob[]; total: number }>(`/styles/history?limit=${limit}&offset=${offset}`)
   }

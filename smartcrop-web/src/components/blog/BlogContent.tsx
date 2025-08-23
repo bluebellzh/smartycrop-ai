@@ -7,6 +7,38 @@ interface BlogContentProps {
 }
 
 export function BlogContent({ content }: BlogContentProps) {
+  // Check if content is HTML (contains HTML tags)
+  const isHTML = content.includes('<') && content.includes('>')
+  
+  // If it's HTML, render it directly with proper styling
+  if (isHTML) {
+    return (
+      <div 
+        className="prose prose-lg dark:prose-invert max-w-none
+          prose-headings:font-bold prose-headings:text-gray-900 dark:prose-headings:text-white
+          prose-h1:text-3xl prose-h1:mt-8 prose-h1:mb-6
+          prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4
+          prose-h3:text-xl prose-h3:mt-6 prose-h3:mb-3
+          prose-p:text-gray-600 dark:prose-p:text-gray-300 prose-p:leading-relaxed prose-p:mb-4
+          prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
+          prose-strong:text-gray-900 dark:prose-strong:text-white prose-strong:font-semibold
+          prose-ul:list-disc prose-ul:ml-6 prose-ul:space-y-2
+          prose-ol:list-decimal prose-ol:ml-6 prose-ol:space-y-2
+          prose-li:text-gray-600 dark:prose-li:text-gray-300
+          prose-table:min-w-full prose-table:divide-y prose-table:divide-gray-200 dark:prose-table:divide-gray-700
+          prose-thead:bg-gray-50 dark:prose-thead:bg-gray-800
+          prose-th:px-6 prose-th:py-3 prose-th:text-left prose-th:text-xs prose-th:font-medium prose-th:text-gray-500 dark:prose-th:text-gray-400 prose-th:uppercase prose-th:tracking-wider
+          prose-td:px-6 prose-td:py-4 prose-td:text-sm prose-td:text-gray-600 dark:prose-td:text-gray-300
+          prose-img:rounded-xl prose-img:shadow-lg prose-img:my-8
+          prose-hr:my-8 prose-hr:border-gray-200 dark:prose-hr:border-gray-700
+          prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:pl-4 prose-blockquote:italic
+          prose-code:bg-gray-100 dark:prose-code:bg-gray-800 prose-code:px-2 prose-code:py-1 prose-code:rounded prose-code:text-sm
+          prose-pre:bg-gray-900 prose-pre:text-gray-100 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto"
+        dangerouslySetInnerHTML={{ __html: content }}
+      />
+    )
+  }
+  
   // Parse markdown content into structured elements
   const parseContent = (content: string) => {
     // Split by double newlines to get paragraphs/blocks

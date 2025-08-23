@@ -4,8 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, RefreshCw, ChevronLeft, Sparkles, Palette, Layers, Eye, EyeOff } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Download, RefreshCw, ChevronLeft, Sparkles, Palette, Layers, Eye, EyeOff, Zap } from "lucide-react";
 import { ImageIcon } from "lucide-react"
 import Image from "next/image";
 import { PointsIcon } from "@/components/ui/points-icon";
@@ -16,11 +15,12 @@ import { StyleBackgroundSelector, type BackgroundOption } from "@/components/sty
 import { StyleBackgroundService } from "@/lib/styleBackgroundService";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const styleInfo: Record<string, { name: string; gradient: string; hdCost: number }> = {
-  "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", hdCost: 2 },
-  "watercolor": { name: "Watercolor Painting", gradient: "from-cyan-500 to-blue-600", hdCost: 2 },
-  "oil-painting": { name: "Oil Painting", gradient: "from-amber-500 to-orange-600", hdCost: 2 },
+  "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", hdCost: 3 },
+  "watercolor": { name: "Watercolor Painting", gradient: "from-cyan-500 to-blue-600", hdCost: 3 },
+  "oil-painting": { name: "Oil Painting", gradient: "from-amber-500 to-orange-600", hdCost: 3 },
 };
 
 export default function StyleResultPage() {
@@ -33,13 +33,16 @@ export default function StyleResultPage() {
   
   const [isLoading, setIsLoading] = useState(true);
   const [jobStatus, setJobStatus] = useState<StyleJob | null>(null);
-  const [showOriginal, setShowOriginal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [backgroundOption, setBackgroundOption] = useState<BackgroundOption>({ type: 'transparent' });
   const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null);
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
+  const [activeTab, setActiveTab] = useState<'styled' | 'original' | 'hd'>('styled');
+  const [hdImageUrl, setHdImageUrl] = useState<string | null>(null);
+  const [isUpscaling, setIsUpscaling] = useState(false);
+  const [hdGenerated, setHdGenerated] = useState(false);
 
-  const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", hdCost: 2 };
+  const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", hdCost: 3 };
   
   // Only show Background Studio for one-line style with minimal template
   const showBackgroundStudio = style === 'one-line' && jobStatus?.template === 'minimal';
@@ -79,26 +82,115 @@ export default function StyleResultPage() {
   }, [jobId]);
 
   const handleDownload = async () => {
-    if (jobStatus?.result_url) {
-      try {
-        const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
-        
-        if (backgroundOption.type !== 'transparent') {
+    try {
+      let imageUrl: string | null = null;
+      let fileName: string = '';
+
+      if (activeTab === 'hd' && hdImageUrl) {
+        // HD image download
+        imageUrl = hdImageUrl;
+        fileName = `${style}_hd_2048x2048_${jobId}.png`;
+      } else if (activeTab === 'original' && jobStatus?.original_url) {
+        // Original image download
+        imageUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`;
+        fileName = `${style}_original_${jobId}.png`;
+      } else if (activeTab === 'styled' && jobStatus?.result_url) {
+        // Styled image download (with or without background)
+        if (backgroundOption.type !== 'transparent' && processedImageUrl) {
+          // Download with background
           await StyleBackgroundService.downloadWithBackground(
-            processedImageUrl || fullUrl,
+            processedImageUrl,
             backgroundOption,
             `${style}_styled_with_background_${jobId}.png`
           );
+          return; // Exit early as downloadWithBackground handles the download
         } else {
+          // Download without background
+          imageUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
+          fileName = `${style}_styled_${jobId}.png`;
+        }
+      }
+
+      if (imageUrl) {
+        // Handle blob URLs differently
+        if (imageUrl.startsWith('blob:')) {
+          // For blob URLs, fetch the blob and create a download link
+          const response = await fetch(imageUrl);
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
-          link.href = fullUrl;
-          link.download = `${style}_styled_${jobId}.png`;
+          link.href = url;
+          link.download = fileName;
+          link.click();
+          URL.revokeObjectURL(url);
+        } else {
+          // For regular URLs, direct download
+          const link = document.createElement('a');
+          link.href = imageUrl;
+          link.download = fileName;
           link.click();
         }
-      } catch (err) {
-        console.error('Download failed:', err);
-        toast.error('Failed to download image');
+      } else {
+        toast.error('No image available to download');
       }
+    } catch (err) {
+      console.error('Download failed:', err);
+      toast.error('Failed to download image');
+    }
+  };
+
+  const handleDownloadHD = async () => {
+    if (!user) {
+      toast.error('Please log in to download HD images');
+      return;
+    }
+
+    if (user.points_balance < info.hdCost) {
+      toast.error(`Insufficient points. You need ${info.hdCost} points for HD download.`);
+      return;
+    }
+
+    if (!jobStatus?.result_url) {
+      toast.error('No image available to upscale');
+      return;
+    }
+
+    setIsUpscaling(true);
+    
+    try {
+      // Use the processed image (with background) if available, otherwise use the original result
+      const imageUrlToUpscale = processedImageUrl || jobStatus.result_url;
+      const result = await apiClient.upscaleStyleImage(imageUrlToUpscale, 2);
+      
+      if (result.success && result.image_data) {
+        // Convert base64 to blob URL for display
+        const byteCharacters = atob(result.image_data);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: 'image/png' });
+        const url = URL.createObjectURL(blob);
+        
+        setHdImageUrl(url);
+        setHdGenerated(true);
+        setActiveTab('hd');
+        
+        // Update user points (subtract cost)
+        if (user) {
+          user.points_balance -= info.hdCost;
+        }
+        
+        toast.success(`HD image generated successfully! ${info.hdCost} points used.`);
+      } else {
+        toast.error(result.error || 'Failed to generate HD image');
+      }
+    } catch (err) {
+      console.error('HD generation failed:', err);
+      toast.error('Failed to generate HD image. Please try again.');
+    } finally {
+      setIsUpscaling(false);
     }
   };
 
@@ -258,75 +350,56 @@ export default function StyleResultPage() {
       <div className="flex flex-col lg:flex-row h-[calc(100vh-4rem)]">
         {/* Left Panel - Image Display */}
         <div className="flex-1 flex flex-col p-4 lg:p-6">
-          {/* View Toggle */}
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Button
-                variant={showOriginal ? "outline" : "default"}
-                size="sm"
-                onClick={() => setShowOriginal(false)}
-                className="gap-2"
-              >
-                <Sparkles className="h-4 w-4" />
-                Styled
-              </Button>
-              <Button
-                variant={showOriginal ? "default" : "outline"}
-                size="sm"
-                onClick={() => setShowOriginal(true)}
-                className="gap-2"
-              >
-                <ImageIcon className="h-4 w-4" />
-                Original
-              </Button>
+          {/* Tabs */}
+          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'styled' | 'original' | 'hd')} className="flex-1 flex flex-col">
+            <div className="flex items-center justify-between mb-4">
+              <TabsList className="grid w-fit grid-cols-3">
+                <TabsTrigger value="styled" className="gap-2">
+                  <Sparkles className="h-4 w-4" />
+                  Styled
+                </TabsTrigger>
+                <TabsTrigger value="original" className="gap-2">
+                  <ImageIcon className="h-4 w-4" />
+                  Original
+                </TabsTrigger>
+                <TabsTrigger value="hd" className="gap-2">
+                  <Zap className="h-4 w-4" />
+                  HD {!hdGenerated && <span className="text-xs">(Generate)</span>}
+                </TabsTrigger>
+              </TabsList>
+
+              {/* Mobile Background Toggle */}
+              {showBackgroundStudio && activeTab === 'styled' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsPanelCollapsed(!isPanelCollapsed)}
+                  className="lg:hidden gap-2"
+                >
+                  <Palette className="h-4 w-4" />
+                  Background
+                </Button>
+              )}
             </div>
 
-            {/* Mobile Background Toggle */}
-            {showBackgroundStudio && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsPanelCollapsed(!isPanelCollapsed)}
-                className="lg:hidden gap-2"
-              >
-                <Palette className="h-4 w-4" />
-                Background
-              </Button>
-            )}
-          </div>
-
-          {/* Image Container */}
-          <div className="flex-1 relative bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow-sm">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={showOriginal ? 'original' : 'styled'}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3 }}
-                className="absolute inset-0"
-              >
+            {/* Image Container */}
+            <div className="flex-1 relative bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow-sm mb-4">
+              <TabsContent value="styled" className="absolute inset-0 m-0">
                 <div className="w-full h-full flex items-center justify-center p-4">
-                  <div className="relative max-w-full max-h-full aspect-square">
-                    {showOriginal && jobStatus?.original_url ? (
-                      <Image
-                        src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`}
-                        alt="Original"
-                        width={800}
-                        height={800}
-                        className="object-contain rounded-lg"
-                        unoptimized
-                      />
-                    ) : jobStatus?.result_url ? (
-                      <Image
-                        src={processedImageUrl || `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
-                        alt="Styled Result"
-                        width={800}
-                        height={800}
-                        className="object-contain rounded-lg"
-                        unoptimized
-                        key={processedImageUrl || jobStatus.result_url}
-                      />
+                  <div className="relative w-full h-full flex items-center justify-center">
+                    {jobStatus?.result_url ? (
+                      <div className="relative max-w-full max-h-full" style={{ width: '90%', height: '90%' }}>
+                        <Image
+                          src={processedImageUrl || `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
+                          alt="Styled Result"
+                          width={800}
+                          height={800}
+                          className="w-full h-full object-contain rounded-lg"
+                          style={{ maxWidth: '100%', maxHeight: '100%' }}
+                          unoptimized
+                          key={processedImageUrl || jobStatus.result_url}
+                        />
+                      </div>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
                         <ImageIcon className="w-20 h-20 text-gray-400" />
@@ -334,41 +407,153 @@ export default function StyleResultPage() {
                     )}
                   </div>
                 </div>
-
-                {/* Image Label */}
                 <div className="absolute top-4 left-4">
-                  <div className={cn(
-                    "px-3 py-1 rounded-md text-sm font-medium text-white",
-                    showOriginal ? "bg-gray-600" : "bg-gradient-to-r " + info.gradient
-                  )}>
-                    {showOriginal ? 'Original' : 'Styled'}
+                  <div className={cn("px-3 py-1 rounded-md text-sm font-medium text-white bg-gradient-to-r", info.gradient)}>
+                    Styled
                   </div>
                 </div>
-              </motion.div>
-            </AnimatePresence>
-          </div>
+              </TabsContent>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap gap-3 mt-4">
-            <Button
-              onClick={handleDownload}
-              size="default"
-              className="flex-1 sm:flex-initial bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Download {backgroundOption.type !== 'transparent' ? 'with Background' : ''}
-            </Button>
-            
-            <Button
-              onClick={handleTryAnother}
-              size="default"
-              variant="outline"
-              className="flex-1 sm:flex-initial"
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Try Another
-            </Button>
-          </div>
+              <TabsContent value="original" className="absolute inset-0 m-0">
+                <div className="w-full h-full flex items-center justify-center p-4">
+                  <div className="relative w-full h-full flex items-center justify-center">
+                    {jobStatus?.original_url ? (
+                      <div className="relative max-w-full max-h-full" style={{ width: '90%', height: '90%' }}>
+                        <Image
+                          src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`}
+                          alt="Original"
+                          width={800}
+                          height={800}
+                          className="w-full h-full object-contain rounded-lg"
+                          style={{ maxWidth: '100%', maxHeight: '100%' }}
+                          unoptimized
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <ImageIcon className="w-20 h-20 text-gray-400" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="absolute top-4 left-4">
+                  <div className="px-3 py-1 rounded-md text-sm font-medium text-white bg-gray-600">
+                    Original
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="hd" className="absolute inset-0 m-0">
+                <div className="w-full h-full flex items-center justify-center p-4">
+                  {hdGenerated ? (
+                    <div className="relative w-full h-full flex items-center justify-center">
+                      {hdImageUrl ? (
+                        <div className="relative max-w-full max-h-full" style={{ width: '90%', height: '90%' }}>
+                          <Image
+                            src={hdImageUrl}
+                            alt="HD Result"
+                            width={2048}
+                            height={2048}
+                            className="w-full h-full object-contain rounded-lg"
+                            style={{ maxWidth: '100%', maxHeight: '100%' }}
+                            unoptimized
+                            priority
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <div className="text-center">
+                            <div className="w-16 h-16 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                            <p className="text-gray-600">Generating HD image...</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-4">
+                      <div className="p-8 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-2xl">
+                        <Zap className="w-16 h-16 text-purple-600 dark:text-purple-400" />
+                      </div>
+                      <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Generate HD Version</h3>
+                      <p className="text-gray-600 dark:text-gray-400 text-center max-w-md">
+                        Click the "Generate HD (4K)" button below to upscale your image to 2048×2048 resolution
+                      </p>
+                    </div>
+                  )}
+                </div>
+                {hdGenerated && (
+                  <div className="absolute top-4 left-4">
+                    <div className="px-3 py-1 rounded-md text-sm font-medium text-white bg-gradient-to-r from-yellow-500 to-orange-500">
+                      HD 2048×2048
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+            </div>
+
+            {/* Action Buttons - Centered */}
+            <div className="flex justify-center gap-3">
+              <Button
+                onClick={handleDownload}
+                size="default"
+                className="bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Download
+              </Button>
+              
+              {/* HD Generate/Download Button */}
+              {!hdGenerated ? (
+                <Button
+                  onClick={handleDownloadHD}
+                  size="default"
+                  disabled={isUpscaling || !jobStatus?.result_url || (!!user && user.points_balance < info.hdCost)}
+                  className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white hover:opacity-90"
+                >
+                  {isUpscaling ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="mr-2 h-4 w-4" />
+                      Generate HD (4K)
+                      <span className="ml-2 flex items-center gap-1 text-xs font-semibold">
+                        {info.hdCost} <PointsIcon className="w-3 h-3" />
+                      </span>
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    if (hdImageUrl) {
+                      const link = document.createElement('a');
+                      link.href = hdImageUrl;
+                      link.download = `${style}_hd_2048x2048_${jobId}.png`;
+                      link.click();
+                    }
+                  }}
+                  size="default"
+                  className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white hover:opacity-90"
+                  disabled={!hdImageUrl}
+                >
+                  <Download className="mr-2 h-4 w-4" />
+                  Download HD
+                </Button>
+              )}
+              
+              <Button
+                onClick={handleTryAnother}
+                size="default"
+                variant="outline"
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Try Another
+              </Button>
+            </div>
+          </Tabs>
         </div>
 
         {/* Right Panel - Background Settings (Desktop) */}

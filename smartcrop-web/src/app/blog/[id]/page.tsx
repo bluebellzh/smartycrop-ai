@@ -155,14 +155,6 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           </div>
         </header>
 
-        {/* Featured Image */}
-        <div className="relative h-96 bg-gradient-to-br from-blue-500 to-purple-600 mb-12">
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-white/20 text-6xl font-bold">
-              {post.title.split(' ')[0]}
-            </div>
-          </div>
-        </div>
 
         {/* Content */}
         <div className="px-4 sm:px-6 lg:px-8 pb-12">

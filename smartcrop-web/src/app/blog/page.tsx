@@ -64,19 +64,35 @@ export default function BlogPage() {
         </section>
 
         {/* Product Introduction Section */}
-        <section className="py-12 px-4 sm:px-6 lg:px-8 bg-gray-50 dark:bg-gray-900">
+        <section className="py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-gray-900">
           <div className="max-w-7xl mx-auto">
             <div className="text-center mb-12">
+              <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900 dark:to-pink-900 px-4 py-2 rounded-full mb-4">
+                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <span className="text-sm font-semibold text-purple-700 dark:text-purple-300">NEW: AI Art Styles</span>
+              </div>
               <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
-                Our Product Suite
+                Our AI-Powered Creative Suite
               </h2>
               <p className="text-lg text-gray-600 dark:text-gray-300">
-                Powerful AI tools designed for every image processing need
+                Transform your images with cutting-edge AI technology
               </p>
             </div>
             
-            <div className="grid md:grid-cols-3 gap-6 mb-12">
-              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-shadow">
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-all hover:-translate-y-1 border border-purple-100 dark:border-purple-900">
+                <div className="bg-gradient-to-br from-purple-100 to-pink-100 dark:from-purple-900 dark:to-pink-900 w-12 h-12 rounded-lg flex items-center justify-center mb-4">
+                  <Sparkles className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+                </div>
+                <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white">
+                  AI Art Styles
+                </h3>
+                <p className="text-gray-600 dark:text-gray-300 text-sm">
+                  Transform portraits into one-line art, watercolors, and oil paintings with AI.
+                </p>
+              </div>
+
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-all hover:-translate-y-1">
                 <div className="bg-blue-100 dark:bg-blue-900 w-12 h-12 rounded-lg flex items-center justify-center mb-4">
                   <Sparkles className="w-6 h-6 text-blue-600 dark:text-blue-400" />
                 </div>
@@ -84,11 +100,11 @@ export default function BlogPage() {
                   Background Removal
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  Remove backgrounds from any image with AI precision. Perfect for product photos, portraits, and creative projects.
+                  Remove backgrounds instantly with 99% accuracy using advanced AI.
                 </p>
               </div>
 
-              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-shadow">
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-all hover:-translate-y-1">
                 <div className="bg-purple-100 dark:bg-purple-900 w-12 h-12 rounded-lg flex items-center justify-center mb-4">
                   {/* eslint-disable-next-line jsx-a11y/alt-text */}
                   <Image className="w-6 h-6 text-purple-600 dark:text-purple-400" />
@@ -97,11 +113,11 @@ export default function BlogPage() {
                   Icon Extraction
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  Extract clean icons and logos from screenshots or images. Ideal for designers and developers.
+                  Extract clean icons and logos from any source with precision.
                 </p>
               </div>
 
-              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-shadow">
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-all hover:-translate-y-1">
                 <div className="bg-green-100 dark:bg-green-900 w-12 h-12 rounded-lg flex items-center justify-center mb-4">
                   <Users className="w-6 h-6 text-green-600 dark:text-green-400" />
                 </div>
@@ -109,18 +125,24 @@ export default function BlogPage() {
                   Portrait Mode
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300 text-sm">
-                  Professional portrait enhancement with intelligent background removal and subject detection.
+                  Professional portrait enhancement with intelligent edge detection.
                 </p>
               </div>
             </div>
 
             <div className="text-center">
               <Link
-                href="/extract"
-                className="inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                href="/templates"
+                className="inline-flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-xl text-white bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 mr-4"
               >
-                Try All Features Free
+                Explore Art Styles
                 <ArrowRight className="ml-2 w-5 h-5" />
+              </Link>
+              <Link
+                href="/extract"
+                className="inline-flex items-center justify-center px-8 py-3 border-2 border-gray-200 dark:border-gray-700 text-base font-medium rounded-xl text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all"
+              >
+                Try Background Removal
               </Link>
             </div>
           </div>

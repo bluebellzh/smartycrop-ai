@@ -56,8 +56,6 @@ export function Navigation() {
                       ? 'relative inline-flex items-center gap-1.5 px-3 py-1.5 -mx-3 -my-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 text-purple-700 font-semibold transition-all duration-300 shadow-sm hover:shadow-md' 
                       : item.isPremium
                       ? 'inline-flex items-center gap-1.5 text-purple-600 hover:text-purple-700 font-medium transition-colors duration-200 relative group'
-                      : item.highlight
-                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 -mx-3 -my-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold transition-all duration-300 shadow-md hover:shadow-lg'
                       : 'text-gray-700 hover:text-indigo-600 font-medium transition-colors duration-200 relative group'
                     }
                   `}
@@ -83,7 +81,7 @@ export function Navigation() {
                       {item.badge}
                     </span>
                   )}
-                  {!item.isPremium && !item.highlight && (
+                  {!item.isPremium && (
                     <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:w-full transition-all duration-300"></span>
                   )}
                 </motion.a>
@@ -142,8 +140,6 @@ export function Navigation() {
                   ? 'text-purple-700 font-semibold hover:text-purple-800' 
                   : item.isPremium
                   ? 'text-purple-600 hover:text-purple-700 font-medium'
-                  : item.highlight
-                  ? 'text-indigo-600 font-semibold hover:text-indigo-700'
                   : 'text-gray-700 hover:text-indigo-600 font-medium'
                 }
               `}
