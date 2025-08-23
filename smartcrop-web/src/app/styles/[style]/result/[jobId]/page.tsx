@@ -155,11 +155,18 @@ export default function StyleResultPage() {
       return;
     }
 
+    // Clear any existing HD image before generating new one
+    if (hdImageUrl && hdImageUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(hdImageUrl);
+      setHdImageUrl(null);
+    }
+    setHdGenerated(false);
     setIsUpscaling(true);
     
     try {
       // Use the processed image (with background) if available, otherwise use the original result
       const imageUrlToUpscale = processedImageUrl || jobStatus.result_url;
+      console.log('Upscaling image from URL:', imageUrlToUpscale);
       const result = await apiClient.upscaleStyleImage(imageUrlToUpscale, 2);
       
       if (result.success && result.image_data) {
@@ -171,6 +178,12 @@ export default function StyleResultPage() {
         }
         const byteArray = new Uint8Array(byteNumbers);
         const blob = new Blob([byteArray], { type: 'image/png' });
+        
+        // Revoke old URL if it exists to prevent memory leaks
+        if (hdImageUrl && hdImageUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(hdImageUrl);
+        }
+        
         const url = URL.createObjectURL(blob);
         
         setHdImageUrl(url);
@@ -208,6 +221,18 @@ export default function StyleResultPage() {
       setProcessedImageUrl(null);
     }
   }, [backgroundOption, jobStatus?.result_url]);
+
+  // Cleanup blob URLs on unmount
+  useEffect(() => {
+    return () => {
+      if (hdImageUrl && hdImageUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(hdImageUrl);
+      }
+      if (processedImageUrl && processedImageUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(processedImageUrl);
+      }
+    };
+  }, []);
 
   const handleTryAnother = () => {
     router.push(`/styles/${style}`);

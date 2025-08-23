@@ -1,17 +1,18 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
+import Image from 'next/image'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { createBlogPostSchema } from '@/lib/seo-schemas'
 import { blogPosts } from '@/lib/blog-posts'
+import { NewsletterForm } from '@/components/blog/NewsletterForm'
 import { 
   Calendar,
   Clock,
   ArrowRight,
   Tag,
   Sparkles,
-  Image,
+  Image as ImageIcon,
   Users,
-  Shield,
   Globe
 } from 'lucide-react'
 
@@ -106,8 +107,7 @@ export default function BlogPage() {
 
               <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm hover:shadow-lg transition-all hover:-translate-y-1">
                 <div className="bg-purple-100 dark:bg-purple-900 w-12 h-12 rounded-lg flex items-center justify-center mb-4">
-                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                  <Image className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+                  <ImageIcon className="w-6 h-6 text-purple-600 dark:text-purple-400" />
                 </div>
                 <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white">
                   Icon Extraction
@@ -154,6 +154,14 @@ export default function BlogPage() {
             <div className="max-w-7xl mx-auto">
               <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden">
                 <div className="md:grid md:grid-cols-2">
+                  <div className="relative h-64 md:h-auto">
+                    <Image 
+                      src={featuredPost.image} 
+                      alt={featuredPost.title}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
                   <div className="bg-gradient-to-br from-blue-500 to-purple-600 p-8 md:p-12 flex items-center">
                     <div className="w-full">
                       <div className="flex items-center text-white/80 text-sm mb-4">
@@ -177,28 +185,6 @@ export default function BlogPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="p-8 md:p-12">
-                    <p className="text-gray-600 dark:text-gray-300 mb-6 line-clamp-3">
-                      {featuredPost.excerpt}
-                    </p>
-                    <div className="flex flex-wrap gap-2 mb-6">
-                      {featuredPost.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full text-sm"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                    <Link
-                      href={`/blog/${featuredPost.id}`}
-                      className="inline-flex items-center text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
-                    >
-                      Read Full Article
-                      <ArrowRight className="ml-2 w-4 h-4" />
-                    </Link>
-                  </div>
                 </div>
               </div>
             </div>
@@ -217,8 +203,13 @@ export default function BlogPage() {
                   key={post.id}
                   className="bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-lg transition-shadow overflow-hidden"
                 >
-                  <div className="bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 h-48 flex items-center justify-center">
-                    <Globe className="w-16 h-16 text-gray-400 dark:text-gray-500" />
+                  <div className="relative h-48 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600">
+                    <Image 
+                      src={post.image} 
+                      alt={post.title}
+                      fill
+                      className="object-cover"
+                    />
                   </div>
                   <div className="p-6">
                     <div className="flex items-center text-sm text-gray-500 dark:text-gray-400 mb-3">
@@ -254,33 +245,7 @@ export default function BlogPage() {
         </section>
 
         {/* Newsletter Section */}
-        <section className="py-16 px-4 sm:px-6 lg:px-8 bg-gradient-to-r from-blue-600 to-purple-600">
-          <div className="max-w-4xl mx-auto text-center">
-            <Shield className="w-12 h-12 text-white mx-auto mb-4" />
-            <h2 className="text-3xl font-bold text-white mb-4">
-              Stay Updated
-            </h2>
-            <p className="text-xl text-blue-100 mb-8">
-              Get the latest tips, tutorials, and product updates delivered to your inbox.
-            </p>
-            <form className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="flex-1 px-4 py-3 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white"
-              />
-              <button
-                type="submit"
-                className="px-6 py-3 bg-white text-blue-600 font-medium rounded-lg hover:bg-gray-100 transition-colors"
-              >
-                Subscribe
-              </button>
-            </form>
-            <p className="text-sm text-blue-100 mt-4">
-              We respect your privacy. Unsubscribe at any time.
-            </p>
-          </div>
-        </section>
+        <NewsletterForm />
       </div>
     </>
   )

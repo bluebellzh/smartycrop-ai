@@ -122,6 +122,7 @@ async def upscale_image(
         
         # Read uploaded file
         image_data = await file.read()
+        logger.info(f"Received image data size: {len(image_data)} bytes for upscaling")
         
         # Upscale the image
         result = await ImageEnhancementService.upscale_image(
@@ -133,11 +134,13 @@ async def upscale_image(
         if not result.success:
             raise HTTPException(status_code=500, detail=result.error)
         
-        # Store the upscaled image
+        # Store the upscaled image with unique job ID
+        import uuid
+        unique_job_id = f"upscale-{current_user.id}-{str(uuid.uuid4())[:8]}"
         storage = UserStyleStorageService()
         image_key = await storage.upload_result_image(
             user_id=str(current_user.id),
-            job_id=f"upscale-{current_user.id}",
+            job_id=unique_job_id,
             image_data=result.image_data,
             is_watermarked=False
         )

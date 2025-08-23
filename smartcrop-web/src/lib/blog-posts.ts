@@ -19,7 +19,7 @@ export const blogPosts: BlogPost[] = [
     excerpt: 'Introducing our revolutionary AI art transformation features - turn portraits into one-line art, watercolors, and oil paintings in seconds.',
     category: 'New Feature',
     author: 'SmartyCrop Team',
-    date: '2025-08-22',
+    date: '2024-11-20',
     readTime: '7 min read',
     image: '/images/style-samples/watercolor-sample.jpg',
     tags: ['AI Art', 'Style Transfer', 'New Feature', 'Portrait Art'],
@@ -810,7 +810,7 @@ Batch processing is available for Pro and Enterprise plans through our API. This
 </p>
 </details>
 
-## Product Roadmap
+<h2 style="font-size: 28px; font-weight: 600; line-height: 1.3; margin-top: 32px; margin-bottom: 20px; color: #2c3e50;">Product Roadmap</h2>
 
 <div style="background: #f8f9fa; padding: 25px; border-radius: 12px; margin: 20px 0;">
 
@@ -849,7 +849,7 @@ Batch processing is available for Pro and Enterprise plans through our API. This
 
 </div>
 
-## Start Your Artistic Journey Today
+<h2 style="font-size: 28px; font-weight: 600; line-height: 1.3; margin-top: 32px; margin-bottom: 20px; color: #2c3e50;">Start Your Artistic Journey Today</h2>
 
 <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px; border-radius: 16px; text-align: center; margin: 40px 0;">
 <h3 style="color: white; margin-bottom: 20px;">Transform Your First Photo Free</h3>
@@ -864,7 +864,7 @@ Start Creating Now →
 </div>
 </div>
 
-### Stay Connected
+<h3 style="font-size: 22px; font-weight: 600; line-height: 1.4; margin-top: 28px; margin-bottom: 16px; color: #2c3e50;">Stay Connected</h3>
 
 <div style="display: flex; justify-content: center; gap: 40px; margin: 40px 0;">
 <div style="text-align: center;">
@@ -900,9 +900,9 @@ Daily inspiration<br>
     excerpt: 'Discover how SmartyCrop is transforming the way creators and businesses process images with cutting-edge AI technology.',
     category: 'Product Launch',
     author: 'SmartyCrop Team',
-    date: '2025-12-01',
+    date: '2024-10-15',
     readTime: '5 min read',
-    image: '/blog/introducing-smartycrop.jpg',
+    image: '/images/demo-grids/ui-icons-grid.png',
     tags: ['Product', 'AI', 'Launch'],
     featured: false,
     content: `
@@ -994,9 +994,9 @@ The future of image processing is here, and it's powered by AI. Welcome to Smart
     excerpt: 'Learn professional techniques for perfect background removal using SmartyCrop\'s AI-powered tools.',
     category: 'Tutorial',
     author: 'Design Team',
-    date: '2025-11-28',
+    date: '2024-11-10',
     readTime: '8 min read',
-    image: '/blog/background-removal-guide.jpg',
+    image: '/images/object-after.png',
     tags: ['Tutorial', 'Background Removal', 'Tips'],
     content: `
 # Master Background Removal: A Complete Guide
@@ -1163,9 +1163,9 @@ Ready to transform your images? Try SmartyCrop today and experience the future o
     excerpt: 'Extract high-quality icons from any source with SmartyCrop\'s specialized icon extraction mode.',
     category: 'Feature Spotlight',
     author: 'Product Team',
-    date: '2025-11-25',
+    date: '2024-11-05',
     readTime: '6 min read',
-    image: '/blog/icon-extraction.jpg',
+    image: '/images/demo-grids/emoji-grid-1.png',
     tags: ['Icons', 'Design', 'Feature'],
     content: `
 # Icon Extraction Made Simple: From Apps to Assets
@@ -1365,9 +1365,9 @@ Try SmartyCrop's icon extraction mode today and transform your design workflow.
     excerpt: 'Create stunning portrait photos with our AI-powered portrait background removal.',
     category: 'Feature Spotlight',
     author: 'AI Team',
-    date: '2025-11-15',
+    date: '2024-10-28',
     readTime: '5 min read',
-    image: '/blog/portrait-mode.jpg',
+    image: '/images/portrait-after.png',
     tags: ['Portrait', 'AI', 'Photography'],
     content: `
 # AI Portrait Mode: Professional Headshots in Seconds
@@ -1592,9 +1592,9 @@ Transform your photos today - try SmartyCrop's Portrait Mode and see the differe
     excerpt: 'Compare SmartyCrop\'s AI approach with traditional image editing tools and see the difference.',
     category: 'Comparison',
     author: 'Research Team',
-    date: '2025-11-10',
+    date: '2024-10-20',
     readTime: '10 min read',
-    image: '/blog/ai-comparison.jpg',
+    image: '/images/icon-grid.jpg',
     tags: ['AI', 'Comparison', 'Technology'],
     content: `
 # SmartyCrop vs Traditional Tools: Why AI Wins

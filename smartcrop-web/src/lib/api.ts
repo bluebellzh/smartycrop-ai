@@ -1030,11 +1030,14 @@ export class APIClient {
   }
 
   async upscaleStyleImage(imageUrl: string, factor: number = 2) {
+    console.log('upscaleStyleImage called with:', { imageUrl, factor });
+    
     // Handle both blob URLs and regular URLs
     let blob: Blob;
     
     if (imageUrl.startsWith('blob:')) {
       // If it's already a blob URL, fetch it directly
+      console.log('Fetching from blob URL');
       const response = await fetch(imageUrl);
       blob = await response.blob();
     } else {
@@ -1043,13 +1046,15 @@ export class APIClient {
         ? imageUrl 
         : `${this.baseURL?.replace('/api/v1', '') || 'http://localhost:8000'}${imageUrl}`;
       
+      console.log('Fetching from full URL:', fullUrl);
       // Fetch image
       const response = await fetch(fullUrl);
       blob = await response.blob();
     }
     
+    console.log('Blob size:', blob.size, 'type:', blob.type);
     // Create a File object from the blob
-    const file = new File([blob], 'image.png', { type: 'image/png' });
+    const file = new File([blob], 'image.png', { type: blob.type || 'image/png' });
     
     // Create FormData
     const formData = new FormData();
@@ -1111,12 +1116,20 @@ export class APIClient {
         fullUrl = `${this.baseURL || 'http://localhost:8000/api/v1'}/storage/local/${imageKey}`;
       }
       
+      // Add cache-busting parameter to prevent browser caching
+      const separator = fullUrl.includes('?') ? '&' : '?';
+      fullUrl = `${fullUrl}${separator}t=${Date.now()}`;
+      
       const headers: Record<string, string> = {};
       if (this.token) {
         headers['Authorization'] = `Bearer ${this.token}`;
       }
+      headers['Cache-Control'] = 'no-cache';
       
-      const response = await fetch(fullUrl, { headers });
+      const response = await fetch(fullUrl, { 
+        headers,
+        cache: 'no-store' // Prevent caching
+      });
       if (!response.ok) {
         console.error(`Failed to fetch image from ${fullUrl}: ${response.status}`);
         throw new Error(`Failed to fetch image: ${response.status}`);

@@ -177,6 +177,7 @@ class ImageEnhancementService:
             # Check input image dimensions
             img = Image.open(io.BytesIO(image_data))
             input_width, input_height = img.size
+            logger.info(f"Input image dimensions: {input_width}x{input_height}, size: {len(image_data)} bytes")
             
             # Calculate output dimensions
             output_width = input_width * upscale_factor
@@ -202,6 +203,7 @@ class ImageEnhancementService:
             
             # Encode image
             image_base64 = cls._encode_image(image_data)
+            logger.info(f"Encoded image for upscaling, base64 starts with: {image_base64[:80]}...")
             
             # Prepare upscaling payload
             payload = [
@@ -217,6 +219,7 @@ class ImageEnhancementService:
             ]
             
             logger.info(f"Upscaling image {upscale_factor}x to {output_width}x{output_height}")
+            logger.info(f"Sending imageUpscale task to Runware API with factor {upscale_factor}")
             
             # Make API call
             async with httpx.AsyncClient(timeout=120) as client:
@@ -231,7 +234,9 @@ class ImageEnhancementService:
                 
                 if response.status_code == 200:
                     data = response.json()
+                    logger.info(f"Runware API response keys: {data[0].keys() if isinstance(data, list) else data.keys()}")
                     result = data[0] if isinstance(data, list) else data.get("data", [])[0]
+                    logger.info(f"Result contains: taskType={result.get('taskType')}, taskUUID={result.get('taskUUID')}")
                     
                     # Extract upscaled image
                     image_data_uri = result.get("imageDataURI") or result.get("outputImageDataURI")
