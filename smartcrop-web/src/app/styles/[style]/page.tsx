@@ -1,144 +1,116 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, Sparkles, Check } from "lucide-react";
+import { ChevronLeft, Sparkles, Check, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
-
-interface StyleTemplate {
-  id: string;
-  name: string;
-  description: string;
-  previewImage: string;
-}
-
-const styleTemplates: Record<string, StyleTemplate[]> = {
-  "one-line": [
-    {
-      id: "minimal",
-      name: "Minimal",
-      description: "Clean continuous line, no facial details",
-      previewImage: "/templates/one-line-minimal.jpg",
-    },
-    {
-      id: "detailed",
-      name: "Detailed",
-      description: "Includes facial features and fine details",
-      previewImage: "/templates/one-line-detailed.jpg",
-    },
-    {
-      id: "flowing",
-      name: "Flowing",
-      description: "Artistic single-line flow",
-      previewImage: "/templates/one-line-flowing.jpg",
-    },
-    {
-      id: "abstract",
-      name: "Abstract",
-      description: "Creative interpretation with single line",
-      previewImage: "/templates/one-line-abstract.jpg",
-    },
-  ],
-  "watercolor": [
-    {
-      id: "soft-wash",
-      name: "Soft Wash",
-      description: "Light, dreamy effect (great for memorials)",
-      previewImage: "/templates/watercolor-soft.jpg",
-    },
-    {
-      id: "vibrant",
-      name: "Vibrant",
-      description: "Bold, saturated colors",
-      previewImage: "/templates/watercolor-vibrant.jpg",
-    },
-    {
-      id: "vintage",
-      name: "Vintage",
-      description: "Classic watercolor with muted tones",
-      previewImage: "/templates/watercolor-vintage.jpg",
-    },
-    {
-      id: "ethereal",
-      name: "Ethereal",
-      description: "Soft, heavenly style (perfect for pet memorials)",
-      previewImage: "/templates/watercolor-ethereal.jpg",
-    },
-  ],
-  "oil-painting": [
-    {
-      id: "classic",
-      name: "Classic",
-      description: "Traditional portrait style",
-      previewImage: "/templates/oil-classic.jpg",
-    },
-    {
-      id: "impressionist",
-      name: "Impressionist",
-      description: "Loose brushstrokes, vibrant",
-      previewImage: "/templates/oil-impressionist.jpg",
-    },
-    {
-      id: "modern",
-      name: "Modern",
-      description: "Bold colors and strokes",
-      previewImage: "/templates/oil-modern.jpg",
-    },
-    {
-      id: "renaissance",
-      name: "Renaissance",
-      description: "Old master technique",
-      previewImage: "/templates/oil-renaissance.jpg",
-    },
-  ],
-};
-
-const styleInfo: Record<string, { name: string; gradient: string }> = {
-  "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600" },
-  "watercolor": { name: "Watercolor Painting", gradient: "from-cyan-500 to-blue-600" },
-  "oil-painting": { name: "Oil Painting", gradient: "from-amber-500 to-orange-600" },
-};
+import { apiClient, type Style, type StyleTemplate } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { UserMenu } from "@/components/shared/UserMenu";
+import { PointsIcon } from "@/components/ui/points-icon";
 
 export default function StyleCategoryPage() {
   const router = useRouter();
   const params = useParams();
-  const style = params.style as string;
-  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
+  const styleCode = params.style as string;
+  
+  const [currentStyle, setCurrentStyle] = useState<Style | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<StyleTemplate | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const templates = styleTemplates[style] || [];
-  const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700" };
+  const loadStyleData = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const response = await apiClient.getAvailableStyles();
+      
+      const foundStyle = response.styles.find(s => s.code === styleCode);
+      if (!foundStyle) {
+        toast.error('Style not found');
+        router.push('/styles');
+        return;
+      }
+      
+      setCurrentStyle(foundStyle);
+      
+      // Use local template images
+      if (foundStyle.templates && foundStyle.templates.length > 0) {
+        foundStyle.templates = foundStyle.templates.map(t => ({
+          ...t,
+          preview_image_url: `/images/templates/${styleCode}/${t.code}/preview.jpg`,
+          thumbnail_image_url: `/images/templates/${styleCode}/${t.code}/thumbnail.jpg`
+        }));
+      }
+    } catch (error) {
+      console.error('Failed to load style data:', error);
+      toast.error('Failed to load style data');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [styleCode, router]);
 
-  const handleTemplateSelect = (templateId: string) => {
-    setSelectedTemplate(templateId);
+  useEffect(() => {
+    loadStyleData();
+  }, [loadStyleData]);
+
+  const handleTemplateSelect = (template: StyleTemplate) => {
+    setSelectedTemplate(template);
     // Navigate to create page with selected template
-    router.push(`/styles/${style}/create?template=${templateId}`);
+    router.push(`/styles/${styleCode}/create?template=${template.code}`);
   };
+
+  // Get gradient for style
+  const getGradient = () => {
+    if (currentStyle?.gradient) return currentStyle.gradient;
+    switch (styleCode) {
+      case "one-line": return "from-purple-600 to-pink-600";
+      case "watercolor": return "from-cyan-500 to-blue-600";
+      case "oil-painting": return "from-amber-500 to-orange-600";
+      default: return "from-gray-600 to-gray-700";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+      </div>
+    );
+  }
+
+  if (!currentStyle) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
       {/* Header */}
-      <div className={`relative overflow-hidden bg-gradient-to-r ${info.gradient} text-white`}>
+      <div className={`relative overflow-hidden text-white`}
+           style={{ background: currentStyle.gradient || `linear-gradient(135deg, ${getGradient()})` }}>
         <div className="absolute inset-0 bg-black/20" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-          <Button
-            variant="ghost"
-            className="mb-6 text-white hover:text-white/80"
-            onClick={() => router.push("/styles")}
-          >
-            <ChevronLeft className="mr-2" />
-            Back to Gallery
-          </Button>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex items-center justify-between mb-4">
+            <Button
+              variant="ghost"
+              className="text-white hover:text-white/80 hover:bg-white/20"
+              onClick={() => router.push("/styles")}
+            >
+              <ChevronLeft className="mr-2 h-4 w-4" />
+              <span>Back to Styles</span>
+            </Button>
+            <UserMenu />
+          </div>
           
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
+            className="py-8"
           >
-            <h1 className="text-4xl font-bold mb-4">{info.name}</h1>
+            <h1 className="text-4xl font-bold mb-4">{currentStyle.name}</h1>
             <p className="text-xl text-white/90">
-              Choose a template to transform your photo
+              {currentStyle.description || "Choose a template to transform your photo"}
             </p>
           </motion.div>
         </div>
@@ -156,7 +128,7 @@ export default function StyleCategoryPage() {
           </h2>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {templates.map((template, index) => (
+            {currentStyle.templates?.map((template, index) => (
               <motion.div
                 key={template.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -165,11 +137,11 @@ export default function StyleCategoryPage() {
               >
                 <Card
                   className={`relative overflow-hidden cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-xl ${
-                    selectedTemplate === template.id ? "ring-2 ring-purple-600" : ""
+                    selectedTemplate?.id === template.id ? "ring-2 ring-purple-600" : ""
                   }`}
-                  onClick={() => handleTemplateSelect(template.id)}
+                  onClick={() => handleTemplateSelect(template)}
                 >
-                  {selectedTemplate === template.id && (
+                  {selectedTemplate?.id === template.id && (
                     <div className="absolute top-2 right-2 z-10 bg-purple-600 text-white rounded-full p-1">
                       <Check className="w-4 h-4" />
                     </div>
@@ -177,13 +149,25 @@ export default function StyleCategoryPage() {
                   
                   <CardContent className="p-0">
                     {/* Template Preview */}
-                    <div className="relative h-48 bg-gray-200 dark:bg-gray-700">
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className={`p-3 rounded-lg bg-gradient-to-br ${info.gradient} text-white/20`}>
+                    <div className="relative h-48 bg-gray-100 dark:bg-gray-800">
+                      {template.preview_image_url ? (
+                        <img
+                          src={template.preview_image_url}
+                          alt={template.name}
+                          className="absolute inset-0 w-full h-full object-cover"
+                          onError={(e) => {
+                            // Show placeholder on error
+                            const target = e.target as HTMLImageElement;
+                            target.style.display = 'none';
+                          }}
+                        />
+                      ) : null}
+                      <div className="absolute inset-0 flex items-center justify-center"
+                           style={{ display: template.preview_image_url ? 'none' : 'flex' }}>
+                        <div className={`p-3 rounded-lg bg-gradient-to-br ${currentStyle.gradient || getGradient()} text-white/20`}>
                           <Sparkles className="w-12 h-12" />
                         </div>
                       </div>
-                      {/* Add actual preview images when available */}
                     </div>
                     
                     {/* Template Info */}
@@ -192,13 +176,13 @@ export default function StyleCategoryPage() {
                         {template.name}
                       </h3>
                       <p className="text-sm text-gray-600 dark:text-gray-400">
-                        {template.description}
+                        {template.description || "Transform your photo with this style"}
                       </p>
                     </div>
                   </CardContent>
                 </Card>
               </motion.div>
-            ))}
+            )) || []}
           </div>
 
           {/* CTA Section */}
@@ -216,9 +200,9 @@ export default function StyleCategoryPage() {
                 Select a template above to continue to the upload page
               </p>
               <div className="inline-flex items-center gap-2 bg-purple-100 dark:bg-purple-900/30 px-4 py-2 rounded-full">
-                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <PointsIcon className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                 <span className="text-purple-700 dark:text-purple-300 font-medium">
-                  2 points per transformation
+                  {currentStyle.generation_cost || 2} points per transformation
                 </span>
               </div>
             </div>

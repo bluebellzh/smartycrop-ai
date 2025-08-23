@@ -102,28 +102,28 @@ def generate_style_params(style_code: str, template_code: Optional[str] = None) 
     params = {}
     
     # Style-specific adjustments
+    # Note: bytedance:4@1 (SeedEdit v3.0) doesn't support 'steps' parameter
+    # Using CFGScale instead of guidanceScale for this model
+    # Using 5.5 for all styles as it works well with bytedance:4@1
     style_adjustments = {
-        "one-line": {"guidanceScale": 8.0, "strength": 0.7, "steps": 25},
-        "watercolor": {"guidanceScale": 7.5, "strength": 0.8, "steps": 30},
-        "oil-painting": {"guidanceScale": 9.0, "strength": 0.85, "steps": 35},
-        "pencil-sketch": {"guidanceScale": 6.5, "strength": 0.75, "steps": 20},
-        "digital-art": {"guidanceScale": 8.5, "strength": 0.8, "steps": 30},
-        "anime": {"guidanceScale": 9.0, "strength": 0.9, "steps": 35},
-        "photorealistic": {"guidanceScale": 7.0, "strength": 0.6, "steps": 40},
-        "abstract": {"guidanceScale": 10.0, "strength": 0.95, "steps": 30},
+        "one-line": {"CFGScale": 5.5, "strength": 0.7},
+        "watercolor": {"CFGScale": 5.5, "strength": 0.8},
+        "oil-painting": {"CFGScale": 5.5, "strength": 0.85},
+        "pencil-sketch": {"CFGScale": 5.5, "strength": 0.75},
+        "digital-art": {"CFGScale": 5.5, "strength": 0.8},
+        "anime": {"CFGScale": 5.5, "strength": 0.9},
+        "photorealistic": {"CFGScale": 5.5, "strength": 0.6},
+        "abstract": {"CFGScale": 5.5, "strength": 0.95},
     }
     
     if style_code in style_adjustments:
         params.update(style_adjustments[style_code])
     
-    # Template-specific adjustments
+    # Template-specific adjustments for bytedance model
     if template_code:
         template_adjustments = {
-            "minimal": {"steps": max(15, params.get("steps", 20) - 5)},
-            "detailed": {
-                "steps": min(50, params.get("steps", 30) + 10),
-                "guidanceScale": min(12, params.get("guidanceScale", 8) + 1),
-            },
+            "minimal": {"CFGScale": 5.5},  # Keep same value for stability
+            "detailed": {"CFGScale": 5.5},  # Keep same value for stability
             "balanced": {},  # Use default parameters
         }
         
