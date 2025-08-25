@@ -157,6 +157,19 @@ class RunwareIntegration:
             image_base64 = cls._encode_image(image_data)
             logger.debug(f"Encoded image to base64, length: {len(image_base64)} chars")
 
+            # Filter out unsupported parameters for SeedEdit model
+            # SeedEdit v3.0 (bytedance:4@1) doesn't support 'steps', 'strength', 'width', or 'height' parameters
+            if model == "bytedance:4@1":
+                unsupported_params = ["steps", "strength", "width", "height"]
+                filtered_params = {}
+                for k, v in params.items():
+                    if k in unsupported_params:
+                        logger.info(f"Removing unsupported '{k}' parameter for SeedEdit model")
+                    else:
+                        filtered_params[k] = v
+            else:
+                filtered_params = params
+
             # Prepare payload
             task_uuid = str(uuid.uuid4())
             payload = [
@@ -169,7 +182,7 @@ class RunwareIntegration:
                     "includeCost": True,
                     "numberResults": 1,
                     "outputType": ["dataURI", "URL"],
-                    **params,
+                    **filtered_params,
                 }
             ]
 

@@ -41,11 +41,22 @@ export default function StyleResultPage() {
   const [hdImageUrl, setHdImageUrl] = useState<string | null>(null);
   const [isUpscaling, setIsUpscaling] = useState(false);
   const [hdGenerated, setHdGenerated] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
 
   const info = styleInfo[style] || { name: "Style", gradient: "from-gray-600 to-gray-700", hdCost: 3 };
   
   // Only show Background Studio for one-line style with minimal template
   const showBackgroundStudio = style === 'one-line' && jobStatus?.template === 'minimal';
+
+  // Helper function to get API URL consistently
+  const getApiBaseUrl = () => {
+    if (typeof window === 'undefined') return 'http://localhost:8000';
+    return process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000';
+  };
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   useEffect(() => {
     let pollTimeout: NodeJS.Timeout;
@@ -92,7 +103,7 @@ export default function StyleResultPage() {
         fileName = `${style}_hd_2048x2048_${jobId}.png`;
       } else if (activeTab === 'original' && jobStatus?.original_url) {
         // Original image download
-        imageUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`;
+        imageUrl = `${getApiBaseUrl()}${jobStatus.original_url}`;
         fileName = `${style}_original_${jobId}.png`;
       } else if (activeTab === 'styled' && jobStatus?.result_url) {
         // Styled image download (with or without background)
@@ -106,7 +117,7 @@ export default function StyleResultPage() {
           return; // Exit early as downloadWithBackground handles the download
         } else {
           // Download without background
-          imageUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
+          imageUrl = `${getApiBaseUrl()}${jobStatus.result_url}`;
           fileName = `${style}_styled_${jobId}.png`;
         }
       }
@@ -209,7 +220,7 @@ export default function StyleResultPage() {
 
   useEffect(() => {
     if (jobStatus?.result_url && backgroundOption.type !== 'transparent') {
-      const fullUrl = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`;
+      const fullUrl = `${getApiBaseUrl()}${jobStatus.result_url}`;
       
       StyleBackgroundService.applyBackground(fullUrl, backgroundOption)
         .then(url => setProcessedImageUrl(url))
@@ -359,7 +370,7 @@ export default function StyleResultPage() {
             </div>
             
             <div className="flex items-center gap-4">
-              {user && (
+              {isMounted && user && (
                 <div className="hidden sm:flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                   <span>{user.points_balance}</span>
                   <PointsIcon className="w-4 h-4" />
@@ -412,10 +423,10 @@ export default function StyleResultPage() {
               <TabsContent value="styled" className="absolute inset-0 m-0">
                 <div className="w-full h-full flex items-center justify-center p-4">
                   <div className="relative w-full h-full flex items-center justify-center">
-                    {jobStatus?.result_url ? (
+                    {isMounted && jobStatus?.result_url ? (
                       <div className="relative max-w-full max-h-full" style={{ width: '90%', height: '90%' }}>
                         <Image
-                          src={processedImageUrl || `${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.result_url}`}
+                          src={processedImageUrl || `${getApiBaseUrl()}${jobStatus.result_url}`}
                           alt="Styled Result"
                           width={800}
                           height={800}
@@ -442,10 +453,10 @@ export default function StyleResultPage() {
               <TabsContent value="original" className="absolute inset-0 m-0">
                 <div className="w-full h-full flex items-center justify-center p-4">
                   <div className="relative w-full h-full flex items-center justify-center">
-                    {jobStatus?.original_url ? (
+                    {isMounted && jobStatus?.original_url ? (
                       <div className="relative max-w-full max-h-full" style={{ width: '90%', height: '90%' }}>
                         <Image
-                          src={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api/v1', '') || 'http://localhost:8000'}${jobStatus.original_url}`}
+                          src={`${getApiBaseUrl()}${jobStatus.original_url}`}
                           alt="Original"
                           width={800}
                           height={800}
@@ -501,7 +512,7 @@ export default function StyleResultPage() {
                       </div>
                       <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Generate HD Version</h3>
                       <p className="text-gray-600 dark:text-gray-400 text-center max-w-md">
-                        Click the "Generate HD (4K)" button below to upscale your image to 2048×2048 resolution
+                        Click the &quot;Generate HD (4K)&quot; button below to upscale your image to 2048×2048 resolution
                       </p>
                     </div>
                   )}

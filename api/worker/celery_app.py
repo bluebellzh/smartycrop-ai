@@ -23,7 +23,6 @@ celery_app = Celery(
         "worker.tasks.webhook",
         "worker.tasks.cleanup",
         "worker.tasks.analytics_cleanup",
-        "worker.tasks.style_generation",
         "worker.tasks.style_generation_with_bg_removal",
     ],
 )
