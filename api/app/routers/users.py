@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, func, and_
+from sqlalchemy import select, update, func, and_, text
 import sqlalchemy as sa
 from sqlalchemy.orm import selectinload
 import structlog
@@ -27,6 +27,8 @@ from app.models.database import (
     ExtractionJob,
     SubscriptionStatus,
     PaymentStatus,
+    StyleJob,
+    JobStatus,
 )
 from app.models.schemas import (
     UserProfileResponse,
@@ -434,7 +436,7 @@ async def get_usage_statistics(
     period_result = await db.execute(period_stmt)
     period_extractions = period_result.scalar() or 0
 
-    # Total points used
+    # Total points used from PointsTransaction
     points_stmt = select(func.sum(PointsTransaction.amount)).where(
         and_(
             PointsTransaction.user_id == current_user.id,
@@ -443,9 +445,19 @@ async def get_usage_statistics(
         )
     )
     points_result = await db.execute(points_stmt)
-    total_points_used = abs(points_result.scalar() or 0)
+    points_from_transactions = abs(points_result.scalar() or 0)
+    
+    # Total points used from StyleJobs
+    style_points_stmt = select(func.sum(StyleJob.points_charged)).where(
+        StyleJob.user_id == current_user.id
+    )
+    style_points_result = await db.execute(style_points_stmt)
+    points_from_styles = style_points_result.scalar() or 0
+    
+    # Combine both sources
+    total_points_used = points_from_transactions + points_from_styles
 
-    # Period points used
+    # Period points used from PointsTransaction
     period_points_stmt = select(func.sum(PointsTransaction.amount)).where(
         and_(
             PointsTransaction.user_id == current_user.id,
@@ -456,7 +468,21 @@ async def get_usage_statistics(
         )
     )
     period_points_result = await db.execute(period_points_stmt)
-    period_points_used = abs(period_points_result.scalar() or 0)
+    period_points_from_transactions = abs(period_points_result.scalar() or 0)
+    
+    # Period points used from StyleJobs
+    period_style_points_stmt = select(func.sum(StyleJob.points_charged)).where(
+        and_(
+            StyleJob.user_id == current_user.id,
+            StyleJob.created_at >= start_date,
+            StyleJob.created_at <= end_date,
+        )
+    )
+    period_style_points_result = await db.execute(period_style_points_stmt)
+    period_points_from_styles = period_style_points_result.scalar() or 0
+    
+    # Combine both sources
+    period_points_used = period_points_from_transactions + period_points_from_styles
 
     # Watermarked extractions
     watermarked_stmt = select(func.count(ExtractionJob.id)).where(
@@ -468,12 +494,55 @@ async def get_usage_statistics(
     watermarked_result = await db.execute(watermarked_stmt)
     watermarked_extractions = watermarked_result.scalar() or 0
 
+
+    # Total style generations
+    total_styles_stmt = select(func.count(StyleJob.id)).where(
+        StyleJob.user_id == current_user.id
+    )
+    total_styles_result = await db.execute(total_styles_stmt)
+    total_style_generations = total_styles_result.scalar() or 0
+
+    # Style generations this month
+    styles_month_stmt = select(func.count(StyleJob.id)).where(
+        and_(
+            StyleJob.user_id == current_user.id,
+            StyleJob.created_at >= start_date,
+            StyleJob.created_at <= end_date,
+        )
+    )
+    styles_month_result = await db.execute(styles_month_stmt)
+    style_generations_this_month = styles_month_result.scalar() or 0
+
+    # Completed style generations
+    completed_styles_stmt = select(func.count(StyleJob.id)).where(
+        and_(
+            StyleJob.user_id == current_user.id,
+            text("style_jobs.status::text = 'completed'"),
+        )
+    )
+    completed_styles_result = await db.execute(completed_styles_stmt)
+    completed_styles = completed_styles_result.scalar() or 0
+
+    # Failed style generations
+    failed_styles_stmt = select(func.count(StyleJob.id)).where(
+        and_(
+            StyleJob.user_id == current_user.id,
+            text("style_jobs.status::text = 'failed'"),
+        )
+    )
+    failed_styles_result = await db.execute(failed_styles_stmt)
+    failed_styles = failed_styles_result.scalar() or 0
+
     return UserUsageStats(
         total_extractions=total_extractions,
         points_used=total_points_used,
         extractions_this_month=period_extractions,
         points_used_this_month=period_points_used,
         watermarked_extractions=watermarked_extractions,
+        total_style_generations=total_style_generations,
+        style_generations_this_month=style_generations_this_month,
+        completed_styles=completed_styles,
+        failed_styles=failed_styles,
     )
 
 

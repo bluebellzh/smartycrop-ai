@@ -670,6 +670,11 @@ class UserUsageStats(BaseModel):
     extractions_this_month: int
     points_used_this_month: int
     watermarked_extractions: int
+    # Style generation statistics
+    total_style_generations: int = 0
+    style_generations_this_month: int = 0
+    completed_styles: int = 0
+    failed_styles: int = 0
 
 
 # Payment Schemas

@@ -17,9 +17,21 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
 
   useEffect(() => {
     const fetchStats = async () => {
+      // Check if we have a token before making the request
+      const token = localStorage.getItem('access_token')
+      if (!token) {
+        setError('Please log in to view usage statistics')
+        setLoading(false)
+        return
+      }
+
       try {
         setLoading(true)
         setError(null)
+        
+        // Ensure the API client has the token
+        apiClient.setToken(token)
+        
         const data = await apiClient.getUsageStats()
         setStats(data)
       } catch (error: unknown) {
@@ -36,14 +48,20 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
   // Derived stats for display
   const enrichedStats = stats ? {
     ...stats,
-    favorite_mode: 'Portrait Removal', // Placeholder - will be calculated from usage analytics
-    success_rate: stats.total_extractions > 0 ? 100 : 0, // Assuming all extractions are successful
+    // Calculate success rates
+    extraction_success_rate: stats.total_extractions > 0 ? 100 : 0, // Assuming all extractions are successful
+    style_success_rate: stats.total_style_generations > 0 
+      ? Math.round((stats.completed_styles / stats.total_style_generations) * 100) 
+      : 0,
+    // Determine favorite feature
+    favorite_feature: stats.total_style_generations > stats.total_extractions ? 'Style Generation' : 'Portrait Removal',
     avg_processing_time: 2.3, // Placeholder - will be provided by backend analytics
-    // Mode usage percentages - will be provided by backend analytics
+    // Mode usage percentages
     mode_percentages: {
-      portrait_removal: stats.total_extractions > 0 ? 100 : 0,
-      icon_extraction: 0,
-      object_segmentation: 0
+      portrait_removal: stats.total_extractions > 0 ? 
+        Math.round((stats.total_extractions / (stats.total_extractions + stats.total_style_generations)) * 100) : 0,
+      style_generation: stats.total_style_generations > 0 ? 
+        Math.round((stats.total_style_generations / (stats.total_extractions + stats.total_style_generations)) * 100) : 0,
     }
   } : null
 
@@ -122,9 +140,16 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
         <CardContent>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              title="Total Extractions"
-              value={enrichedStats.total_extractions}
+              title="Total Jobs"
+              value={enrichedStats.total_extractions + enrichedStats.total_style_generations}
+              subtitle="All features"
               icon={Target}
+            />
+            <StatCard
+              title="Style Generations"
+              value={enrichedStats.total_style_generations}
+              subtitle={`${enrichedStats.completed_styles} completed`}
+              icon={Star}
             />
             <StatCard
               title="Points Used"
@@ -133,14 +158,9 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
             />
             <StatCard
               title="This Month"
-              value={enrichedStats.extractions_this_month}
-              subtitle="extractions"
+              value={enrichedStats.extractions_this_month + enrichedStats.style_generations_this_month}
+              subtitle="total jobs"
               icon={Calendar}
-            />
-            <StatCard
-              title="Success Rate"
-              value={`${enrichedStats.success_rate}%`}
-              icon={CheckCircle}
             />
           </div>
         </CardContent>
@@ -164,8 +184,20 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
             <StatCard
               title="Total Extractions"
               value={enrichedStats.total_extractions}
-              subtitle="All time"
+              subtitle="Background removal"
               icon={Target}
+            />
+            <StatCard
+              title="Style Generations"
+              value={enrichedStats.total_style_generations}
+              subtitle="Artistic transformations"
+              icon={Star}
+            />
+            <StatCard
+              title="Successful Styles"
+              value={enrichedStats.completed_styles}
+              subtitle={`${enrichedStats.style_success_rate}% success rate`}
+              icon={CheckCircle}
             />
             <StatCard
               title="Points Used"
@@ -174,9 +206,15 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
               icon={Diamond}
             />
             <StatCard
-              title="This Month"
+              title="This Month (Extract)"
               value={enrichedStats.extractions_this_month}
               subtitle="extractions"
+              icon={Calendar}
+            />
+            <StatCard
+              title="This Month (Style)"
+              value={enrichedStats.style_generations_this_month}
+              subtitle="style generations"
               icon={Calendar}
             />
             <StatCard
@@ -192,22 +230,28 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
               icon={Tag}
             />
             <StatCard
-              title="Success Rate"
-              value={`${enrichedStats.success_rate}%`}
-              subtitle="successful extractions"
-              icon={CheckCircle}
+              title="Failed Styles"
+              value={enrichedStats.failed_styles}
+              subtitle="need retry"
+              icon={Zap}
+            />
+            <StatCard
+              title="Favorite Feature"
+              value={enrichedStats.favorite_feature}
+              subtitle="most used"
+              icon={TrendingUp}
             />
             <StatCard
               title="Avg Processing"
               value={`${enrichedStats.avg_processing_time}s`}
-              subtitle="per extraction"
+              subtitle="per job"
               icon={Zap}
             />
             <StatCard
-              title="Favorite Mode"
-              value={enrichedStats.favorite_mode}
-              subtitle="most used"
-              icon={Star}
+              title="Total Jobs"
+              value={enrichedStats.total_extractions + enrichedStats.total_style_generations}
+              subtitle="All time"
+              icon={BarChart3}
             />
           </div>
         </CardContent>
@@ -224,34 +268,47 @@ export function UsageStats({ detailed = false }: UsageStatsProps) {
         <CardContent>
           <div className="space-y-4">
             <div className="bg-gray-50 rounded-lg p-4">
-              <h4 className="font-medium text-gray-900 mb-2">Mode Preferences</h4>
-              <div className="space-y-2">
+              <h4 className="font-medium text-gray-900 mb-2">Feature Usage Distribution</h4>
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-700">Portrait Removal</span>
+                  <span className="text-sm text-gray-700 font-medium">Portrait Removal</span>
                   <div className="flex items-center gap-2">
                     <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${enrichedStats.mode_percentages.portrait_removal}%` }}></div>
+                      <div className="bg-blue-500 h-2 rounded-full transition-all duration-500" style={{ width: `${enrichedStats.mode_percentages.portrait_removal}%` }}></div>
                     </div>
-                    <span className="text-sm font-medium text-gray-900">{enrichedStats.mode_percentages.portrait_removal}%</span>
+                    <span className="text-sm font-semibold text-gray-900 w-10 text-right">{enrichedStats.mode_percentages.portrait_removal}%</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-700">Icon Extraction</span>
+                  <span className="text-sm text-gray-700 font-medium">Style Generation</span>
                   <div className="flex items-center gap-2">
                     <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-green-500 h-2 rounded-full" style={{ width: `${enrichedStats.mode_percentages.icon_extraction}%` }}></div>
+                      <div className="bg-purple-500 h-2 rounded-full transition-all duration-500" style={{ width: `${enrichedStats.mode_percentages.style_generation}%` }}></div>
                     </div>
-                    <span className="text-sm font-medium text-gray-900">{enrichedStats.mode_percentages.icon_extraction}%</span>
+                    <span className="text-sm font-semibold text-gray-900 w-10 text-right">{enrichedStats.mode_percentages.style_generation}%</span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-700">Object Segmentation</span>
-                  <div className="flex items-center gap-2">
-                    <div className="w-32 bg-gray-200 rounded-full h-2">
-                      <div className="bg-purple-500 h-2 rounded-full" style={{ width: `${enrichedStats.mode_percentages.object_segmentation}%` }}></div>
-                    </div>
-                    <span className="text-sm font-medium text-gray-900">{enrichedStats.mode_percentages.object_segmentation}%</span>
-                  </div>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-lg p-4">
+              <h4 className="font-medium text-gray-900 mb-2">Performance Metrics</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-gray-600">Style Success Rate</p>
+                  <p className="text-lg font-bold text-green-600">{enrichedStats.style_success_rate}%</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-600">Extraction Success Rate</p>
+                  <p className="text-lg font-bold text-green-600">{enrichedStats.extraction_success_rate}%</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-600">Total Jobs Completed</p>
+                  <p className="text-lg font-bold text-blue-600">{enrichedStats.total_extractions + enrichedStats.completed_styles}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-600">Avg Processing Time</p>
+                  <p className="text-lg font-bold text-blue-600">{enrichedStats.avg_processing_time}s</p>
                 </div>
               </div>
             </div>

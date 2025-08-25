@@ -90,8 +90,8 @@ export default function StyleResultPage() {
             url: job.result_url,
             size: blob.size,
             model: job.model || undefined,
-            prompt: job.prompt || undefined,
-            cost: job.cost || undefined
+            prompt: job.final_prompt || undefined,
+            cost: job.points_charged || undefined
           };
           
           await storage.saveImage(metadata.key, blob, metadata);

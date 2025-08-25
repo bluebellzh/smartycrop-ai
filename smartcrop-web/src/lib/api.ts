@@ -31,6 +31,11 @@ export interface UsageStats {
   extractions_this_month: number
   points_used_this_month: number
   watermarked_extractions: number
+  // Style generation statistics
+  total_style_generations: number
+  style_generations_this_month: number
+  completed_styles: number
+  failed_styles: number
   daily_usage?: Array<{
     date: string
     extractions: number
