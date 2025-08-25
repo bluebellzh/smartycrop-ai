@@ -253,27 +253,31 @@ def process_style_generation_with_bg_removal(self, job_id: str, image_data: byte
                 )
                 
                 def bg_removal_call():
+                    logger.info(f"Calling RunwarePortraitService for job {job_id}")
                     service = RunwarePortraitService()
-                    return service.remove_background_sync(image_data)
+                    result = service.remove_background_sync(image_data)
+                    logger.info(f"Background removal returned for job {job_id}, result size: {len(result[0])} bytes")
+                    return result
                 
                 try:
                     bg_removed_data, bg_metadata = bg_breaker.call(bg_removal_call)
+                    # Only cache successful background removal
+                    general_cache.set(bg_cache_key, {
+                        "data": bg_removed_data.hex(),
+                        "metadata": bg_metadata
+                    }, ttl=3600)
+                    logger.info(f"Background removed and cached successfully for job {job_id}")
                 except CircuitOpenError:
-                    logger.warning(f"Background removal circuit open for job {job_id}, using original")
+                    logger.warning(f"Background removal circuit open for job {job_id}, using original image")
                     bg_removed_data = image_data
                     bg_metadata = {}
-                
-                # Cache the result (store as hex to avoid encoding issues)
-                general_cache.set(bg_cache_key, {
-                    "data": bg_removed_data.hex(),
-                    "metadata": bg_metadata
-                }, ttl=3600)
-                
-                logger.info(f"Background removed and cached for job {job_id}")
+                    # Don't cache the original image as background-removed
             except Exception as e:
                 logger.error(f"Background removal failed for job {job_id}: {str(e)}")
+                logger.error(f"Exception details: {type(e).__name__}: {str(e)}")
                 bg_removed_data = image_data
                 bg_metadata = {}
+                # Don't cache the failed result
         
         # Store background-removed image
         storage = UserStyleStorageService()

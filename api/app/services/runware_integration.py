@@ -154,6 +154,25 @@ class RunwareIntegration:
                 )
 
             # Convert image to base64
+            # Special handling for SeedEdit model - convert RGBA to RGB with white background
+            if model == "bytedance:4@1":
+                from PIL import Image
+                import io
+                
+                # Check if image has transparency
+                img = Image.open(io.BytesIO(image_data))
+                if img.mode == "RGBA":
+                    logger.info("Converting RGBA to RGB with white background for SeedEdit model")
+                    # Create white background
+                    background = Image.new("RGB", img.size, (255, 255, 255))
+                    # Paste image with alpha channel as mask
+                    background.paste(img, mask=img.split()[3])
+                    # Convert back to bytes
+                    output = io.BytesIO()
+                    background.save(output, format="JPEG", quality=95)
+                    output.seek(0)
+                    image_data = output.getvalue()
+            
             image_base64 = cls._encode_image(image_data)
             logger.debug(f"Encoded image to base64, length: {len(image_base64)} chars")
 
