@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { StyleBackgroundService } from "@/lib/styleBackgroundService";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { getImageStorage, type ImageMetadata } from "@/lib/imageStorage";
 
 const styleInfo: Record<string, { name: string; gradient: string; hdCost: number }> = {
   "one-line": { name: "One-Line Drawing", gradient: "from-purple-600 to-pink-600", hdCost: 3 },
@@ -58,6 +59,79 @@ export default function StyleResultPage() {
     setIsMounted(true);
   }, []);
 
+  // Cache images to IndexedDB for offline access
+  const cacheJobImages = useCallback(async (job: StyleJob) => {
+    if (!user) return;
+    
+    try {
+      const storage = getImageStorage();
+      const baseUrl = getApiBaseUrl();
+      
+      // Cache styled result image
+      if (job.result_url) {
+        const resultUrl = `${baseUrl}${job.result_url}`;
+        const response = await fetch(resultUrl, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+          }
+        });
+        
+        if (response.ok) {
+          const blob = await response.blob();
+          const metadata: ImageMetadata = {
+            key: `${user.id}_${jobId}_styled`,
+            jobId: jobId,
+            styleCode: style,
+            styleName: styleInfo[style]?.name || style,
+            templateCode: job.template || undefined,
+            userId: user.id,
+            timestamp: Date.now(),
+            type: 'styled',
+            url: job.result_url,
+            size: blob.size,
+            model: job.model || undefined,
+            prompt: job.prompt || undefined,
+            cost: job.cost || undefined
+          };
+          
+          await storage.saveImage(metadata.key, blob, metadata);
+          console.log('Cached styled image to gallery');
+        }
+      }
+      
+      // Cache original image if available
+      if (job.original_url) {
+        const originalUrl = `${baseUrl}${job.original_url}`;
+        const response = await fetch(originalUrl, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+          }
+        });
+        
+        if (response.ok) {
+          const blob = await response.blob();
+          const metadata: ImageMetadata = {
+            key: `${user.id}_${jobId}_original`,
+            jobId: jobId,
+            styleCode: style,
+            styleName: styleInfo[style]?.name || style,
+            userId: user.id,
+            timestamp: Date.now(),
+            type: 'original',
+            url: job.original_url,
+            size: blob.size
+          };
+          
+          await storage.saveImage(metadata.key, blob, metadata);
+          console.log('Cached original image to gallery');
+        }
+      }
+    } catch (error) {
+      console.error('Failed to cache images:', error);
+      // Don't show error to user as caching is a background operation
+    }
+  }, [user, jobId, style]);
+
   useEffect(() => {
     let pollTimeout: NodeJS.Timeout;
     
@@ -70,6 +144,11 @@ export default function StyleResultPage() {
           pollTimeout = setTimeout(fetchJobStatus, 2000);
         } else {
           setIsLoading(false);
+          
+          // Cache completed images to IndexedDB
+          if (data.status === "completed" && user && data.result_url) {
+            cacheJobImages(data);
+          }
         }
       } catch (err) {
         console.error("Error fetching job status:", err);
@@ -90,7 +169,7 @@ export default function StyleResultPage() {
         clearTimeout(pollTimeout);
       }
     };
-  }, [jobId]);
+  }, [jobId, user, cacheJobImages]);
 
   const handleDownload = async () => {
     try {
@@ -201,8 +280,27 @@ export default function StyleResultPage() {
         setHdGenerated(true);
         setActiveTab('hd');
         
-        // Update user points (subtract cost)
+        // Cache HD image to gallery
         if (user) {
+          const storage = getImageStorage();
+          const metadata: ImageMetadata = {
+            key: `${user.id}_${jobId}_hd`,
+            jobId: jobId,
+            styleCode: style,
+            styleName: styleInfo[style]?.name || style,
+            userId: user.id,
+            timestamp: Date.now(),
+            type: 'hd',
+            size: blob.size,
+            width: 2048,
+            height: 2048
+          };
+          
+          storage.saveImage(metadata.key, blob, metadata)
+            .then(() => console.log('Cached HD image to gallery'))
+            .catch(err => console.error('Failed to cache HD image:', err));
+          
+          // Update user points (subtract cost)
           user.points_balance -= info.hdCost;
         }
         

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
+import { getImageStorage } from '@/lib/imageStorage'
 
 interface AuthenticatedImageProps {
   src: string
@@ -15,7 +16,7 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
   const [objectUrl, setObjectUrl] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const { } = useAuth()
+  const { user } = useAuth()
 
   useEffect(() => {
     if (!src) {
@@ -29,7 +30,35 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
         setIsLoading(true)
         setError(null)
         
-        // Get the auth token
+        // Try to load from cache first if user is authenticated
+        if (user) {
+          const storage = getImageStorage()
+          // Extract job ID from URL to build cache key
+          const jobIdMatch = src.match(/\/([a-f0-9-]{36})[\/]?/)
+          if (jobIdMatch) {
+            const jobId = jobIdMatch[1]
+            // Try different cache keys based on URL pattern
+            const possibleKeys = [
+              `${user.id}_${jobId}_styled`,
+              `${user.id}_${jobId}_original`,
+              `${user.id}_${jobId}_hd`
+            ]
+            
+            for (const key of possibleKeys) {
+              const cached = await storage.getImage(key)
+              if (cached) {
+                const url = URL.createObjectURL(cached.blob)
+                setObjectUrl(url)
+                setIsLoading(false)
+                if (onLoad) onLoad()
+                console.log('Loaded image from cache:', key)
+                return
+              }
+            }
+          }
+        }
+        
+        // If not in cache, fetch from network
         const token = localStorage.getItem('access_token')
         
         const headers: Record<string, string> = {}
@@ -193,7 +222,7 @@ export function AuthenticatedImage({ src, alt, className, onLoad, onError }: Aut
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, onLoad, onError]) // objectUrl intentionally omitted to avoid re-running effect
+  }, [src, user, onLoad, onError]) // objectUrl intentionally omitted to avoid re-running effect
 
   // Cleanup object URL when component unmounts
   useEffect(() => {

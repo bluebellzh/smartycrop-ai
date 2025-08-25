@@ -8,11 +8,12 @@ import { SubscriptionManagement } from './SubscriptionManagement'
 import { UsageStats } from './UsageStats'
 import { TransactionHistory } from './TransactionHistory'
 import { AccountSettings } from './AccountSettings'
+import { UserGallery } from './UserGallery'
 import { DashboardSkeleton } from './SkeletonLoader'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { ArrowLeft, Home, BarChart3, CreditCard, Settings } from 'lucide-react'
+import { ArrowLeft, Home, BarChart3, CreditCard, Settings, Images } from 'lucide-react'
 import { fetchPricingConfig } from '@/lib/pricing-api'
 
 interface UserDashboardProps {
@@ -59,6 +60,7 @@ export function UserDashboard({ user: initialUser }: UserDashboardProps) {
 
   const tabs = [
     { id: 'overview', label: 'Overview', icon: Home },
+    { id: 'gallery', label: 'Gallery', icon: Images },
     { id: 'usage', label: 'Usage Stats', icon: BarChart3 },
     { id: 'transactions', label: 'Transactions', icon: CreditCard },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -166,6 +168,12 @@ export function UserDashboard({ user: initialUser }: UserDashboardProps) {
 
             {/* Quick Stats */}
             <UsageStats user={currentUser} />
+          </div>
+        )}
+
+        {activeTab === 'gallery' && (
+          <div className="animate-in fade-in duration-500">
+            <UserGallery />
           </div>
         )}
 
