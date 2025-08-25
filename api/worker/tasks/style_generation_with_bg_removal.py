@@ -411,6 +411,7 @@ def process_style_generation_with_bg_removal(self, job_id: str, image_data: byte
                 job.api_response = result.metadata if result.metadata else {}
                 job.api_cost = result.cost if result.cost else 0.0
                 job.step_progress = 1.0
+                job.error_message = None  # Clear any previous error messages
                 
                 if job.processing_steps:
                     for step in job.processing_steps:

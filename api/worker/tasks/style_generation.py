@@ -94,6 +94,7 @@ def process_style_generation_task(self, job_id: str, image_data: bytes):
                 job.processing_time_ms = int((time.time() - start_time) * 1000)
                 job.api_response = result.metadata if result.metadata else {}
                 job.api_cost = result.cost if result.cost else 0.0
+                job.error_message = None  # Clear any previous error messages
                 db.commit()
                 
                 logger.info(f"Style generation completed for job {job_id}")
