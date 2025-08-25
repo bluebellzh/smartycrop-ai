@@ -12,6 +12,7 @@ from app.models.database import (
     StyleAnalytics,
     JobStatus,
     User,
+    PointsTransaction,
 )
 from app.services.user_style_storage import UserStyleStorageService
 from datetime import datetime, date
@@ -141,6 +142,18 @@ class StyleService:
 
         user.points_balance -= style.generation_cost
 
+        # Create points transaction record
+        transaction = PointsTransaction(
+            user_id=user_id,
+            type="usage",
+            amount=-style.generation_cost,
+            balance_after=user.points_balance,
+            description=f"Style generation - {style.name}",
+            reference_type="style_job",
+            reference_id=str(job_id),
+        )
+        db.add(transaction)
+
         # Track analytics
         await StyleService.track_generation(
             user_id=user_id,
@@ -227,6 +240,18 @@ class StyleService:
         user.points_balance -= hd_cost
         job.hd_downloaded = True
         job.hd_download_points = hd_cost
+
+        # Create points transaction record
+        transaction = PointsTransaction(
+            user_id=uuid.UUID(user_id),
+            type="usage",
+            amount=-hd_cost,
+            balance_after=user.points_balance,
+            description="HD download - Style generation",
+            reference_type="style_job",
+            reference_id=str(job.id),
+        )
+        db.add(transaction)
 
         # Update analytics
         await StyleService.track_hd_download(

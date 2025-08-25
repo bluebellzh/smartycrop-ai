@@ -12,6 +12,7 @@ interface TransactionHistoryProps {
 export function TransactionHistory({ user }: TransactionHistoryProps) {
   const [transactions, setTransactions] = useState<PointsTransaction[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
+  const [totalSpent, setTotalSpent] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,6 +46,7 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
       
       setTransactions(transactionsRes.transactions || [])
       setPayments(paymentsRes.payments || [])
+      setTotalSpent(paymentsRes.total_spent || 0)
     } catch (error: unknown) {
       console.error('Failed to fetch transaction history:', error)
       
@@ -125,9 +127,7 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
   }
 
   // Calculate summary stats
-  const totalSpent = payments
-    .filter(p => p.status === 'completed')
-    .reduce((sum, p) => sum + parseFloat(p.amount), 0)
+  // Note: totalSpent is now set from the API response which properly calculates it
   
   const totalPointsUsed = transactions
     .filter(t => t.amount < 0)
@@ -370,9 +370,10 @@ export function TransactionHistory({ user }: TransactionHistoryProps) {
                           {payment.product_type}
                         </p>
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          payment.status === 'completed' ? 'bg-green-100 text-green-800' :
+                          payment.status === 'succeeded' ? 'bg-green-100 text-green-800' :
                           payment.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
                           payment.status === 'failed' ? 'bg-red-100 text-red-800' :
+                          payment.status === 'cancelled' ? 'bg-gray-100 text-gray-800' :
                           'bg-gray-100 text-gray-800'
                         }`}>
                           {payment.status}

@@ -48,7 +48,7 @@ export interface Payment {
   type: 'points' | 'subscription'
   amount: string
   currency: string
-  status: 'pending' | 'completed' | 'failed' | 'refunded'
+  status: 'pending' | 'processing' | 'succeeded' | 'failed' | 'cancelled' | 'refunded'
   product_type: string
   created_at: string
   completed_at?: string
