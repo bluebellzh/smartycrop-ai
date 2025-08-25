@@ -941,6 +941,8 @@ class AdminSystemStatsResponse(BaseModel):
     admin_users: int
     total_extractions: int
     extractions_today: int
+    total_style_generations: int
+    style_generations_today: int
     total_points_used: int
     points_used_today: int
     revenue_total: Decimal
@@ -951,6 +953,7 @@ class AdminSystemStatsResponse(BaseModel):
     # Growth metrics
     users_growth_7d: int
     extractions_growth_7d: int
+    style_generations_growth_7d: int
     revenue_growth_7d: Decimal
 
     class Config:
@@ -964,6 +967,7 @@ class AdminDashboardResponse(BaseModel):
     stats: AdminSystemStatsResponse
     recent_users: List[AdminUserListResponse]
     recent_extractions: List[Dict[str, Any]]
+    recent_style_jobs: Optional[List[Dict[str, Any]]] = []
     recent_payments: List[PaymentResponse]
     system_health: Dict[str, Any]
 

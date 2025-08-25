@@ -45,6 +45,15 @@ export function StatsCards({ stats }: StatsCardsProps) {
       color: 'text-green-600'
     },
     {
+      title: 'Style Generations',
+      value: formatNumber(stats.total_style_generations),
+      subtitle: `${formatNumber(stats.style_generations_today)} today`,
+      growth: stats.style_generations_growth_7d,
+      growthLabel: 'this week',
+      icon: Activity,
+      color: 'text-indigo-600'
+    },
+    {
       title: 'Revenue',
       value: formatCurrency(stats.revenue_total),
       subtitle: formatCurrency(stats.revenue_this_month) + ' this month',
@@ -88,7 +97,7 @@ export function StatsCards({ stats }: StatsCardsProps) {
   return (
     <div className="space-y-6">
       {/* Primary Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
         {statCards.map((stat) => (
           <Card key={stat.title} className="p-6">
             <div className="flex items-center justify-between">

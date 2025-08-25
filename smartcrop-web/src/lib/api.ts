@@ -144,6 +144,8 @@ export interface AdminSystemStatsResponse {
   admin_users: number
   total_extractions: number
   extractions_today: number
+  total_style_generations: number
+  style_generations_today: number
   total_points_used: number
   points_used_today: number
   revenue_total: number
@@ -152,6 +154,7 @@ export interface AdminSystemStatsResponse {
   api_keys_active: number
   users_growth_7d: number
   extractions_growth_7d: number
+  style_generations_growth_7d: number
   revenue_growth_7d: number
 }
 
@@ -165,6 +168,15 @@ export interface AdminDashboardResponse {
     created_at: string
     processing_time?: number
     is_watermarked: boolean
+  }>
+  recent_style_jobs?: Array<{
+    id: string
+    user_email: string
+    style_name: string
+    status: string
+    created_at: string
+    processing_time?: number
+    points_charged: number
   }>
   recent_payments: Payment[]
   system_health: {

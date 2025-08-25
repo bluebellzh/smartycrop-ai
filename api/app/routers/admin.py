@@ -15,6 +15,7 @@ from app.models.database import (
     User,
     ApiKey,
     ExtractionJob,
+    StyleJob,
     PointsTransaction,
     Payment,
     Subscription,
@@ -255,6 +256,29 @@ async def get_admin_dashboard(
         for job in recent_extractions_result.scalars().all()
     ]
 
+    # Get recent style jobs (last 20)
+    recent_style_jobs_stmt = (
+        select(StyleJob)
+        .options(selectinload(StyleJob.user), selectinload(StyleJob.style))
+        .order_by(StyleJob.created_at.desc())
+        .limit(20)
+    )
+    recent_style_jobs_result = await db.execute(recent_style_jobs_stmt)
+    recent_style_jobs = [
+        {
+            "id": str(job.id),
+            "user_email": job.user.email if job.user else "anonymous",
+            "style_name": job.style.name if job.style else "Unknown",
+            "status": job.status.value if hasattr(job.status, 'value') else job.status,
+            "created_at": job.created_at,
+            "processing_time": job.processing_time_ms / 1000.0
+            if job.processing_time_ms
+            else None,
+            "points_charged": job.points_charged,
+        }
+        for job in recent_style_jobs_result.scalars().all()
+    ]
+
     # Get recent payments (last 10)
     recent_payments_stmt = (
         select(Payment)
@@ -331,6 +355,7 @@ async def get_admin_dashboard(
         stats=stats,
         recent_users=users_list,
         recent_extractions=recent_extractions,
+        recent_style_jobs=recent_style_jobs,
         recent_payments=payments_list,
         system_health=system_health,
     )
@@ -810,6 +835,25 @@ async def get_system_stats(db: AsyncSession) -> AdminSystemStatsResponse:
         or 0
     )
 
+    # Style generation statistics
+    total_style_generations = await db.scalar(select(func.count(StyleJob.id))) or 0
+    style_generations_today = (
+        await db.scalar(
+            select(func.count(StyleJob.id)).where(
+                func.date(StyleJob.created_at) == today
+            )
+        )
+        or 0
+    )
+    style_generations_growth_7d = (
+        await db.scalar(
+            select(func.count(StyleJob.id)).where(
+                StyleJob.created_at >= week_ago
+            )
+        )
+        or 0
+    )
+
     # Points statistics
     total_points_used = (
         await db.scalar(
@@ -885,6 +929,8 @@ async def get_system_stats(db: AsyncSession) -> AdminSystemStatsResponse:
         admin_users=admin_users,
         total_extractions=total_extractions,
         extractions_today=extractions_today,
+        total_style_generations=total_style_generations,
+        style_generations_today=style_generations_today,
         total_points_used=abs(total_points_used),
         points_used_today=abs(points_used_today),
         revenue_total=revenue_total,
@@ -893,6 +939,7 @@ async def get_system_stats(db: AsyncSession) -> AdminSystemStatsResponse:
         api_keys_active=api_keys_active,
         users_growth_7d=users_growth_7d,
         extractions_growth_7d=extractions_growth_7d,
+        style_generations_growth_7d=style_generations_growth_7d,
         revenue_growth_7d=revenue_growth_7d,
     )
 

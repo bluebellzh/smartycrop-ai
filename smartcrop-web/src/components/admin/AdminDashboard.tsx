@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { StatsCards } from './StatsCards'
 import { RecentUsers } from './RecentUsers'
 import { RecentExtractions } from './RecentExtractions'
+import { RecentStyleGenerations } from './RecentStyleGenerations'
 import { RecentPayments } from './RecentPayments'
 import { SystemHealth } from './SystemHealth'
 import { RefreshCw, Users, Activity } from 'lucide-react'
@@ -100,10 +101,18 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
         />
       </div>
 
-      {/* Recent Payments */}
-      <RecentPayments 
-        payments={data.recent_payments}
-      />
+      {/* Second Row Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Recent Style Generations */}
+        <RecentStyleGenerations 
+          styleJobs={data.recent_style_jobs || []}
+        />
+
+        {/* Recent Payments */}
+        <RecentPayments 
+          payments={data.recent_payments}
+        />
+      </div>
     </div>
   )
 }

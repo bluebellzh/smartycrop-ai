@@ -27,11 +27,13 @@ export function RecentPayments({ payments }: RecentPaymentsProps) {
 
   const getStatusIcon = (status: string) => {
     switch (status.toLowerCase()) {
+      case 'succeeded':
       case 'completed':
         return <CheckCircle className="h-4 w-4 text-green-600" />
       case 'failed':
         return <XCircle className="h-4 w-4 text-red-600" />
       case 'pending':
+      case 'processing':
         return <Clock className="h-4 w-4 text-yellow-600" />
       default:
         return <Clock className="h-4 w-4 text-gray-600" />
@@ -40,9 +42,12 @@ export function RecentPayments({ payments }: RecentPaymentsProps) {
 
   const getStatusBadge = (status: string) => {
     const styles = {
+      succeeded: 'bg-green-100 text-green-800',
       completed: 'bg-green-100 text-green-800',
       failed: 'bg-red-100 text-red-800',
       pending: 'bg-yellow-100 text-yellow-800',
+      processing: 'bg-blue-100 text-blue-800',
+      cancelled: 'bg-gray-100 text-gray-800',
       refunded: 'bg-gray-100 text-gray-800'
     }
     
@@ -65,7 +70,7 @@ export function RecentPayments({ payments }: RecentPaymentsProps) {
   }
 
   const totalRevenue = payments
-    .filter(p => p.status === 'completed')
+    .filter(p => p.status === 'succeeded' || p.status === 'completed')
     .reduce((sum, payment) => sum + parseFloat(payment.amount), 0)
 
   return (
