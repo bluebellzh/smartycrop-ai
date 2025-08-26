@@ -181,6 +181,17 @@ async def seed_styles_data():
                             thumbnail_image_url="/api/v1/styles/templates/watercolor/vibrant/thumbnail",
                             is_active=True,
                             display_order=2
+                        ),
+                        StyleTemplate(
+                            code="portrait",
+                            name="Portrait",
+                            description="Watercolor portrait style",
+                            default_model="seededit_3",
+                            default_prompt="keep the same object, digital watercolor portrait, hand-drawn ink outlines with soft watercolor brush strokes, textured paper background, detailed hair and expressive eyes, bright and clean style, soft shadows, elegant and warm atmosphere",
+                            preview_image_url="/api/v1/styles/templates/watercolor/portrait/preview",
+                            thumbnail_image_url="/api/v1/styles/templates/watercolor/portrait/thumbnail",
+                            is_active=True,
+                            display_order=3
                         )
                     ]
                 },

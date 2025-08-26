@@ -55,7 +55,7 @@ interface UserGalleryProps {
 }
 
 type ViewMode = 'grid' | 'list'
-type FilterType = 'all' | 'styled' | 'original' | 'hd'
+type FilterType = 'all' | 'styled' | 'hd'
 type SortBy = 'date' | 'name' | 'size'
 
 const styleNameMap: Record<string, string> = {
@@ -306,9 +306,6 @@ export function UserGallery({ className }: UserGalleryProps) {
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setFilterType('styled')}>
                   Styled Images
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setFilterType('original')}>
-                  Original Images
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setFilterType('hd')}>
                   HD Images

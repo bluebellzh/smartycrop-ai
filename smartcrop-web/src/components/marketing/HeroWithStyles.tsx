@@ -9,19 +9,39 @@ import Link from "next/link"
 
 const styleExamples = [
   {
-    name: "One-Line Art",
-    image: "/images/style-samples/one-line-sample.jpg",
+    name: "One-Line Minimal",
+    image: "/images/templates/one-line/minimal/preview.jpg",
     gradient: "from-purple-600 to-pink-600"
   },
   {
-    name: "Watercolor",
-    image: "/images/style-samples/watercolor-sample.jpg",
+    name: "One-Line Detailed",
+    image: "/images/templates/one-line/detailed/preview.jpg",
+    gradient: "from-amber-500 to-orange-600"
+  },
+  {
+    name: "One-Line Outline",
+    image: "/images/templates/one-line/outline/preview.jpg",
+    gradient: "from-indigo-500 to-blue-600"
+  },
+  {
+    name: "Watercolor Portrait",
+    image: "/images/templates/watercolor/portrait/preview.jpg",
+    gradient: "from-pink-500 to-rose-600"
+  },
+  {
+    name: "Watercolor Soft",
+    image: "/images/templates/watercolor/soft/preview.jpg",
     gradient: "from-cyan-500 to-blue-600"
   },
   {
+    name: "Watercolor Vibrant",
+    image: "/images/templates/watercolor/vibrant/preview.jpg",
+    gradient: "from-green-500 to-emerald-600"
+  },
+  {
     name: "Oil Painting",
-    image: "/images/style-samples/oil-painting-sample.jpg",
-    gradient: "from-amber-500 to-orange-600"
+    image: "/images/templates/oil-painting/impressionist/preview.jpg",
+    gradient: "from-yellow-500 to-orange-600"
   }
 ]
 
@@ -30,7 +50,11 @@ export function HeroWithStyles() {
   
   useEffect(() => {
     const interval = setInterval(() => {
-      setCurrentStyle((prev) => (prev + 1) % styleExamples.length)
+      setCurrentStyle((prev) => {
+        const next = (prev + 1) % styleExamples.length
+        console.log(`Rotating from ${styleExamples[prev].name} (${prev}) to ${styleExamples[next].name} (${next}), total: ${styleExamples.length}`)
+        return next
+      })
     }, 3000)
     return () => clearInterval(interval)
   }, [])
@@ -110,34 +134,21 @@ export function HeroWithStyles() {
               </div>
             </motion.div>
 
-            {/* CTA Buttons */}
+            {/* CTA Button */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.5 }}
-              className="flex flex-col sm:flex-row gap-4"
             >
               <Button
                 asChild
                 size="lg"
                 className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-8 py-6 text-lg font-semibold rounded-2xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
               >
-                <Link href="/extract">
+                <Link href="/templates">
                   Start Creating
                   <Wand2 className="ml-2 h-5 w-5" />
                 </Link>
-              </Button>
-
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="border-2 border-gray-200 hover:border-purple-300 text-gray-700 hover:bg-purple-50 px-8 py-6 text-lg font-semibold rounded-2xl transition-all duration-200"
-              >
-                <a href="/templates">
-                  <Palette className="mr-2 h-5 w-5" />
-                  Browse Art Styles
-                </a>
               </Button>
             </motion.div>
           </motion.div>

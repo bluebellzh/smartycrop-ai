@@ -35,7 +35,7 @@ const comparisons = [
     id: 4,
     title: "Portrait to Watercolor",
     before: "/images/before-after/watercolor-before.png",
-    after: "/images/style-samples/watercolor-sample.jpg",
+    after: "/images/templates/watercolor/portrait/preview.jpg",
     style: "watercolor",
     gradient: "from-cyan-500 to-blue-600"
   }

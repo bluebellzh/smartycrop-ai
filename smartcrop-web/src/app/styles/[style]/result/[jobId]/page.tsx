@@ -99,33 +99,7 @@ export default function StyleResultPage() {
         }
       }
       
-      // Cache original image if available
-      if (job.original_url) {
-        const originalUrl = `${baseUrl}${job.original_url}`;
-        const response = await fetch(originalUrl, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-          }
-        });
-        
-        if (response.ok) {
-          const blob = await response.blob();
-          const metadata: ImageMetadata = {
-            key: `${user.id}_${jobId}_original`,
-            jobId: jobId,
-            styleCode: style,
-            styleName: styleInfo[style]?.name || style,
-            userId: user.id,
-            timestamp: Date.now(),
-            type: 'original',
-            url: job.original_url,
-            size: blob.size
-          };
-          
-          await storage.saveImage(metadata.key, blob, metadata);
-          console.log('Cached original image to gallery');
-        }
-      }
+      // Don't cache original uploaded images to gallery - only styled results
     } catch (error) {
       console.error('Failed to cache images:', error);
       // Don't show error to user as caching is a background operation

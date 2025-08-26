@@ -320,6 +320,29 @@ def process_style_generation_with_bg_removal(self, job_id: str, image_data: byte
         if job_model_params:
             final_params.update(job_model_params)
         
+        # Handle parameters for Flux Kontext Pro model
+        # bfl:3@1 is FLUX.1 Kontext [pro] which uses different parameter format
+        if job_metadata["model_id"] == "bfl:3@1":
+            # Remove unsupported parameters
+            unsupported_params = ["CFGScale", "steps", "strength"]
+            for param in unsupported_params:
+                if param in final_params:
+                    logger.info(f"Removing {param} parameter for Flux Kontext Pro model (job {job_id})")
+                    del final_params[param]
+            
+            # Add required parameters for Flux Kontext Pro
+            if "height" not in final_params:
+                final_params["height"] = 1024
+            if "width" not in final_params:
+                final_params["width"] = 1024
+            
+            # Optionally add advanced features if needed
+            # We can use guidanceEndStepPercentage for control similar to strength
+            # Lower values = more like original, higher values = more stylized
+            final_params["advancedFeatures"] = {
+                "guidanceEndStepPercentage": 75  # Default value from the example
+            }
+        
         # Check API response cache
         cached_response = api_cache.get_cached_response(
             bg_removed_data,
