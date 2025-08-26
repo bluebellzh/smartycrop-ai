@@ -75,21 +75,29 @@ export function RecentPayments({ payments }: RecentPaymentsProps) {
 
   return (
     <Card className="p-6">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <div className="flex items-center">
           <CreditCard className="h-5 w-5 mr-2 text-purple-600" />
           <h3 className="text-lg font-semibold">Recent Payments</h3>
         </div>
-        <div className="flex items-center text-green-600">
-          <DollarSign className="h-4 w-4 mr-1" />
-          <span className="font-semibold">
-            {formatCurrency(totalRevenue.toString(), 'USD')}
-          </span>
-          <span className="text-sm text-gray-500 ml-1">recent total</span>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center text-green-600">
+            <DollarSign className="h-4 w-4 mr-1" />
+            <span className="font-semibold">
+              {formatCurrency(totalRevenue.toString(), 'USD')}
+            </span>
+            <span className="text-sm text-gray-500 ml-1">recent total</span>
+          </div>
+          <button className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+            View All
+          </button>
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
         {payments.length === 0 ? (
           <p className="text-gray-500 text-center py-8">No recent payments found</p>
         ) : (

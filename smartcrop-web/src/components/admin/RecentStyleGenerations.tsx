@@ -65,9 +65,15 @@ export function RecentStyleGenerations({ styleJobs }: RecentStyleGenerationsProp
           <Palette className="h-5 w-5 mr-2 text-indigo-600" />
           <h3 className="text-lg font-semibold">Recent Style Generations</h3>
         </div>
+        <button className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+          View All
+        </button>
       </div>
 
-      <div className="space-y-3 max-h-96 overflow-y-auto">
+      <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
         {styleJobs.length === 0 ? (
           <p className="text-gray-500 text-center py-8">No recent style generations found</p>
         ) : (
