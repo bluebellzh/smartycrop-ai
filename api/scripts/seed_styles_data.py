@@ -41,6 +41,7 @@ async def seed_styles_data():
                     model_id="civitai:133005@348913",
                     name="Flux Dev",
                     provider="runware",
+                    task_type="imageInference",
                     supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime"],
                     is_premium=False,
                     is_active=True,
@@ -52,7 +53,9 @@ async def seed_styles_data():
                         "outputFormat": "PNG",
                         "width": 1024,
                         "height": 1024
-                    }
+                    },
+                    cost_per_generation=0.0,
+                    max_resolution=2048
                 ),
                 AIModel(
                     id=uuid.uuid4(),
@@ -60,16 +63,19 @@ async def seed_styles_data():
                     model_id="runware:106@1",
                     name="FLUX.1 Kontext [dev]",
                     provider="runware",
+                    task_type="imageInference",
                     supports_styles=["one-line", "watercolor", "oil-painting"],
                     is_premium=False,
                     is_active=True,
                     default_parameters={
-                        "steps": 25,
+                        "steps": 30,
                         "CFGScale": 5.0,
                         "strength": 0.65,
                         "outputQuality": 85,
                         "outputFormat": "PNG"
-                    }
+                    },
+                    cost_per_generation=0.0,
+                    max_resolution=2048
                 ),
                 AIModel(
                     id=uuid.uuid4(),
@@ -77,16 +83,42 @@ async def seed_styles_data():
                     model_id="bfl:3@1",
                     name="FLUX.1 Kontext [pro]",
                     provider="runware",
+                    task_type="imageInference",
                     supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait"],
                     is_premium=True,
                     is_active=True,
                     default_parameters={
-                        "steps": 40,
-                        "CFGScale": 7.5,
                         "strength": 0.75,
                         "outputQuality": 95,
                         "outputFormat": "PNG"
-                    }
+                    },
+                    cost_per_generation=0.0,
+                    max_resolution=2048
+                ),
+                AIModel(
+                    id=uuid.uuid4(),
+                    code="seededit_3",
+                    model_id="bytedance:4@1",
+                    name="SeedEdit 3.0",
+                    provider="runware",
+                    task_type="imageInference",
+                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait"],
+                    is_premium=False,
+                    is_active=True,
+                    default_parameters={
+                        "taskType": "imageInference",
+                        "CFGScale": 5.5,
+                        "outputQuality": 85,
+                        "outputFormat": "JPEG",
+                        "numberResults": 1,
+                        "outputType": ["dataURI", "URL"],
+                        "includeCost": True,
+                        "advancedFeatures": {
+                            "guidanceEndStepPercentage": 75
+                        }
+                    },
+                    cost_per_generation=0.0,
+                    max_resolution=1024
                 )
             ]
             
@@ -113,8 +145,8 @@ async def seed_styles_data():
                             code="minimal",
                             name="Minimal",
                             description="Simple, clean lines",
-                            default_model="flux_dev",
-                            default_prompt="continuous single line drawing, minimalist style, simple clean lines",
+                            default_model="kontext_dev",
+                            default_prompt="continuous single line drawing, minimalist style, simple clean lines, artistic sketch",
                             preview_image_url="/api/v1/styles/templates/one-line/minimal/preview",
                             thumbnail_image_url="/api/v1/styles/templates/one-line/minimal/thumbnail",
                             is_active=True,
@@ -125,7 +157,7 @@ async def seed_styles_data():
                             code="outline",
                             name="Outline",
                             description="Clean outlines with flat colors",
-                            default_model="flux_dev",
+                            default_model="kontext_pro",
                             default_prompt="keep the same people, minimalist line art, simple black outlines, flat solid colours for clothing, clean white background, soft shadows, elegant and warm atmosphere",
                             preview_image_url="/api/v1/styles/templates/one-line/outline/preview",
                             thumbnail_image_url="/api/v1/styles/templates/one-line/outline/thumbnail",
@@ -137,12 +169,13 @@ async def seed_styles_data():
                             code="detailed",
                             name="Detailed",
                             description="Complex line patterns",
-                            default_model="flux_dev",
-                            default_prompt="continuous single line drawing, detailed intricate patterns, complex line work",
+                            default_model="kontext_dev",
+                            default_prompt="keep the same people, make it clean vector art style, flat colors, smooth outlines, clean background, neutral pastel backdrop, warm and cheerful mood.",
                             preview_image_url="/api/v1/styles/templates/one-line/detailed/preview",
                             thumbnail_image_url="/api/v1/styles/templates/one-line/detailed/thumbnail",
                             is_active=True,
-                            display_order=3
+                            display_order=3,
+                            usage_count=0
                         )
                     ]
                 },
@@ -164,23 +197,25 @@ async def seed_styles_data():
                             code="soft",
                             name="Soft Wash",
                             description="Light, dreamy colors",
-                            default_model="flux_dev",
-                            default_prompt="watercolor painting, soft wash technique, light dreamy colors, gentle blending",
+                            default_model="seededit_3",
+                            default_prompt="keep the same object, minimal watercolor illustration, strong clean black ink outlines, defined contour lines around face and fur, soft watercolor brush fills inside the outlines, clean white background, bright and clean style",
                             preview_image_url="/api/v1/styles/templates/watercolor/soft/preview",
                             thumbnail_image_url="/api/v1/styles/templates/watercolor/soft/thumbnail",
                             is_active=True,
-                            display_order=1
+                            display_order=1,
+                            usage_count=0
                         ),
                         StyleTemplate(
                             code="vibrant",
                             name="Vibrant",
                             description="Bold, saturated colors",
-                            default_model="flux_dev",
-                            default_prompt="watercolor painting, vibrant bold colors, high saturation, dynamic brushwork",
+                            default_model="seededit_3",
+                            default_prompt="keep the same object, digital watercolor portrait, hand-drawn ink outlines with soft watercolor brush strokes, textured paper background, detailed fur and expressive eyes, warm and playful style, cute and artistic illustration, vibrant but gentle colors",
                             preview_image_url="/api/v1/styles/templates/watercolor/vibrant/preview",
                             thumbnail_image_url="/api/v1/styles/templates/watercolor/vibrant/thumbnail",
                             is_active=True,
-                            display_order=2
+                            display_order=2,
+                            usage_count=0
                         ),
                         StyleTemplate(
                             code="portrait",
@@ -191,7 +226,8 @@ async def seed_styles_data():
                             preview_image_url="/api/v1/styles/templates/watercolor/portrait/preview",
                             thumbnail_image_url="/api/v1/styles/templates/watercolor/portrait/thumbnail",
                             is_active=True,
-                            display_order=3
+                            display_order=3,
+                            usage_count=0
                         )
                     ]
                 },
@@ -213,12 +249,13 @@ async def seed_styles_data():
                             code="impressionist",
                             name="Impressionist",
                             description="Loose brushwork, light effects",
-                            default_model="flux_dev",
-                            default_prompt="oil painting, impressionist style, loose brushwork, light and color effects",
+                            default_model="seededit_3",
+                            default_prompt="keep the same object, minimal oil painting illustration, strong clean black ink outlines, defined contour lines around face and fur, soft oil brush fills inside the outlines, clean white background, bright and clean style",
                             preview_image_url="/api/v1/styles/templates/oil-painting/impressionist/preview",
                             thumbnail_image_url="/api/v1/styles/templates/oil-painting/impressionist/thumbnail",
                             is_active=True,
-                            display_order=1
+                            display_order=1,
+                            usage_count=0
                         ),
                         StyleTemplate(
                             code="realistic",
@@ -229,7 +266,8 @@ async def seed_styles_data():
                             preview_image_url="/api/v1/styles/templates/oil-painting/realistic/preview",
                             thumbnail_image_url="/api/v1/styles/templates/oil-painting/realistic/thumbnail",
                             is_active=True,
-                            display_order=2
+                            display_order=2,
+                            usage_count=0
                         )
                     ]
                 }
@@ -248,7 +286,7 @@ async def seed_styles_data():
             # Commit all changes
             await db.commit()
             print("✅ Successfully seeded styles data:")
-            print(f"  - {len(models)} AI models")
+            print(f"  - {len(models)} AI models (flux_dev, kontext_dev, kontext_pro, seededit_3)")
             print(f"  - {len(styles_data)} styles")
             print(f"  - {sum(len(s['templates']) for s in styles_data)} templates")
             

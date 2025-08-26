@@ -52,6 +52,11 @@ TEMPLATE_UPDATES = {
             "prompt": "keep the same object, digital watercolor portrait, hand-drawn ink outlines with soft watercolor brush strokes, textured paper background, detailed fur and expressive eyes, warm and playful style, cute and artistic illustration, vibrant but gentle colors",
             "image_path": "/path/to/vibrant-preview.jpg",  # Update with actual path
             "default_model": "flux_dev"
+        },
+        "portrait": {
+            "prompt": "keep the same object, digital watercolor portrait, hand-drawn ink outlines with soft watercolor brush strokes, textured paper background, detailed hair and expressive eyes, bright and clean style, soft shadows, elegant and warm atmosphere",
+            "image_path": "/path/to/vibrant-preview.jpg",  # Update with actual path
+            "default_model": "flux_dev"
         }
     },
     "oil-painting": {
