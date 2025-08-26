@@ -35,9 +35,17 @@ const comparisons = [
     id: 4,
     title: "Portrait to Watercolor",
     before: "/images/before-after/watercolor-before.png",
-    after: "/images/templates/watercolor/portrait/preview.jpg",
+    after: "/images/style-samples/watercolor-sample.jpg",
     style: "watercolor",
     gradient: "from-cyan-500 to-blue-600"
+  },
+  {
+    id: 5,
+    title: "Watercolor Portrait Style",
+    before: "/images/before-after/watercolor-portrait-before.png",
+    after: "/images/templates/watercolor/portrait/preview.jpg",
+    style: "watercolor",
+    gradient: "from-pink-500 to-rose-600"
   }
 ]
 
