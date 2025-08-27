@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { apiClient, type Style } from '@/lib/api'
 
 export function ArtStylesShowcase() {

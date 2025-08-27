@@ -2,8 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { motion, AnimatePresence } from "framer-motion"
-import { Sparkles, Palette, Wand2 } from "lucide-react"
-import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
+import { Wand2 } from "lucide-react"
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"

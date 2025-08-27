@@ -70,7 +70,7 @@ export function RecentPayments({ payments }: RecentPaymentsProps) {
   }
 
   const totalRevenue = payments
-    .filter(p => p.status === 'succeeded' || p.status === 'completed')
+    .filter(p => p.status === 'succeeded' || (p.status as string) === 'completed')
     .reduce((sum, payment) => sum + parseFloat(payment.amount), 0)
 
   return (

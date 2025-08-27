@@ -12,8 +12,7 @@ import {
   Tag,
   Sparkles,
   Image as ImageIcon,
-  Users,
-  Globe
+  Users
 } from 'lucide-react'
 
 export const metadata: Metadata = {

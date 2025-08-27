@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowLeft } from "lucide-react";
@@ -38,6 +39,34 @@ const getStyleGradient = (code: string) => {
   }
 };
 
+// Portfolio examples using existing demo images
+const portfolioExamples = [
+  {
+    image: "/images/portrait-after.webp",
+    caption: "Custom portrait from photo - Professional headshot transformation",
+    tags: ["portrait commission", "digital art", "photo to art"],
+    style: "general"
+  },
+  {
+    image: "/images/style-samples/one-line-sample.jpg",
+    caption: "Faceless portrait custom - Minimalist couple art",
+    tags: ["faceless portrait", "couple portrait", "minimalist art"],
+    style: "one-line"
+  },
+  {
+    image: "/images/style-samples/watercolor-sample.jpg",
+    caption: "Pet memorial portrait - Rainbow bridge watercolor art",
+    tags: ["pet memorial", "rainbow bridge", "pet portrait"],
+    style: "watercolor"
+  },
+  {
+    image: "/images/style-samples/oil-painting-sample.jpg",
+    caption: "Anniversary portrait gift - Classic oil painting style",
+    tags: ["anniversary gift", "couple portrait", "oil painting"],
+    style: "oil-painting"
+  }
+];
+
 
 export default function TemplatesPage() {
   const router = useRouter();
@@ -53,6 +82,7 @@ export default function TemplatesPage() {
 
   useEffect(() => {
     filterTemplates();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCategory, templates]);
 
   const loadTemplates = async () => {
@@ -118,8 +148,11 @@ export default function TemplatesPage() {
       <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold mb-3">Choose Your Art Style</h1>
-            <p className="text-lg text-white/90">Transform your photos with AI-powered artistic styles</p>
+            <h1 className="text-4xl font-bold mb-3">Custom Portrait from Photo | Pet Memorial Art | Couple Portraits</h1>
+            <p className="text-lg text-white/90">
+              Transform photos into custom digital portraits. Pet memorial art, faceless portraits, couple illustrations. 
+              Professional portrait commission service with instant AI generation.
+            </p>
           </div>
           
           {/* How It Works - Inline */}
@@ -255,6 +288,192 @@ export default function TemplatesPage() {
             
           </>
         )}
+      </div>
+
+      {/* Pet Portrait Section */}
+      <div className="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl font-bold text-center mb-8 text-gray-900 dark:text-white">
+            Custom Pet Portraits from Photo
+          </h2>
+          <div className="grid md:grid-cols-3 gap-6">
+            <Card className="p-6">
+              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">
+                Pet Memorial Portraits
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Rainbow bridge & sympathy gifts
+              </p>
+              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                <li>• Pet loss memorial art</li>
+                <li>• Rainbow bridge portraits</li>
+                <li>• Pet remembrance gifts</li>
+                <li>• Sympathy pet portraits</li>
+              </ul>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">
+                Living Pet Portraits
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Celebrate your furry friends
+              </p>
+              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                <li>• Dog portrait custom</li>
+                <li>• Cat portrait digital</li>
+                <li>• Multi-pet portraits</li>
+                <li>• Pet birthday gifts</li>
+              </ul>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-xl font-semibold mb-3 text-gray-900 dark:text-white">
+                Pet Art Styles
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Various artistic styles
+              </p>
+              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                <li>• Watercolor pet art</li>
+                <li>• Line art pet portrait</li>
+                <li>• Oil painting pets</li>
+                <li>• Cartoon pet portraits</li>
+              </ul>
+            </Card>
+          </div>
+        </div>
+      </div>
+
+      {/* Human Portrait Section */}
+      <div className="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl font-bold text-center mb-8 text-gray-900 dark:text-white">
+            Custom Portrait Illustrations from Photos
+          </h2>
+          <div className="grid md:grid-cols-4 gap-6">
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-white">
+                Couple Portraits
+              </h3>
+              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                <li>• Wedding portraits</li>
+                <li>• Anniversary gifts</li>
+                <li>• Engagement art</li>
+                <li>• Valentine portraits</li>
+              </ul>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-white">
+                Family Portraits
+              </h3>
+              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                <li>• Custom family art</li>
+                <li>• Baby portraits</li>
+                <li>• Generation photos</li>
+                <li>• Holiday cards</li>
+              </ul>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-white">
+                Faceless Portraits
+              </h3>
+              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                <li>• Minimalist style</li>
+                <li>• Silhouette art</li>
+                <li>• Abstract portraits</li>
+                <li>• Modern decor</li>
+              </ul>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-white">
+                Professional
+              </h3>
+              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                <li>• LinkedIn portraits</li>
+                <li>• Business headshots</li>
+                <li>• Team illustrations</li>
+                <li>• Avatar creation</li>
+              </ul>
+            </Card>
+          </div>
+        </div>
+      </div>
+
+      {/* Portfolio Gallery */}
+      <div className="bg-white dark:bg-gray-800 py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl font-bold text-center mb-8 text-gray-900 dark:text-white">
+            Portrait Commission Examples
+          </h2>
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {portfolioExamples.map((example, index) => (
+              <div key={index} className="group cursor-pointer">
+                <div className="relative aspect-square rounded-xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow">
+                  <Image
+                    src={example.image}
+                    alt={example.caption}
+                    fill
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute bottom-0 p-4 text-white">
+                      <p className="text-sm font-semibold mb-2">{example.caption}</p>
+                      <div className="flex flex-wrap gap-1">
+                        {example.tags.map((tag, i) => (
+                          <span key={i} className="text-xs bg-white/20 backdrop-blur-sm px-2 py-1 rounded">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* FAQ Section for SEO */}
+      <div className="bg-gray-50 dark:bg-gray-900 py-16">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl font-bold text-center mb-8 text-gray-900 dark:text-white">
+            Frequently Asked Questions
+          </h2>
+          <div className="space-y-6">
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white">
+                Can you create pet memorial portraits?
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                Yes! We specialize in pet memorial art including rainbow bridge portraits. Our watercolor style is particularly popular for pet sympathy gifts.
+              </p>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white">
+                Do you offer faceless portraits from photos?
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                Absolutely! Our one-line art style specializes in minimalist faceless portraits perfect for modern decor and couple illustrations.
+              </p>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white">
+                How much does a custom portrait cost?
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                Just 2 credits per portrait - a fraction of traditional portrait commission prices. Much more affordable than Etsy or Fiverr alternatives.
+              </p>
+            </Card>
+            <Card className="p-6">
+              <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white">
+                Is this better than Etsy portrait artists?
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                We offer instant delivery with no 2-week wait times, no back-and-forth revisions, and consistent quality at a fraction of the cost.
+              </p>
+            </Card>
+          </div>
+        </div>
       </div>
     </div>
   );
