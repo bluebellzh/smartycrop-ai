@@ -10,7 +10,7 @@ import { motion } from "framer-motion";
 import { useDropzone } from "react-dropzone";
 import { useAuth } from "@/contexts/AuthContext";
 import { PointsIcon } from "@/components/ui/points-icon";
-import { apiClient, type Style, type StyleTemplate, type AIModel } from "@/lib/api";
+import { apiClient, type Style, type StyleTemplate } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { UserMenu } from "@/components/shared/UserMenu";
 
@@ -25,8 +25,7 @@ export default function StyleCreatePage() {
   const styleCode = params.style as string;
   
   const [currentStyle, setCurrentStyle] = useState<Style | null>(null);
-  const [models, setModels] = useState<AIModel[]>([]);
-  const [selectedModel, setSelectedModel] = useState<AIModel | null>(null);
+  // Model is now determined by the selected template
   const [selectedTemplate, setSelectedTemplate] = useState<StyleTemplate | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -37,10 +36,7 @@ export default function StyleCreatePage() {
   const loadStyleData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [stylesRes, modelsRes] = await Promise.all([
-        apiClient.getAvailableStyles(),
-        apiClient.getStyleModels()
-      ]);
+      const stylesRes = await apiClient.getAvailableStyles();
       
       const foundStyle = stylesRes.styles.find(s => s.code === styleCode);
       if (!foundStyle) {
@@ -50,11 +46,6 @@ export default function StyleCreatePage() {
       }
       
       setCurrentStyle(foundStyle);
-      setModels(modelsRes.models.filter(m => m.supports_styles.includes(styleCode)));
-      
-      // Set default selections
-      const defaultModel = modelsRes.models.find(m => m.code === 'flux_dev');
-      if (defaultModel) setSelectedModel(defaultModel);
       
       if (foundStyle.templates && foundStyle.templates.length > 0) {
         // Use local template images
@@ -103,8 +94,8 @@ export default function StyleCreatePage() {
   });
 
   const handleGenerate = async () => {
-    if (!uploadedFile || !currentStyle || !selectedModel) {
-      setError("Please upload an image and select options first");
+    if (!uploadedFile || !currentStyle || !selectedTemplate) {
+      setError("Please upload an image and select a template first");
       return;
     }
 
@@ -125,8 +116,8 @@ export default function StyleCreatePage() {
     try {
       const response = await apiClient.generateStyle(uploadedFile, {
         style_code: currentStyle.code,
-        model_code: selectedModel.code,
-        template_code: selectedTemplate?.code
+        model_code: selectedTemplate.default_model || 'seededit_3', // Use template's default model
+        template_code: selectedTemplate.code
       });
       
       // Navigate to result page with real job ID
@@ -277,41 +268,6 @@ export default function StyleCreatePage() {
               )) || []}
             </div>
 
-            {/* Model Selection */}
-            <h2 className="text-xl font-bold mb-4 mt-8 text-gray-900 dark:text-white">
-              Select AI Model
-            </h2>
-            <div className="space-y-3">
-              {models.map((model) => (
-                <Card
-                  key={model.id}
-                  className={`cursor-pointer transition-all duration-300 hover:shadow-lg ${
-                    selectedModel?.id === model.id 
-                      ? "ring-2 ring-purple-600 shadow-lg" 
-                      : "hover:ring-1 hover:ring-gray-300"
-                  }`}
-                  onClick={() => setSelectedModel(model)}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-semibold text-gray-900 dark:text-white">
-                          {model.name}
-                        </h3>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          {model.provider}
-                        </p>
-                      </div>
-                      {selectedModel?.id === model.id && (
-                        <div className="bg-purple-600 text-white rounded-full p-1">
-                          <Check className="w-3 h-3" />
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
           </motion.div>
 
           {/* Right Main Area - Upload Section */}
