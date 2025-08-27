@@ -4,8 +4,6 @@ import { HeroWithStyles } from "@/components/marketing/HeroWithStyles"
 import { Navigation } from "@/components/marketing/Navigation"
 import { ModeShowcaseWithStyles } from "@/components/marketing/ModeShowcaseWithStyles"
 import { IconGridDemoEnhanced } from "@/components/marketing/IconGridDemo-enhanced"
-import { PortraitDemoSimple } from "@/components/marketing/PortraitDemoSimple"
-import { ObjectDemo } from "@/components/marketing/ObjectDemo"
 import { StyleComparisonDemo } from "@/components/marketing/StyleComparisonDemo"
 import { Footer } from "@/components/marketing/Footer"
 import { organizationSchema, websiteSchema, softwareApplicationSchema } from "@/lib/seo-schemas"
@@ -39,11 +37,6 @@ export default function Home() {
       <div id="demo" className="scroll-mt-20">
         <IconGridDemoEnhanced />
       </div>
-      
-      {/* Additional Demos */}
-      <PortraitDemoSimple />
-      
-      <ObjectDemo />
       
       {/* CTA Section */}
       <section className="py-24 bg-gradient-to-b from-white to-gray-50">
