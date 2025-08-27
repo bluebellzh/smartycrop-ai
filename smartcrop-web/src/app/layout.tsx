@@ -24,6 +24,9 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
+  alternates: {
+    canonical: 'https://smartycrop.com',
+  },
   openGraph: {
     title: 'SmartyCrop - Professional AI-Powered Image Processing',
     description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology.',

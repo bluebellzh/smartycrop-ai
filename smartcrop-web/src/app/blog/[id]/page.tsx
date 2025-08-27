@@ -4,6 +4,7 @@ import { JsonLd } from '@/components/seo/JsonLd'
 import { createBlogPostSchema } from '@/lib/seo-schemas'
 import { getBlogPost, getRelatedPosts } from '@/lib/blog-posts'
 import { BlogContent } from '@/components/blog/BlogContent'
+import { Breadcrumbs } from '@/components/seo/Breadcrumbs'
 import { 
   Calendar,
   Clock,
@@ -42,6 +43,9 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
     title: `${post.title} - SmartyCrop Blog`,
     description: post.excerpt,
     keywords: `${post.tags.join(', ')}, SmartyCrop, AI image processing`,
+    alternates: {
+      canonical: `https://smartycrop.com/blog/${id}`,
+    },
     openGraph: {
       title: post.title,
       description: post.excerpt,
@@ -93,6 +97,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         {/* Header */}
         <header className="relative py-16 px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto">
+            <Breadcrumbs 
+              items={[
+                { name: 'Blog', url: '/blog' },
+                { name: post.title }
+              ]}
+              className="mb-6"
+            />
+            
             <Link 
               href="/blog"
               className="inline-flex items-center text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 mb-8"

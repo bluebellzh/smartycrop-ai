@@ -15,8 +15,9 @@ Disallow: /verify-email/
 Disallow: /styles/*/result/
 Disallow: /styles/*/create/
 
-# Sitemap location
+# Sitemap locations
 Sitemap: https://smartycrop.com/sitemap.xml
+Sitemap: https://smartycrop.com/image-sitemap.xml
 
 # Crawl-delay for responsible crawling
 Crawl-delay: 1

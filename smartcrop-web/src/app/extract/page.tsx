@@ -27,24 +27,24 @@ interface ModeOption {
 const modeOptions: ModeOption[] = [
   {
     id: 'icon',
-    title: 'Icon Extraction',
-    description: 'Extract individual icons from grids',
+    title: 'Icon Background Removal',
+    description: 'Remove backgrounds from icons, logos, app icons. Create transparent PNGs for favicons and UI elements',
     icon: Grid3X3,
-    features: ['Grid detection', 'Bulk export', 'PNG with transparency']
+    features: ['Logo background removal', 'App icon transparency', 'Favicon PNG export', 'Bulk icon processing']
   },
   {
     id: 'portrait',
-    title: 'Portrait Mode',
-    description: 'Remove backgrounds from portraits',
+    title: 'Portrait Background Remover',
+    description: 'Remove backgrounds from headshots, profile pictures. Perfect hair cutout with edge refinement',
     icon: User,
-    features: ['Hair detail preservation', 'Edge refinement', 'Background replacement']
+    features: ['Hair edge detection', 'Profile picture transparent', 'Headshot background removal', 'Avatar cutout']
   },
   {
     id: 'object',
-    title: 'Object Extraction',
-    description: 'Extract any object from images',
+    title: 'Object Background Removal',
+    description: 'Extract products, objects from any background. AI-powered segmentation with clipping path quality',
     icon: Package,
-    features: ['Smart detection', 'Clean edges', 'E-commerce ready']
+    features: ['Product cutout', 'E-commerce ready', 'Alpha channel preservation', 'Deep etching']
   }
 ]
 
@@ -185,9 +185,9 @@ export default function ExtractPage() {
             <div>
               <div className="flex items-center gap-3 mb-2">
                 <SmartyCropLogo size={32} />
-                <h1 className="text-3xl font-bold text-gray-900">SmartyCrop</h1>
+                <h1 className="text-3xl font-bold text-gray-900">AI Background Remover</h1>
               </div>
-              <p className="text-gray-600">Select processing mode and upload your image</p>
+              <p className="text-gray-600">Remove backgrounds instantly - One-click transparent PNG maker with automatic edge refinement</p>
             </div>
           </div>
         </motion.div>
@@ -199,7 +199,7 @@ export default function ExtractPage() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <h2 className="text-xl font-semibold mb-4">1. Choose Processing Mode</h2>
+            <h2 className="text-xl font-semibold mb-4">1. Choose Background Removal Type</h2>
             <div className="space-y-4">
               {modeOptions.map((mode) => (
                 <motion.div
@@ -272,7 +272,7 @@ export default function ExtractPage() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <h2 className="text-xl font-semibold mb-4">2. Upload Your Image</h2>
+            <h2 className="text-xl font-semibold mb-4">2. Upload Image to Remove Background</h2>
             
             <Card className="p-6">
               <div
@@ -315,10 +315,10 @@ export default function ExtractPage() {
                     <Upload className="h-12 w-12 text-gray-400 mx-auto" />
                     <div>
                       <p className="text-gray-700 font-medium">
-                        {isDragActive ? 'Drop your image here' : 'Drag & drop your image here'}
+                        {isDragActive ? 'Drop image to remove background' : 'Drag & drop to remove background'}
                       </p>
                       <p className="text-sm text-gray-500 mt-1">
-                        or click to browse (PNG, JPG, WEBP up to 10MB)
+                        Click to upload - Instant transparent PNG creation (JPG, PNG, WEBP)
                       </p>
                     </div>
                   </div>
@@ -369,9 +369,9 @@ export default function ExtractPage() {
                   <strong>Selected Mode:</strong> {modeOptions.find(m => m.id === selectedMode)?.title}
                 </p>
                 <p className="text-xs text-blue-600 mt-1">
-                  {selectedMode === 'icon' && 'Perfect for extracting icons from grids and sprite sheets'}
-                  {selectedMode === 'portrait' && 'Optimized for removing backgrounds from portrait photos'}
-                  {selectedMode === 'object' && 'Best for extracting products and objects from any background'}
+                  {selectedMode === 'icon' && 'Icon transparent background - Logo PNG extraction with alpha channel preservation'}
+                  {selectedMode === 'portrait' && 'Portrait cutout with hair edge detection - Professional headshot background removal'}
+                  {selectedMode === 'object' && 'AI background removal with image segmentation - Clipping path quality for e-commerce'}
                 </p>
               </div>
 

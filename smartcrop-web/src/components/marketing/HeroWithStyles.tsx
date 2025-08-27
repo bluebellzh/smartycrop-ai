@@ -6,6 +6,7 @@ import { Sparkles, Palette, Wand2 } from "lucide-react"
 import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
 import { useState, useEffect } from "react"
 import Link from "next/link"
+import Image from "next/image"
 
 const styleExamples = [
   {
@@ -196,10 +197,14 @@ export function HeroWithStyles() {
                     </div>
                     <div className="w-full h-full bg-gradient-to-br from-gray-50 to-gray-100">
                       {/* Display actual demo images */}
-                      <img 
+                      <Image 
                         src={styleExamples[currentStyle].image} 
-                        alt={styleExamples[currentStyle].name}
+                        alt={`${styleExamples[currentStyle].name} - AI-generated art style example showcasing SmartyCrop's portrait transformation capabilities`}
                         className="w-full h-full object-cover"
+                        width={500}
+                        height={500}
+                        priority
+                        quality={90}
                       />
                     </div>
                   </div>

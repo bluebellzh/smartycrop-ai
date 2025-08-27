@@ -10,6 +10,7 @@ import { apiClient, type Style, type StyleTemplate } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { PointsIcon } from "@/components/ui/points-icon";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 
 export default function StyleCategoryPage() {
   const router = useRouter();
@@ -85,6 +86,18 @@ export default function StyleCategoryPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
+      {/* Breadcrumbs */}
+      <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+          <Breadcrumbs 
+            items={[
+              { name: 'Styles', url: '/styles' },
+              { name: currentStyle.name }
+            ]}
+          />
+        </div>
+      </div>
+      
       {/* Header */}
       <div className={`relative overflow-hidden text-white`}
            style={{ background: currentStyle.gradient || `linear-gradient(135deg, ${getGradient()})` }}>

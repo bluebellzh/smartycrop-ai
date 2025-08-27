@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
+import Image from 'next/image'
 
 const comparisons = [
   {
@@ -152,10 +153,13 @@ export function StyleComparisonDemo() {
               >
                 {/* After Image (Background) */}
                 <div className="absolute inset-0 bg-white">
-                  <img 
+                  <Image 
                     src={comparison.after}
-                    alt={`${comparison.title} - After`}
+                    alt={`${comparison.title} - After transformation using SmartyCrop AI. Result shows enhanced artistic style with professional quality.`}
                     className="w-full h-full object-contain"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 800px"
+                    quality={85}
                   />
                   <div className="absolute bottom-4 right-4 bg-black/70 text-white px-3 py-1.5 rounded-lg text-sm font-semibold z-10">
                     After
@@ -168,10 +172,13 @@ export function StyleComparisonDemo() {
                   style={{ width: `${sliderPosition}%` }}
                 >
                   <div className="relative h-full" style={{ width: `${containerRef.current?.offsetWidth || 0}px` }}>
-                    <img 
+                    <Image 
                       src={comparison.before}
-                      alt={`${comparison.title} - Before`}
+                      alt={`${comparison.title} - Original image before SmartyCrop AI transformation. Shows untouched photograph ready for artistic enhancement.`}
                       className="w-full h-full object-contain"
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 800px"
+                      quality={85}
                     />
                     <div className="absolute bottom-4 left-4 bg-white/90 text-gray-900 px-3 py-1.5 rounded-lg text-sm font-semibold z-10">
                       Before
