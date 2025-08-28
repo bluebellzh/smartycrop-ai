@@ -132,6 +132,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // Add SEO landing pages for targeted keywords
   const seoLandingPages = [
+    // Background Removal Pages
     {
       url: `${baseUrl}/ai-background-removal`,
       lastModified: new Date(),
@@ -162,12 +163,32 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly' as const,
       priority: 0.8,
     },
+    // Portrait Style Pages
+    {
+      url: `${baseUrl}/couple-portrait-from-photo`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/faceless-portrait-custom`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/pet-memorial-portrait`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 0.85,
+    },
   ]
   
   // Add AI Art Styles pages
+  // Note: /styles redirects to /templates, so we include /templates instead
   const stylePages = [
     {
-      url: `${baseUrl}/styles`,
+      url: `${baseUrl}/templates`,
       lastModified: new Date(),
       changeFrequency: 'weekly' as const,
       priority: 0.9,

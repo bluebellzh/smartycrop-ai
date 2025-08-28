@@ -213,7 +213,7 @@ export default function PetMemorialPortraitPage() {
                   icon: <Palette className="w-6 h-6" />,
                   title: 'Watercolor Memorial',
                   description: 'Soft, ethereal watercolor style perfect for rainbow bridge portraits',
-                  image: '/images/style-samples/watercolor-sample.jpg'
+                  image: '/images/templates/watercolor/soft/preview.jpg'
                 },
                 {
                   icon: <Heart className="w-6 h-6" />,
@@ -225,7 +225,7 @@ export default function PetMemorialPortraitPage() {
                   icon: <Star className="w-6 h-6" />,
                   title: 'Minimalist Line Art',
                   description: 'Simple, elegant line art for modern memorial displays',
-                  image: '/images/style-samples/one-line-sample.jpg'
+                  image: '/images/templates/one-line/detailed/preview-pet.jpg'
                 }
               ].map((style, index) => (
                 <div

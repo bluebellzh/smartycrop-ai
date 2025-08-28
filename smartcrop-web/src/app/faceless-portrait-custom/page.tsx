@@ -62,17 +62,12 @@ const useCases = [
 
 const portfolioExamples = [
   {
-    image: '/images/style-samples/one-line-sample.jpg',
-    title: 'Couple Line Art',
-    description: 'Minimalist couple portrait'
-  },
-  {
-    image: '/images/portrait-after.webp',
+    image: '/images/templates/one-line/outline/preview.jpg',
     title: 'Family Silhouette',
     description: 'Abstract family portrait'
   },
   {
-    image: '/images/before-after/one-line-after.jpg',
+    image: '/images/templates/one-line/detailed/preview.jpg',
     title: 'Single Portrait',
     description: 'Individual faceless art'
   },
@@ -235,7 +230,7 @@ export default function FacelessPortraitCustomPage() {
               </p>
             </div>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {portfolioExamples.map((example, index) => (
                 <div
                   key={index}

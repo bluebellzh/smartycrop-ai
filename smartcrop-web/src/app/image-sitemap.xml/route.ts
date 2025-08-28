@@ -83,16 +83,21 @@ export async function GET() {
       title: 'Watercolor Style Sample',
       caption: 'Sample of SmartyCrop watercolor art transformation'
     },
+    {
+      loc: `${baseUrl}/images/style-samples/one-line-sample.jpg`,
+      title: 'One-Line Art Style Sample',
+      caption: 'Sample of SmartyCrop one-line art transformation'
+    },
+    {
+      loc: `${baseUrl}/images/style-samples/oil-painting-sample.jpg`,
+      title: 'Oil Painting Style Sample',
+      caption: 'Sample of SmartyCrop oil painting art transformation'
+    },
     // Logo and branding
     {
       loc: `${baseUrl}/logo.svg`,
       title: 'SmartyCrop Logo',
       caption: 'SmartyCrop - AI-Powered Image Processing and Art Generation'
-    },
-    {
-      loc: `${baseUrl}/icon.svg`,
-      title: 'SmartyCrop Icon',
-      caption: 'SmartyCrop application icon'
     }
   ]
   
