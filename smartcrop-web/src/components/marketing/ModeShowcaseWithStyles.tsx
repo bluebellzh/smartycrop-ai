@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from "framer-motion"
-import { Grid3X3, User, Package, Palette, Wand2, Brush, Briefcase, ArrowRight } from "lucide-react"
+import { Grid3X3, User, Package, Wand2, Brush, Briefcase, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
@@ -56,17 +56,6 @@ const modes = [
     lightColor: 'from-cyan-50 to-blue-50',
     href: '/styles/watercolor/create',
     features: ['2 styles', 'Soft effects', 'Print-ready'],
-    isNew: true
-  },
-  {
-    id: 'oil-painting',
-    title: 'Oil Painting',
-    description: 'Classical oil painting effects with rich textures and colors',
-    icon: Palette,
-    color: 'from-amber-500 to-orange-600',
-    lightColor: 'from-amber-50 to-orange-50',
-    href: '/styles/oil-painting/create',
-    features: ['Impressionist', 'Classic style', 'Museum quality'],
     isNew: true
   },
   {
