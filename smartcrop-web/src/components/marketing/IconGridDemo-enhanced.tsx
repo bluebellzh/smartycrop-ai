@@ -22,7 +22,7 @@ const demoSets: DemoSet[] = [
   {
     id: 'emoji-modern',
     name: 'Modern Emoji Set',
-    gridImage: '/images/demo-grids/emoji-grid-1.png', // Your beautiful emoji grid
+    gridImage: '/images/demo-grids/emoji-grid-1.webp', // Your beautiful emoji grid
     extractedPath: '/images/extracted/emoji-grid-1/',
     gridSize: { rows: 3, cols: 3 },
     description: 'Beautiful 3D-style emoji expressions'
@@ -30,7 +30,7 @@ const demoSets: DemoSet[] = [
   {
     id: 'ui-icons',
     name: 'UI Icon Pack',
-    gridImage: '/images/demo-grids/ui-icons-grid.png',
+    gridImage: '/images/demo-grids/ui-icons-grid.webp',
     extractedPath: '/images/extracted/ui-icons-grid/',
     gridSize: { rows: 4, cols: 4 },
     description: 'Modern interface icons for apps and websites'

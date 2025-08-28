@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from "framer-motion"
-import { Grid3X3, User, Package, Palette, Wand2, Brush, ArrowRight } from "lucide-react"
+import { Grid3X3, User, Package, Palette, Wand2, Brush, Briefcase, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
@@ -67,6 +67,17 @@ const modes = [
     lightColor: 'from-amber-50 to-orange-50',
     href: '/styles/oil-painting/create',
     features: ['Impressionist', 'Classic style', 'Museum quality'],
+    isNew: true
+  },
+  {
+    id: 'professional',
+    title: 'Professional Headshots',
+    description: 'Transform photos into professional LinkedIn and business portraits',
+    icon: Briefcase,
+    color: 'from-gray-600 to-slate-700',
+    lightColor: 'from-gray-50 to-slate-50',
+    href: '/styles/professional/create',
+    features: ['LinkedIn headshots', 'Real estate agents', 'MLS photos'],
     isNew: true
   }
 ]

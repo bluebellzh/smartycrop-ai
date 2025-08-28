@@ -15,15 +15,15 @@ interface ExtractedIcon {
 }
 
 const extractedIcons: ExtractedIcon[] = [
-  { id: '1', src: '/images/extracted-icons/icon_r01_c01.png', delay: 0.1 },
-  { id: '2', src: '/images/extracted-icons/icon_r01_c02.png', delay: 0.2 },
-  { id: '3', src: '/images/extracted-icons/icon_r01_c03.png', delay: 0.3 },
-  { id: '4', src: '/images/extracted-icons/icon_r02_c01.png', delay: 0.4 },
-  { id: '5', src: '/images/extracted-icons/icon_r02_c02.png', delay: 0.5 },
-  { id: '6', src: '/images/extracted-icons/icon_r02_c03.png', delay: 0.6 },
-  { id: '7', src: '/images/extracted-icons/icon_r03_c01.png', delay: 0.7 },
-  { id: '8', src: '/images/extracted-icons/icon_r03_c02.png', delay: 0.8 },
-  { id: '9', src: '/images/extracted-icons/icon_r03_c03.png', delay: 0.9 },
+  { id: '1', src: '/images/extracted/emoji-grid-1/icon_1_1.webp', delay: 0.1 },
+  { id: '2', src: '/images/extracted/emoji-grid-1/icon_1_2.webp', delay: 0.2 },
+  { id: '3', src: '/images/extracted/emoji-grid-1/icon_1_3.webp', delay: 0.3 },
+  { id: '4', src: '/images/extracted/emoji-grid-1/icon_2_1.webp', delay: 0.4 },
+  { id: '5', src: '/images/extracted/emoji-grid-1/icon_2_2.webp', delay: 0.5 },
+  { id: '6', src: '/images/extracted/emoji-grid-1/icon_2_3.webp', delay: 0.6 },
+  { id: '7', src: '/images/extracted/emoji-grid-1/icon_3_1.webp', delay: 0.7 },
+  { id: '8', src: '/images/extracted/emoji-grid-1/icon_3_2.webp', delay: 0.8 },
+  { id: '9', src: '/images/extracted/emoji-grid-1/icon_3_3.webp', delay: 0.9 },
 ]
 
 export function IconGridDemo() {

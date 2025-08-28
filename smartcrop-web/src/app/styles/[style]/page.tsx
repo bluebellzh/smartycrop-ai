@@ -39,8 +39,8 @@ export default function StyleCategoryPage() {
       if (foundStyle.templates && foundStyle.templates.length > 0) {
         foundStyle.templates = foundStyle.templates.map(t => ({
           ...t,
-          preview_image_url: `/images/templates/${styleCode}/${t.code}/preview.jpg`,
-          thumbnail_image_url: `/images/templates/${styleCode}/${t.code}/thumbnail.jpg`
+          preview_image_url: `/images/templates/${styleCode}/${t.code}/preview.webp`,
+          thumbnail_image_url: `/images/templates/${styleCode}/${t.code}/thumbnail.webp`
         }));
       }
     } catch (error) {

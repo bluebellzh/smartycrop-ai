@@ -63,25 +63,25 @@ const styleOptions = [
   {
     title: 'Romantic Watercolor',
     description: 'Soft, dreamy watercolor style perfect for anniversaries',
-    image: '/images/templates/one-line/love-couple/result 4.png',
+    image: '/images/templates/one-line/love-couple/result 4.webp',
     gradient: 'from-pink-500 to-rose-500'
   },
   {
     title: 'Detailed Line Art',
     description: 'Modern clean vector art style perfect for home decorations',
-    image: '/images/templates/one-line/love-couple/result 1.png',
+    image: '/images/templates/one-line/love-couple/result 1.webp',
     gradient: 'from-amber-500 to-orange-500'
   },
   {
     title: 'Minimalist Line Art',
     description: 'Modern faceless portraits for contemporary couples',
-    image: '/images/templates/one-line/love-couple/result 2.png',
+    image: '/images/templates/one-line/love-couple/result 2.webp',
     gradient: 'from-purple-500 to-indigo-500'
   },
   {
     title: 'Custom Style',
     description: 'Choose from various artistic interpretations',
-    image: '/images/templates/one-line/love-couple/result 3.png',
+    image: '/images/templates/one-line/love-couple/result 3.webp',
     gradient: 'from-green-500 to-teal-500'
   }
 ]
@@ -192,7 +192,7 @@ export default function CouplePortraitFromPhotoPage() {
                   <div className="space-y-4">
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/templates/one-line/love-couple/result 1.png"
+                        src="/images/templates/one-line/love-couple/result 1.webp"
                         alt="Watercolor couple portrait"
                         width={300}
                         height={300}
@@ -201,7 +201,7 @@ export default function CouplePortraitFromPhotoPage() {
                     </div>
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/templates/one-line/love-couple/result 2.png"
+                        src="/images/templates/one-line/love-couple/result 2.webp"
                         alt="Oil painting couple portrait"
                         width={300}
                         height={300}
@@ -212,7 +212,7 @@ export default function CouplePortraitFromPhotoPage() {
                   <div className="space-y-4 mt-8">
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/templates/one-line/love-couple/result 3.png"
+                        src="/images/templates/one-line/love-couple/result 3.webp"
                         alt="Minimalist couple portrait"
                         width={300}
                         height={300}
@@ -221,7 +221,7 @@ export default function CouplePortraitFromPhotoPage() {
                     </div>
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/templates/one-line/love-couple/result 4.png"
+                        src="/images/templates/one-line/love-couple/result 4.webp"
                         alt="Custom couple portrait"
                         width={300}
                         height={300}

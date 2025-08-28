@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     default: "SmartyCrop - Professional AI-Powered Image Processing",
     template: "%s | SmartyCrop"
   },
-  description: "AI-powered image processing and art generation. Remove backgrounds, extract icons, and transform portraits into one-line art, watercolors, and oil paintings.",
-  keywords: ['AI background remover', 'icon extractor', 'object segmentation', 'image processing', 'remove background', 'transparent PNG', 'batch processing', 'portrait editor', 'AI art generator', 'one-line art', 'watercolor portrait', 'oil painting generator', 'photo to art', 'portrait transformation'],
+  description: "Professional LinkedIn headshots and real estate agent photo editing. AI-powered image processing and art generation. Remove backgrounds, extract icons, and transform portraits into one-line art, watercolors, and oil paintings.",
+  keywords: ['LinkedIn headshot generator', 'real estate photo editing', 'realtor profile pictures', 'real estate agent photos', 'MLS listing photos', 'broker headshots', 'professional business portraits', 'corporate headshots', 'real estate marketing', 'AI background remover', 'icon extractor', 'object segmentation', 'image processing', 'remove background', 'transparent PNG', 'batch processing', 'portrait editor', 'AI art generator', 'one-line art', 'watercolor portrait', 'oil painting generator', 'photo to art', 'portrait transformation'],
   authors: [{ name: 'SmartyCrop Team' }],
   creator: 'SmartyCrop',
   publisher: 'SmartyCrop',
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'SmartyCrop - Professional AI-Powered Image Processing',
-    description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology.',
+    description: 'Professional headshots for LinkedIn and real estate agents. Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology.',
     url: 'https://smartycrop.com',
     siteName: 'SmartyCrop',
     locale: 'en_US',
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'SmartyCrop - Professional AI-Powered Image Processing',
-    description: 'Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology.',
+    description: 'Professional headshots for LinkedIn and real estate agents. Remove backgrounds, extract icons, and segment objects with cutting-edge AI technology.',
     creator: '@smartycrop',
     site: '@smartycrop',
   },

@@ -11,40 +11,40 @@ const comparisons = [
   {
     id: 1,
     title: "Portrait Background Removal",
-    before: "/images/portrait-before.png",
-    after: "/images/portrait-after.png",
+    before: "/images/portrait-before.webp",
+    after: "/images/portrait-after.webp",
     style: "background-removal",
     gradient: "from-purple-600 to-pink-600"
   },
   {
     id: 2,
     title: "Object Extraction",
-    before: "/images/object-before.png",
-    after: "/images/object-after.png",
+    before: "/images/object-before.webp",
+    after: "/images/object-after.webp",
     style: "object",
     gradient: "from-cyan-500 to-blue-600"
   },
   {
     id: 3,
     title: "Portrait to One-Line Art",
-    before: "/images/before-after/one-line-before.png",
-    after: "/images/before-after/one-line-after.jpg",
+    before: "/images/before-after/one-line-before.webp",
+    after: "/images/before-after/one-line-after.webp",
     style: "one-line",
     gradient: "from-amber-500 to-orange-600"
   },
   {
     id: 4,
     title: "Portrait to Watercolor",
-    before: "/images/before-after/watercolor-before.png",
-    after: "/images/style-samples/watercolor-sample.jpg",
+    before: "/images/before-after/watercolor-before.webp",
+    after: "/images/style-samples/watercolor-sample.webp",
     style: "watercolor",
     gradient: "from-cyan-500 to-blue-600"
   },
   {
     id: 5,
     title: "Watercolor Portrait Style",
-    before: "/images/before-after/watercolor-portrait-before.png",
-    after: "/images/templates/watercolor/portrait/preview.jpg",
+    before: "/images/before-after/watercolor-portrait-before.webp",
+    after: "/images/templates/watercolor/portrait/preview.webp",
     style: "watercolor",
     gradient: "from-pink-500 to-rose-600"
   }

@@ -84,7 +84,7 @@ async def seed_styles_data():
                     name="FLUX.1 Kontext [pro]",
                     provider="runware",
                     task_type="imageInference",
-                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait"],
+                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait", "professional"],
                     is_premium=True,
                     is_active=True,
                     default_parameters={
@@ -102,7 +102,7 @@ async def seed_styles_data():
                     name="SeedEdit 3.0",
                     provider="runware",
                     task_type="imageInference",
-                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait"],
+                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait", "professional"],
                     is_premium=False,
                     is_active=True,
                     default_parameters={
@@ -270,6 +270,46 @@ async def seed_styles_data():
                             usage_count=0
                         )
                     ]
+                },
+                {
+                    "style": Style(
+                        id=uuid.uuid4(),
+                        code="professional",
+                        name="Professional",
+                        description="Professional headshots for LinkedIn and business use",
+                        gradient="linear-gradient(135deg, #4a5568 0%, #2d3748 100%)",
+                        icon="💼",
+                        generation_cost=2,
+                        hd_download_cost=2,
+                        is_active=True,
+                        display_order=4
+                    ),
+                    "templates": [
+                        StyleTemplate(
+                            code="male",
+                            name="Professional Male",
+                            description="Professional male business portrait",
+                            default_model="kontext_pro",
+                            default_prompt="professional corporate headshot portrait, upper body, natural smile, looking directly at camera, elegant business attire, clean and minimal background, soft natural lighting, sharp focus, suitable for Linkedin and company website, subtle depth of field.",
+                            preview_image_url="/api/v1/styles/templates/professional/male/preview",
+                            thumbnail_image_url="/api/v1/styles/templates/professional/male/thumbnail",
+                            is_active=True,
+                            display_order=1,
+                            usage_count=0
+                        ),
+                        StyleTemplate(
+                            code="female",
+                            name="Professional Female",
+                            description="Professional female business portrait",
+                            default_model="kontext_pro",
+                            default_prompt="professional corporate headshot portrait, upper body, natural smile, looking directly at camera, light grey coloured feminine business attire, clean and minimal background, soft natural lighting, sharp focus, suitable for Linkedin and company website, subtle depth of field.",
+                            preview_image_url="/api/v1/styles/templates/professional/female/preview",
+                            thumbnail_image_url="/api/v1/styles/templates/professional/female/thumbnail",
+                            is_active=True,
+                            display_order=2,
+                            usage_count=0
+                        )
+                    ]
                 }
             ]
             
@@ -287,7 +327,7 @@ async def seed_styles_data():
             await db.commit()
             print("✅ Successfully seeded styles data:")
             print(f"  - {len(models)} AI models (flux_dev, kontext_dev, kontext_pro, seededit_3)")
-            print(f"  - {len(styles_data)} styles")
+            print(f"  - {len(styles_data)} styles (one-line, watercolor, oil-painting, professional)")
             print(f"  - {sum(len(s['templates']) for s in styles_data)} templates")
             
         except Exception as e:

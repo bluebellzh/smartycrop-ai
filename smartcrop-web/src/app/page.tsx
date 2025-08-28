@@ -5,6 +5,7 @@ import { Navigation } from "@/components/marketing/Navigation"
 import { ModeShowcaseWithStyles } from "@/components/marketing/ModeShowcaseWithStyles"
 import { IconGridDemoEnhanced } from "@/components/marketing/IconGridDemo-enhanced"
 import { StyleComparisonDemo } from "@/components/marketing/StyleComparisonDemo"
+import { PortraitDemoSimple } from "@/components/marketing/PortraitDemoSimple"
 import { Footer } from "@/components/marketing/Footer"
 import { organizationSchema, websiteSchema, softwareApplicationSchema } from "@/lib/seo-schemas"
 
@@ -29,6 +30,9 @@ export default function Home() {
       <HeroWithStyles />
       
       <ModeShowcaseWithStyles />
+      
+      {/* Professional Headshots Demo */}
+      <PortraitDemoSimple />
       
       {/* Style Comparison Demo */}
       <StyleComparisonDemo />

@@ -20,9 +20,17 @@ interface TemplateWithStyle extends StyleTemplate {
   style_icon?: string;
 }
 
-// Get template preview image URL
+// Get template preview image URL with professional template support
 const getTemplatePreviewUrl = (styleCode: string, templateCode: string) => {
-  return `/images/templates/${styleCode}/${templateCode}/preview.jpg`;
+  // Use professional template images for professional style
+  if (styleCode === 'professional') {
+    if (templateCode === 'male' || templateCode === 'executive' || templateCode === 'outdoor' || templateCode === 'creative') {
+      return '/images/templates/professional/male/preview.jpg';
+    } else if (templateCode === 'female' || templateCode === 'corporate') {
+      return '/images/templates/professional/female/preview.jpg';
+    }
+  }
+  return `/images/templates/${styleCode}/${templateCode}/preview.webp`;
 };
 
 // Default gradient mapping for styles
@@ -34,18 +42,32 @@ const getStyleGradient = (code: string) => {
       return "from-cyan-500 to-blue-600";
     case "oil-painting":
       return "from-amber-500 to-orange-600";
+    case "professional":
+      return "from-gray-600 to-slate-700";
     default:
       return "from-indigo-600 to-purple-600";
   }
 };
 
-// Portfolio examples using existing demo images
+// Portfolio examples using existing demo images including professional templates
 const portfolioExamples = [
   {
-    image: "/images/portrait-after.webp",
-    caption: "Custom portrait from photo - Professional headshot transformation",
-    tags: ["portrait commission", "digital art", "photo to art"],
-    style: "general"
+    image: "/images/templates/professional/male/preview.jpg",
+    caption: "Professional LinkedIn headshot - Executive business portrait",
+    tags: ["LinkedIn headshot", "professional portrait", "business photo"],
+    style: "professional"
+  },
+  {
+    image: "/images/templates/professional/female/preview.jpg",
+    caption: "Corporate headshot - Professional business portrait",
+    tags: ["corporate portrait", "real estate agent", "professional headshot"],
+    style: "professional"
+  },
+  {
+    image: "/images/templates/professional/male/preview.jpg",
+    caption: "Creative professional - Modern business portrait",
+    tags: ["professional photo", "LinkedIn profile", "business headshot"],
+    style: "professional"
   },
   {
     image: "/images/style-samples/one-line-sample.webp",
@@ -148,10 +170,10 @@ export default function TemplatesPage() {
       <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold mb-3">Custom Portrait from Photo | Pet Memorial Art | Couple Portraits</h1>
+            <h1 className="text-4xl font-bold mb-3">Custom Portrait from Photo | LinkedIn Headshots | Real Estate Agent Photos</h1>
             <p className="text-lg text-white/90">
-              Transform photos into custom digital portraits. Pet memorial art, faceless portraits, couple illustrations. 
-              Professional portrait commission service with instant AI generation.
+              Transform photos into professional headshots for LinkedIn, real estate agents, and business profiles. 
+              Create custom digital portraits, pet memorial art, faceless portraits, couple illustrations. Instant AI generation.
             </p>
           </div>
           
@@ -385,13 +407,17 @@ export default function TemplatesPage() {
             </Card>
             <Card className="p-6">
               <h3 className="text-lg font-semibold mb-3 text-gray-900 dark:text-white">
-                Professional
+                Professional & Real Estate
               </h3>
               <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                <li>• LinkedIn portraits</li>
-                <li>• Business headshots</li>
-                <li>• Team illustrations</li>
-                <li>• Avatar creation</li>
+                <li>• LinkedIn headshots</li>
+                <li>• Real estate agent photos</li>
+                <li>• Realtor profile pictures</li>
+                <li>• MLS listing photos</li>
+                <li>• Broker headshots</li>
+                <li>• Business portraits</li>
+                <li>• Corporate team photos</li>
+                <li>• Real estate photo editing</li>
               </ul>
             </Card>
           </div>

@@ -22,7 +22,7 @@ interface TemplateWithStyle extends StyleTemplate {
 
 // Get template preview image URL
 const getTemplatePreviewUrl = (styleCode: string, templateCode: string) => {
-  return `/images/templates/${styleCode}/${templateCode}/preview.jpg`;
+  return `/images/templates/${styleCode}/${templateCode}/preview.webp`;
 };
 
 // Style categories for filtering

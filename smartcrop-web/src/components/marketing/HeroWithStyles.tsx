@@ -42,6 +42,16 @@ const styleExamples = [
     name: "Oil Painting",
     image: "/images/templates/oil-painting/impressionist/preview.webp",
     gradient: "from-yellow-500 to-orange-600"
+  },
+  {
+    name: "Professional Male",
+    image: "/images/templates/professional/male/preview.jpg",
+    gradient: "from-gray-600 to-slate-700"
+  },
+  {
+    name: "Professional Female",
+    image: "/images/templates/professional/female/preview.jpg",
+    gradient: "from-gray-600 to-slate-700"
   }
 ]
 
@@ -97,8 +107,8 @@ export function HeroWithStyles() {
               transition={{ duration: 0.8, delay: 0.3 }}
               className="text-xl text-gray-600 mb-8 leading-relaxed"
             >
-              Remove backgrounds, extract icons, and transform portraits into one-line art, 
-              watercolors, and oil paintings with AI-powered precision.
+              Professional headshots for LinkedIn and real estate agents. Remove backgrounds, extract icons, 
+              and transform portraits into one-line art, watercolors, and oil paintings with AI-powered precision.
             </motion.p>
 
             {/* Features list */}
@@ -122,7 +132,7 @@ export function HeroWithStyles() {
                     <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                   </svg>
                 </div>
-                <span className="text-gray-700">Multiple artistic styles with customizable templates</span>
+                <span className="text-gray-700">Professional headshots & artistic styles for LinkedIn, real estate</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">

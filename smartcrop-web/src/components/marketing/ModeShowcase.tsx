@@ -27,8 +27,8 @@ const modes: Mode[] = [
       'Handles complex grid layouts automatically',
       'Bulk download as individual files or ZIP'
     ],
-    beforeImage: '/images/icon-before.jpg',
-    afterImage: ['/images/icon-after-1.jpg', '/images/icon-after-2.jpg', '/images/icon-after-3.jpg'],
+    beforeImage: '/images/icon-before.webp',
+    afterImage: ['/images/icon-after-1.webp', '/images/icon-after-2.webp', '/images/icon-after-3.webp'],
     cta: { text: 'Try Icon Extraction', href: '/extract?mode=icon' },
     icon: Grid3X3
   },
@@ -41,8 +41,8 @@ const modes: Mode[] = [
       'Preserves fine details like hair and edges',
       'Custom background replacement options'
     ],
-    beforeImage: '/images/portrait-before.png',
-    afterImage: '/images/portrait-after.jpg',
+    beforeImage: '/images/portrait-before.webp',
+    afterImage: '/images/portrait-after.webp',
     cta: { text: 'Try Portrait Mode', href: '/extract?mode=portrait' },
     icon: User
   },
@@ -55,8 +55,8 @@ const modes: Mode[] = [
       'Clean white or transparent backgrounds',
       'Handles reflections and shadows intelligently'
     ],
-    beforeImage: '/images/object-before.jpg',
-    afterImage: '/images/object-after.jpg',
+    beforeImage: '/images/object-before.webp',
+    afterImage: '/images/object-after.webp',
     cta: { text: 'Try Object Mode', href: '/extract?mode=object' },
     icon: Package
   }

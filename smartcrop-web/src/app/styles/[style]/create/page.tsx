@@ -48,12 +48,28 @@ export default function StyleCreatePage() {
       setCurrentStyle(foundStyle);
       
       if (foundStyle.templates && foundStyle.templates.length > 0) {
-        // Use local template images
-        foundStyle.templates = foundStyle.templates.map(t => ({
-          ...t,
-          preview_image_url: `/images/templates/${styleCode}/${t.code}/preview.jpg`,
-          thumbnail_image_url: `/images/templates/${styleCode}/${t.code}/thumbnail.jpg`
-        }));
+        // Use local template images with professional template support
+        foundStyle.templates = foundStyle.templates.map(t => {
+          let previewUrl = `/images/templates/${styleCode}/${t.code}/preview.webp`;
+          let thumbnailUrl = `/images/templates/${styleCode}/${t.code}/thumbnail.webp`;
+          
+          // Use professional template images
+          if (styleCode === 'professional') {
+            if (t.code === 'male' || t.code === 'executive' || t.code === 'outdoor' || t.code === 'creative') {
+              previewUrl = '/images/templates/professional/male/preview.jpg';
+              thumbnailUrl = '/images/templates/professional/male/preview.jpg';
+            } else if (t.code === 'female' || t.code === 'corporate') {
+              previewUrl = '/images/templates/professional/female/preview.jpg';
+              thumbnailUrl = '/images/templates/professional/female/preview.jpg';
+            }
+          }
+          
+          return {
+            ...t,
+            preview_image_url: previewUrl,
+            thumbnail_image_url: thumbnailUrl
+          };
+        });
         
         const templateParam = searchParams.get("template");
         const defaultTemplate = templateParam 
