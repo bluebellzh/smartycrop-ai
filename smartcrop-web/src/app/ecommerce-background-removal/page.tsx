@@ -339,53 +339,76 @@ export default function EcommerceBackgroundRemovalPage() {
                 {
                   title: 'Online Retailers',
                   description: 'Create consistent product catalogs with professional white backgrounds',
-                  image: '/images/portrait-before.webp'
+                  imageBefore: '/images/object-before.webp',
+                  imageAfter: '/images/object-after.webp'
                 },
                 {
                   title: 'Dropshippers',
                   description: 'Quickly edit supplier images to match your brand standards',
-                  image: '/images/portrait-after.webp'
+                  imageBefore: '/images/object-before.webp',
+                  imageAfter: '/images/object-after.webp'
                 },
                 {
                   title: 'Manufacturers',
                   description: 'Prepare product photos for B2B catalogs and wholesale listings',
-                  image: '/images/style-samples/oil-painting-sample.jpg'
+                  imageBefore: '/images/object-before.webp',
+                  imageAfter: '/images/object-after.webp'
                 },
                 {
                   title: 'Fashion Brands',
-                  description: 'Remove mannequins and create ghost mannequin effects',
-                  image: '/images/style-samples/watercolor-sample.jpg'
+                  description: 'Professional background removal for apparel and accessories',
+                  imageBefore: '/images/object-before.webp',
+                  imageAfter: '/images/object-after.webp'
                 },
                 {
                   title: 'Handmade Sellers',
-                  description: 'Professional photos for Etsy and craft marketplace listings',
-                  image: '/images/style-samples/one-line-sample.jpg'
+                  description: 'Clean backgrounds for Etsy and craft marketplace listings',
+                  imageBefore: '/images/object-before.webp',
+                  imageAfter: '/images/object-after.webp'
                 },
                 {
                   title: 'Agencies',
                   description: 'Bulk process client product photos with consistent quality',
-                  image: '/images/templates/watercolor/soft/preview.jpg'
+                  imageBefore: '/images/object-before.webp',
+                  imageAfter: '/images/object-after.webp'
                 }
               ].map((useCase, index) => (
                 <div
                   key={index}
-                  className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+                  className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow group"
                 >
-                  <div className="aspect-video relative bg-gradient-to-br from-blue-100 to-purple-100">
+                  <div className="aspect-video relative bg-gradient-to-br from-blue-100 to-purple-100 overflow-hidden">
                     <Image
-                      src={useCase.image}
-                      alt={useCase.title}
+                      src={useCase.imageBefore}
+                      alt={`${useCase.title} - Before`}
                       fill
-                      className="object-cover"
+                      className="object-cover transition-opacity duration-300 group-hover:opacity-0"
                     />
+                    <Image
+                      src={useCase.imageAfter}
+                      alt={`${useCase.title} - After`}
+                      fill
+                      className="object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                    />
+                    <div className="absolute top-2 right-2 bg-black/70 text-white text-xs px-2 py-1 rounded">
+                      Hover to see result
+                    </div>
                   </div>
                   <div className="p-6">
                     <h3 className="text-xl font-semibold text-gray-900 mb-2">
                       {useCase.title}
                     </h3>
-                    <p className="text-gray-600">
+                    <p className="text-gray-600 mb-3">
                       {useCase.description}
                     </p>
+                    <div className="flex items-center gap-2">
+                      <span className="bg-green-100 text-green-700 text-xs px-2 py-1 rounded">
+                        Background Removal
+                      </span>
+                      <span className="bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded">
+                        More features coming soon
+                      </span>
+                    </div>
                   </div>
                 </div>
               ))}
