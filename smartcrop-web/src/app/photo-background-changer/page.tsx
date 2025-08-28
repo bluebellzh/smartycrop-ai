@@ -260,12 +260,12 @@ export default function PhotoBackgroundChangerPage() {
                 { 
                   bg: 'Solid Color', 
                   desc: 'Clean, professional look',
-                  image: '/images/extracted/portrait/portrait_final_with_background (1).png'
+                  image: '/images/extracted/portrait/portrait_final_with_background (2).png'
                 },
                 { 
                   bg: 'Gradient', 
                   desc: 'Modern, vibrant style',
-                  image: '/images/extracted/portrait/portrait_final_with_background (2).png'
+                  image: '/images/extracted/portrait/portrait_final_with_background (1).png'
                 },
                 { 
                   bg: 'Custom Background', 
