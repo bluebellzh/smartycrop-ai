@@ -45,12 +45,12 @@ const styleExamples = [
   },
   {
     name: "Professional Male",
-    image: "/images/templates/professional/male/preview.jpg",
+    image: "/images/templates/professional/male/preview.webp",
     gradient: "from-gray-600 to-slate-700"
   },
   {
     name: "Professional Female",
-    image: "/images/templates/professional/female/preview.jpg",
+    image: "/images/templates/professional/female/preview.webp",
     gradient: "from-gray-600 to-slate-700"
   }
 ]

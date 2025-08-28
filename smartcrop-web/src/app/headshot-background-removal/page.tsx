@@ -297,7 +297,7 @@ export default function HeadshotBackgroundRemovalPage() {
               <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                 <div className="relative aspect-[4/5]">
                   <Image
-                    src="/images/templates/professional/male/preview.jpg"
+                    src="/images/templates/professional/male/preview.webp"
                     alt="Professional Male LinkedIn Headshot Template"
                     fill
                     className="object-cover"
@@ -321,7 +321,7 @@ export default function HeadshotBackgroundRemovalPage() {
               <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                 <div className="relative aspect-[4/5]">
                   <Image
-                    src="/images/templates/professional/female/preview.jpg"
+                    src="/images/templates/professional/female/preview.webp"
                     alt="Professional Female LinkedIn Headshot Template"
                     fill
                     className="object-cover"
@@ -345,7 +345,7 @@ export default function HeadshotBackgroundRemovalPage() {
               <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                 <div className="relative aspect-[4/5]">
                   <Image
-                    src="/images/templates/professional/outdoor/after.jpg"
+                    src="/images/templates/professional/outdoor/after.webp"
                     alt="Professional Outdoor LinkedIn Headshot"
                     fill
                     className="object-cover"
@@ -420,9 +420,9 @@ export default function HeadshotBackgroundRemovalPage() {
 
             <div className="grid lg:grid-cols-3 gap-8 mb-12">
               {[
-                { type: 'Professional Male', before: '/images/templates/professional/male/before.png', after: '/images/templates/professional/male/preview.jpg' },
-                { type: 'Professional Female', before: '/images/templates/professional/female/before.png', after: '/images/templates/professional/female/preview.jpg' },
-                { type: 'Creative Professional', before: '/images/templates/professional/outdoor/before.png', after: '/images/templates/professional/outdoor/preview.jpg' }
+                { type: 'Professional Male', before: '/images/templates/professional/male/before.webp', after: '/images/templates/professional/male/preview.webp' },
+                { type: 'Professional Female', before: '/images/templates/professional/female/before.webp', after: '/images/templates/professional/female/preview.webp' },
+                { type: 'Professional Male', before: '/images/templates/professional/outdoor/before.webp', after: '/images/templates/professional/outdoor/after.webp' }
               ].map((item, index) => (
                 <div key={index} className="relative">
                   <div className="grid grid-cols-2 gap-2">

@@ -12,16 +12,16 @@ const professionalTemplates = [
     id: 'male',
     name: 'Professional Male',
     description: 'LinkedIn & Business Headshot',
-    before: '/images/templates/professional/male/before.png',
-    after: '/images/templates/professional/male/preview.jpg',
+    before: '/images/templates/professional/male/before.webp',
+    after: '/images/templates/professional/male/preview.webp',
     features: ['Corporate attire', 'Natural smile', 'Clean background', 'LinkedIn optimized']
   },
   {
     id: 'female',
     name: 'Professional Female',
     description: 'Executive & Real Estate Portrait',
-    before: '/images/templates/professional/female/before.png',
-    after: '/images/templates/professional/female/preview.jpg',
+    before: '/images/templates/professional/female/before.webp',
+    after: '/images/templates/professional/female/preview.webp',
     features: ['Business professional', 'Soft lighting', 'Minimal background', 'MLS ready']
   }
 ]

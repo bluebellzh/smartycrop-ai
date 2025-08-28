@@ -25,9 +25,9 @@ const getTemplatePreviewUrl = (styleCode: string, templateCode: string) => {
   // Use professional template images for professional style
   if (styleCode === 'professional') {
     if (templateCode === 'male' || templateCode === 'executive' || templateCode === 'outdoor' || templateCode === 'creative') {
-      return '/images/templates/professional/male/preview.jpg';
+      return '/images/templates/professional/male/preview.webp';
     } else if (templateCode === 'female' || templateCode === 'corporate') {
-      return '/images/templates/professional/female/preview.jpg';
+      return '/images/templates/professional/female/preview.webp';
     }
   }
   return `/images/templates/${styleCode}/${templateCode}/preview.webp`;
@@ -52,19 +52,19 @@ const getStyleGradient = (code: string) => {
 // Portfolio examples using existing demo images including professional templates
 const portfolioExamples = [
   {
-    image: "/images/templates/professional/male/preview.jpg",
+    image: "/images/templates/professional/male/preview.webp",
     caption: "Professional LinkedIn headshot - Executive business portrait",
     tags: ["LinkedIn headshot", "professional portrait", "business photo"],
     style: "professional"
   },
   {
-    image: "/images/templates/professional/female/preview.jpg",
+    image: "/images/templates/professional/female/preview.webp",
     caption: "Corporate headshot - Professional business portrait",
     tags: ["corporate portrait", "real estate agent", "professional headshot"],
     style: "professional"
   },
   {
-    image: "/images/templates/professional/male/preview.jpg",
+    image: "/images/templates/professional/male/preview.webp",
     caption: "Creative professional - Modern business portrait",
     tags: ["professional photo", "LinkedIn profile", "business headshot"],
     style: "professional"

@@ -54,25 +54,27 @@ class SyncCacheManager:
     def get(self, key: str) -> Optional[Any]:
         """Get value from cache"""
         try:
-            value = self.redis.get(self._make_key(key))
+            full_key = self._make_key(key)
+            value = self.redis.get(full_key)
             if value:
                 try:
                     return json.loads(value)
                 except json.JSONDecodeError:
                     return value
         except Exception as e:
-            logger.warning(f"Cache get failed: {str(e)}")
+            logger.warning(f"Cache get failed for {self._make_key(key)}: {str(e)}")
         return None
 
     def set(self, key: str, value: Any, ttl: Optional[int] = None):
         """Set value in cache"""
         try:
             ttl = ttl or self.ttl
+            full_key = self._make_key(key)
             if isinstance(value, (dict, list)):
                 value = json.dumps(value)
-            self.redis.set(self._make_key(key), value, ex=ttl)
+            self.redis.set(full_key, value, ex=ttl)
         except Exception as e:
-            logger.warning(f"Cache set failed: {str(e)}")
+            logger.warning(f"Cache set failed for {self._make_key(key)}: {str(e)}")
 
     def delete(self, key: str):
         """Delete value from cache"""

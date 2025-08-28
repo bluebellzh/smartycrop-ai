@@ -99,16 +99,19 @@ def process_extraction(self, job_id: str) -> Dict[str, Any]:
 def _process_extraction_sync(
     task: ExtractionTask, job_id: str
 ) -> Dict[str, Any]:
-    """Synchronous implementation of extraction processing"""
+    """Synchronous implementation of extraction processing with caching"""
     from sqlalchemy.orm import Session
     from sqlalchemy import select, update
     from app.models.database import ExtractionJob
     from app.models.schemas import JobStatus
     from app.services.storage import StorageService, get_storage_service
     from app.core.sync_database import get_sync_db
+    from app.services.extraction_cache import get_extraction_cache
+    import os
 
     start_time = datetime.utcnow()
     temp_dir = None
+    cache_service = get_extraction_cache()
 
     try:
         # Get job from database
@@ -137,19 +140,80 @@ def _process_extraction_sync(
                 "metadata": job.user_metadata,  # Include user_metadata to get mode
                 "user_id": str(job.user_id) if job.user_id else None,  # Include user_id for points deduction
                 "is_watermarked": job.is_watermarked,  # Include watermark flag
+                "background_config": job.background_config,
             }
 
         # Create temporary directory for processing
         temp_dir = tempfile.mkdtemp(prefix="iconextract_")
         logger.info("Created temp directory", temp_dir=temp_dir, job_id=job_id)
 
-        # Download image
+        # Download image and check cache
         image_path = download_image_sync(job_data, temp_dir, task.storage_client)
+        
+        # Read image data for caching
+        with open(image_path, "rb") as f:
+            image_data = f.read()
+        
+        # Get mode from metadata
+        mode = job_data.get("metadata", {}).get("mode", "icon") if job_data.get("metadata") else "icon"
+        
+        # Check if we have cached extraction results
+        cached_result = cache_service.get_cached_extraction(
+            image_data=image_data,
+            grid_rows=job_data.get("grid_rows"),
+            grid_cols=job_data.get("grid_cols"),
+            custom_lines=job_data.get("custom_grid_lines"),
+            mode=mode,
+            background_config=job_data.get("background_config")
+        )
+        
+        if cached_result and cached_result.get("icon_files"):
+            logger.info(f"Using cached extraction result for job {job_id}")
+            extraction_results = cached_result
+            
+            # Recreate icon files from cached data for upload
+            icons_dir = os.path.join(temp_dir, "icons")
+            os.makedirs(icons_dir, exist_ok=True)
+            
+            for filename, file_data in cached_result["icon_files"].items():
+                icon_path = os.path.join(icons_dir, filename)
+                # Decode from hex if it's a string
+                if isinstance(file_data, str):
+                    file_data = bytes.fromhex(file_data)
+                with open(icon_path, "wb") as f:
+                    f.write(file_data)
+        else:
+            # Extract icons (no cache hit)
+            extraction_results = extract_icons_sync(image_path, temp_dir, job_data)
+            
+            # Read all generated icon files for caching
+            icon_files = {}
+            icons_dir = os.path.join(temp_dir, "icons")
+            if os.path.exists(icons_dir):
+                for icon_file in os.listdir(icons_dir):
+                    if icon_file.endswith(".png"):
+                        icon_path = os.path.join(icons_dir, icon_file)
+                        with open(icon_path, "rb") as f:
+                            # Store as hex string for JSON compatibility
+                            icon_files[icon_file] = f.read().hex()
+            
+            # Add icon files to extraction results for caching
+            extraction_results["icon_files"] = icon_files
+            
+            # Cache the extraction results with icon files
+            processing_time = (datetime.utcnow() - start_time).total_seconds()
+            cache_service.cache_extraction_result(
+                image_data=image_data,
+                grid_rows=job_data.get("grid_rows"),
+                grid_cols=job_data.get("grid_cols"),
+                custom_lines=job_data.get("custom_grid_lines"),
+                mode=mode,
+                background_config=job_data.get("background_config"),
+                result=extraction_results,
+                processing_time=processing_time
+            )
 
-        # Extract icons
-        extraction_results = extract_icons_sync(image_path, temp_dir, job_data)
-
-        # Upload results to storage
+        # Upload results to storage (always needed for job-specific storage)
         storage_results = upload_results_sync(
             temp_dir, extraction_results, job_data, task.storage_client
         )
@@ -423,12 +487,22 @@ def process_portrait_with_runware_sync(
 def extract_icons_sync(
     image_path: str, output_dir: str, job_data: Dict[str, Any]
 ) -> Dict[str, Any]:
-    """Extract icons using PerfectIconExtractor"""
+    """Extract icons using PerfectIconExtractor with caching"""
+    from app.services.extraction_cache import get_extraction_cache
+    import hashlib
+    import os
+    
     logger.info("Starting icon extraction", image_path=image_path)
+    cache_service = get_extraction_cache()
 
     # Extract processing mode from metadata
     mode = job_data.get("metadata", {}).get("mode", "icon") if job_data.get("metadata") else "icon"
     logger.info(f"Processing mode: {mode}")
+    
+    # Read image data for hashing
+    with open(image_path, "rb") as f:
+        image_data = f.read()
+    image_hash = cache_service._generate_image_hash(image_data)
     
     # Check if we should use Runware for portrait mode
     if mode in ("portrait_removal", "portrait"):
@@ -436,9 +510,51 @@ def extract_icons_sync(
         settings = get_settings()
         
         if settings.runware_api_key:
+            # Check cache for background removal
+            cached_bg_removed = cache_service.get_cached_background_removal(image_hash)
+            if cached_bg_removed:
+                # Save cached result and create metadata
+                output_path = os.path.join(output_dir, "ai_icon_r01_c01.png")
+                with open(output_path, "wb") as f:
+                    f.write(cached_bg_removed)
+                
+                # Create metadata for cached result
+                from PIL import Image
+                from io import BytesIO
+                img = Image.open(BytesIO(cached_bg_removed))
+                
+                return {
+                    "source_size": {"width": img.width, "height": img.height},
+                    "grid_info": [1, 1],
+                    "background_info": {
+                        "model_used": "runware_bria_rmbg_2.0",
+                        "processing_backend": "runware",
+                        "from_cache": True
+                    },
+                    "icons_extracted": 1,
+                    "icons": [{
+                        "name": "ai_icon_r01_c01",
+                        "success": True,
+                        "size": {"width": img.width, "height": img.height},
+                        "grid_pos": [0, 0],
+                        "ai_quality_score": 1.0,
+                        "ai_method": "runware_bria_rmbg_2.0"
+                    }]
+                }
+            
             try:
                 logger.info("Using Runware Bria RMBG 2.0 for portrait background removal")
-                return process_portrait_with_runware_sync(image_path, output_dir, job_data)
+                result = process_portrait_with_runware_sync(image_path, output_dir, job_data)
+                
+                # Cache the background removal result
+                if result and result.get("icons_extracted") == 1:
+                    output_path = os.path.join(output_dir, "ai_icon_r01_c01.png")
+                    if os.path.exists(output_path):
+                        with open(output_path, "rb") as f:
+                            bg_removed_data = f.read()
+                        cache_service.cache_background_removal(image_hash, bg_removed_data)
+                
+                return result
             except Exception as e:
                 logger.error(f"Runware processing failed, falling back to standard AI: {e}")
                 # Continue with standard processing below
@@ -452,6 +568,11 @@ def extract_icons_sync(
     if mode == "icon":
         if job_data.get("grid_rows") and job_data.get("grid_cols"):
             grid_spec = (int(job_data["grid_rows"]), int(job_data["grid_cols"]))
+        elif not job_data.get("custom_grid_lines"):
+            # Try to get cached grid detection for auto mode
+            cached_grid = cache_service.get_cached_grid_detection(image_hash)
+            if cached_grid:
+                grid_spec = cached_grid
 
         if job_data.get("custom_grid_lines"):
             custom_lines = job_data["custom_grid_lines"]
@@ -521,9 +642,15 @@ def extract_icons_sync(
             for icon in metadata.get("icons", [])
         ]
     
+    # Cache grid detection result if it was auto-detected
+    grid_info = metadata.get("extraction_info", {}).get("grid", metadata.get("extraction_info", {}).get("grid_size"))
+    if grid_info and not job_data.get("grid_rows") and not job_data.get("grid_cols") and mode == "icon":
+        if isinstance(grid_info, list) and len(grid_info) >= 2:
+            cache_service.cache_grid_detection(image_hash, grid_info[0], grid_info[1])
+    
     return {
         "source_size": metadata.get("source"),
-        "grid_info": metadata.get("extraction_info", {}).get("grid", metadata.get("extraction_info", {}).get("grid_size")),
+        "grid_info": grid_info,
         "background_info": metadata.get("ai_background_analysis"),
         "icons_extracted": total_icons,
         "icons": icons,

@@ -56,11 +56,11 @@ export default function StyleCreatePage() {
           // Use professional template images
           if (styleCode === 'professional') {
             if (t.code === 'male' || t.code === 'executive' || t.code === 'outdoor' || t.code === 'creative') {
-              previewUrl = '/images/templates/professional/male/preview.jpg';
-              thumbnailUrl = '/images/templates/professional/male/preview.jpg';
+              previewUrl = '/images/templates/professional/male/preview.webp';
+              thumbnailUrl = '/images/templates/professional/male/preview.webp';
             } else if (t.code === 'female' || t.code === 'corporate') {
-              previewUrl = '/images/templates/professional/female/preview.jpg';
-              thumbnailUrl = '/images/templates/professional/female/preview.jpg';
+              previewUrl = '/images/templates/professional/female/preview.webp';
+              thumbnailUrl = '/images/templates/professional/female/preview.webp';
             }
           }
           

@@ -260,17 +260,17 @@ export default function PhotoBackgroundChangerPage() {
                 { 
                   bg: 'Solid Color', 
                   desc: 'Clean, professional look',
-                  image: '/images/extracted/portrait/portrait_final_with_background (2).png'
+                  image: '/images/extracted/portrait/portrait_final_with_background (2).webp'
                 },
                 { 
                   bg: 'Gradient', 
                   desc: 'Modern, vibrant style',
-                  image: '/images/extracted/portrait/portrait_final_with_background (1).png'
+                  image: '/images/extracted/portrait/portrait_final_with_background (1).webp'
                 },
                 { 
                   bg: 'Custom Background', 
                   desc: 'Artistic scene replacement',
-                  image: '/images/extracted/portrait/portrait_final_with_background (3).png'
+                  image: '/images/extracted/portrait/portrait_final_with_background (3).webp'
                 }
               ].map((item, index) => (
                 <div key={index} className="flex flex-col">

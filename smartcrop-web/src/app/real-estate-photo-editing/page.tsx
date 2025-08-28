@@ -332,9 +332,9 @@ export default function RealEstatePhotoEditingPage() {
 
             <div className="grid md:grid-cols-3 gap-8">
               {[
-                { type: 'Listing Agent', before: '/images/templates/professional/male/before.png', after: '/images/templates/professional/male/preview.jpg' },
-                { type: 'Buyer Agent', before: '/images/templates/professional/female/before.png', after: '/images/templates/professional/female/preview.jpg' },
-                { type: 'Broker Portrait', before: '/images/templates/professional/male/before.png', after: '/images/templates/professional/male/preview.jpg' }
+                { type: 'Listing Agent', before: '/images/templates/professional/male/before.webp', after: '/images/templates/professional/male/preview.webp' },
+                { type: 'Buyer Agent', before: '/images/templates/professional/female/before.webp', after: '/images/templates/professional/female/preview.webp' },
+                { type: 'Broker Portrait', before: '/images/templates/professional/male/before.webp', after: '/images/templates/professional/male/preview.webp' }
               ].map((item, index) => (
                 <div key={index} className="relative group">
                   <div className="grid grid-cols-2 gap-2">
