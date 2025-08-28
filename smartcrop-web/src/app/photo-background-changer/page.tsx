@@ -250,26 +250,50 @@ export default function PhotoBackgroundChangerPage() {
               </p>
             </div>
 
-            <div className="grid lg:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
               {[
-                { bg: 'Original', desc: 'Busy, distracting background' },
-                { bg: 'Professional', desc: 'Clean office setting' },
-                { bg: 'Nature', desc: 'Peaceful outdoor scene' },
-                { bg: 'Studio', desc: 'Classic portrait backdrop' },
-                { bg: 'Gradient', desc: 'Modern color gradient' },
-                { bg: 'Blurred', desc: 'Soft bokeh effect' }
+                { 
+                  bg: 'Original', 
+                  desc: 'Busy, distracting background',
+                  image: '/images/extracted/portrait/portrait-before.webp'
+                },
+                { 
+                  bg: 'Solid Color', 
+                  desc: 'Clean, professional look',
+                  image: '/images/extracted/portrait/portrait_final_with_background (1).png'
+                },
+                { 
+                  bg: 'Gradient', 
+                  desc: 'Modern, vibrant style',
+                  image: '/images/extracted/portrait/portrait_final_with_background (2).png'
+                },
+                { 
+                  bg: 'Custom Background', 
+                  desc: 'Artistic scene replacement',
+                  image: '/images/extracted/portrait/portrait_final_with_background (3).png'
+                }
               ].map((item, index) => (
-                <div key={index} className="relative group">
-                  <div className="aspect-[4/5] rounded-xl overflow-hidden shadow-lg bg-gradient-to-br from-blue-100 to-purple-100">
+                <div key={index} className="flex flex-col">
+                  <div className="relative aspect-[4/5] rounded-xl overflow-hidden shadow-lg bg-gradient-to-br from-blue-100 to-purple-100 group">
                     <Image
-                      src="/images/portrait-after.webp"
+                      src={item.image}
                       alt={`${item.bg} background example`}
                       fill
                       className="object-cover"
                     />
+                    {index === 0 && (
+                      <div className="absolute top-2 left-2 bg-red-500 text-white text-xs px-2 py-1 rounded-full font-medium">
+                        Before
+                      </div>
+                    )}
+                    {index > 0 && (
+                      <div className="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded-full font-medium">
+                        After
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-3 text-center">
-                    <h3 className="font-semibold text-gray-900">{item.bg}</h3>
+                  <div className="mt-4 text-center space-y-1">
+                    <h3 className="font-semibold text-gray-900 text-lg">{item.bg}</h3>
                     <p className="text-sm text-gray-600">{item.desc}</p>
                   </div>
                 </div>

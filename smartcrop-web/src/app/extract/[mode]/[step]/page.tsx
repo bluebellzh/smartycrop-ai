@@ -795,20 +795,16 @@ export default function StepPage({ params }: StepPageProps) {
       // Import the background service
       const { BackgroundService } = await import('@/lib/backgroundService')
       
-      if (backgroundType === 'image') {
-        setError('Image backgrounds not yet implemented')
-        return
-      }
-      
       const backgroundConfig = {
-        type: backgroundType as 'transparent' | 'color' | 'gradient' | 'pattern',
+        type: backgroundType as 'transparent' | 'color' | 'gradient' | 'pattern' | 'image',
         value: backgroundColor,
         gradientStart: gradientConfig.start,
         gradientEnd: gradientConfig.end,
         gradientDirection: gradientConfig.direction,
         patternType: patternConfig.type,
         patternColor: patternConfig.color,
-        patternSize: patternConfig.size
+        patternSize: patternConfig.size,
+        backgroundImage: backgroundType === 'image' ? backgroundImageUrl : undefined
       }
       
       // Apply background on client side
@@ -1801,7 +1797,7 @@ export default function StepPage({ params }: StepPageProps) {
                   </Button>
                   <Button
                     onClick={handleApplyBackground}
-                    disabled={isLoading || (backgroundType === 'image' && !backgroundImage)}
+                    disabled={isLoading || (backgroundType === 'image' && !backgroundImageUrl)}
                     className="bg-gradient-to-r from-indigo-600 to-purple-600"
                   >
                     {isLoading ? (
