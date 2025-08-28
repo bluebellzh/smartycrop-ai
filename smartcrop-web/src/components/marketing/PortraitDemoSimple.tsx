@@ -73,7 +73,7 @@ export function PortraitDemoSimple() {
                     >
                       {/* Before Image (with background) */}
                       <Image
-                        src="/images/portrait-before.png"
+                        src="/images/portrait-before.webp"
                         alt="Portrait with background"
                         fill
                         className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-0' : 'opacity-100'}`}
@@ -82,7 +82,7 @@ export function PortraitDemoSimple() {
                       
                       {/* After Image (background removed) */}
                       <Image
-                        src="/images/portrait-after.png"
+                        src="/images/portrait-after.webp"
                         alt="Portrait with background removed"
                         fill
                         className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-100' : 'opacity-0'}`}

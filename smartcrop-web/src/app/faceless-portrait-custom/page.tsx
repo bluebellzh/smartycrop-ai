@@ -62,17 +62,17 @@ const useCases = [
 
 const portfolioExamples = [
   {
-    image: '/images/templates/one-line/outline/preview.jpg',
+    image: '/images/templates/one-line/outline/preview.webp',
     title: 'Family Silhouette',
     description: 'Abstract family portrait'
   },
   {
-    image: '/images/templates/one-line/detailed/preview.jpg',
+    image: '/images/templates/one-line/detailed/preview.webp',
     title: 'Single Portrait',
     description: 'Individual faceless art'
   },
   {
-    image: '/images/templates/one-line/minimal/preview.jpg',
+    image: '/images/templates/one-line/minimal/preview.webp',
     title: 'Wedding Portrait',
     description: 'Anniversary gift art'
   }
@@ -196,7 +196,7 @@ export default function FacelessPortraitCustomPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                     <Image
-                      src="/images/style-samples/one-line-sample.jpg"
+                      src="/images/style-samples/one-line-sample.webp"
                       alt="Faceless couple portrait"
                       width={300}
                       height={300}
@@ -205,7 +205,7 @@ export default function FacelessPortraitCustomPage() {
                   </div>
                   <div className="aspect-square rounded-xl overflow-hidden shadow-lg mt-8">
                     <Image
-                      src="/images/before-after/one-line-after.jpg"
+                      src="/images/before-after/one-line-after.webp"
                       alt="Minimalist line art portrait"
                       width={300}
                       height={300}

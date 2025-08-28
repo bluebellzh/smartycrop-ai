@@ -63,25 +63,25 @@ const styleOptions = [
   {
     title: 'Romantic Watercolor',
     description: 'Soft, dreamy watercolor style perfect for anniversaries',
-    image: '/images/style-samples/watercolor-sample.jpg',
+    image: '/images/templates/one-line/love-couple/result 4.png',
     gradient: 'from-pink-500 to-rose-500'
   },
   {
-    title: 'Classic Oil Painting',
-    description: 'Timeless oil painting style for elegant couple portraits',
-    image: '/images/style-samples/oil-painting-sample.jpg',
+    title: 'Detailed Line Art',
+    description: 'Modern clean vector art style perfect for home decorations',
+    image: '/images/templates/one-line/love-couple/result 1.png',
     gradient: 'from-amber-500 to-orange-500'
   },
   {
     title: 'Minimalist Line Art',
     description: 'Modern faceless portraits for contemporary couples',
-    image: '/images/style-samples/one-line-sample.jpg',
+    image: '/images/templates/one-line/love-couple/result 2.png',
     gradient: 'from-purple-500 to-indigo-500'
   },
   {
     title: 'Custom Style',
     description: 'Choose from various artistic interpretations',
-    image: '/images/portrait-after.webp',
+    image: '/images/templates/one-line/love-couple/result 3.png',
     gradient: 'from-green-500 to-teal-500'
   }
 ]
@@ -192,7 +192,7 @@ export default function CouplePortraitFromPhotoPage() {
                   <div className="space-y-4">
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/style-samples/watercolor-sample.jpg"
+                        src="/images/templates/one-line/love-couple/result 1.png"
                         alt="Watercolor couple portrait"
                         width={300}
                         height={300}
@@ -201,7 +201,7 @@ export default function CouplePortraitFromPhotoPage() {
                     </div>
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/style-samples/oil-painting-sample.jpg"
+                        src="/images/templates/one-line/love-couple/result 2.png"
                         alt="Oil painting couple portrait"
                         width={300}
                         height={300}
@@ -212,7 +212,7 @@ export default function CouplePortraitFromPhotoPage() {
                   <div className="space-y-4 mt-8">
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/style-samples/one-line-sample.jpg"
+                        src="/images/templates/one-line/love-couple/result 3.png"
                         alt="Minimalist couple portrait"
                         width={300}
                         height={300}
@@ -221,7 +221,7 @@ export default function CouplePortraitFromPhotoPage() {
                     </div>
                     <div className="aspect-square rounded-xl overflow-hidden shadow-lg">
                       <Image
-                        src="/images/portrait-after.webp"
+                        src="/images/templates/one-line/love-couple/result 4.png"
                         alt="Custom couple portrait"
                         width={300}
                         height={300}
@@ -468,7 +468,7 @@ export default function CouplePortraitFromPhotoPage() {
                   a: 'Absolutely! We celebrate love in all its forms and create beautiful portraits for all couples.'
                 },
                 {
-                  q: 'What&apos;s the best style for anniversary gifts?',
+                  q: 'What is the best style for anniversary gifts?',
                   a: 'Watercolor and oil painting styles are popular for anniversaries, while minimalist line art is perfect for modern couples. Choose based on your personal taste!'
                 },
                 {

@@ -129,7 +129,7 @@ export function IconGridDemo() {
                     className="relative aspect-square bg-gray-50 rounded-2xl overflow-hidden shadow-lg"
                   >
                     <Image
-                      src="/images/icon-grid.jpg"
+                      src="/images/icon-grid.webp"
                       alt="Icon grid"
                       fill
                       className="object-contain p-4"

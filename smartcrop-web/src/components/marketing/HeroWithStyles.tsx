@@ -10,37 +10,37 @@ import Image from "next/image"
 const styleExamples = [
   {
     name: "One-Line Minimal",
-    image: "/images/templates/one-line/minimal/preview.jpg",
+    image: "/images/templates/one-line/minimal/preview.webp",
     gradient: "from-purple-600 to-pink-600"
   },
   {
     name: "One-Line Detailed",
-    image: "/images/templates/one-line/detailed/preview.jpg",
+    image: "/images/templates/one-line/detailed/preview.webp",
     gradient: "from-amber-500 to-orange-600"
   },
   {
     name: "One-Line Outline",
-    image: "/images/templates/one-line/outline/preview.jpg",
+    image: "/images/templates/one-line/outline/preview.webp",
     gradient: "from-indigo-500 to-blue-600"
   },
   {
     name: "Watercolor Portrait",
-    image: "/images/templates/watercolor/portrait/preview.jpg",
+    image: "/images/templates/watercolor/portrait/preview.webp",
     gradient: "from-pink-500 to-rose-600"
   },
   {
     name: "Watercolor Soft",
-    image: "/images/templates/watercolor/soft/preview.jpg",
+    image: "/images/templates/watercolor/soft/preview.webp",
     gradient: "from-cyan-500 to-blue-600"
   },
   {
     name: "Watercolor Vibrant",
-    image: "/images/templates/watercolor/vibrant/preview.jpg",
+    image: "/images/templates/watercolor/vibrant/preview.webp",
     gradient: "from-green-500 to-emerald-600"
   },
   {
     name: "Oil Painting",
-    image: "/images/templates/oil-painting/impressionist/preview.jpg",
+    image: "/images/templates/oil-painting/impressionist/preview.webp",
     gradient: "from-yellow-500 to-orange-600"
   }
 ]

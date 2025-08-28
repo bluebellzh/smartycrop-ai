@@ -73,7 +73,7 @@ export function ObjectDemo() {
                     >
                       {/* Before Image (with background) */}
                       <Image
-                        src="/images/object-before.png"
+                        src="/images/object-before.webp"
                         alt="Object with background"
                         fill
                         className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-0' : 'opacity-100'}`}
@@ -82,7 +82,7 @@ export function ObjectDemo() {
                       
                       {/* After Image (background removed) */}
                       <Image
-                        src="/images/object-after.png"
+                        src="/images/object-after.webp"
                         alt="Object with background removed"
                         fill
                         className={`object-cover transition-opacity duration-500 ${showResult ? 'opacity-100' : 'opacity-0'}`}

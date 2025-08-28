@@ -178,7 +178,7 @@ export default function PetMemorialPortraitPage() {
               <div className="relative">
                 <div className="aspect-square rounded-2xl overflow-hidden shadow-2xl">
                   <Image
-                    src="/images/style-samples/watercolor-sample.jpg"
+                    src="/images/style-samples/watercolor-sample.webp"
                     alt="Pet memorial portrait example"
                     width={600}
                     height={600}
@@ -213,19 +213,19 @@ export default function PetMemorialPortraitPage() {
                   icon: <Palette className="w-6 h-6" />,
                   title: 'Watercolor Memorial',
                   description: 'Soft, ethereal watercolor style perfect for rainbow bridge portraits',
-                  image: '/images/templates/watercolor/soft/preview.jpg'
+                  image: '/images/templates/watercolor/soft/preview.webp'
                 },
                 {
                   icon: <Heart className="w-6 h-6" />,
                   title: 'Classic Oil Painting',
                   description: 'Timeless oil painting style for a lasting tribute',
-                  image: '/images/style-samples/oil-painting-sample.jpg'
+                  image: '/images/style-samples/oil-painting-sample.webp'
                 },
                 {
                   icon: <Star className="w-6 h-6" />,
                   title: 'Minimalist Line Art',
                   description: 'Simple, elegant line art for modern memorial displays',
-                  image: '/images/templates/one-line/detailed/preview-pet.jpg'
+                  image: '/images/templates/one-line/detailed/preview-pet.webp'
                 }
               ].map((style, index) => (
                 <div

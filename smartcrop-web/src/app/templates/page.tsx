@@ -48,19 +48,19 @@ const portfolioExamples = [
     style: "general"
   },
   {
-    image: "/images/style-samples/one-line-sample.jpg",
+    image: "/images/style-samples/one-line-sample.webp",
     caption: "Faceless portrait custom - Minimalist couple art",
     tags: ["faceless portrait", "couple portrait", "minimalist art"],
     style: "one-line"
   },
   {
-    image: "/images/style-samples/watercolor-sample.jpg",
+    image: "/images/style-samples/watercolor-sample.webp",
     caption: "Pet memorial portrait - Rainbow bridge watercolor art",
     tags: ["pet memorial", "rainbow bridge", "pet portrait"],
     style: "watercolor"
   },
   {
-    image: "/images/style-samples/oil-painting-sample.jpg",
+    image: "/images/style-samples/oil-painting-sample.webp",
     caption: "Anniversary portrait gift - Classic oil painting style",
     tags: ["anniversary gift", "couple portrait", "oil painting"],
     style: "oil-painting"

@@ -21,7 +21,7 @@ export const blogPosts: BlogPost[] = [
     author: 'SmartyCrop Team',
     date: '2024-11-20',
     readTime: '7 min read',
-    image: '/images/style-samples/watercolor-sample.jpg',
+    image: '/images/style-samples/watercolor-sample.webp',
     tags: ['AI Art', 'Style Transfer', 'New Feature', 'Portrait Art'],
     featured: true,
     content: `
@@ -37,7 +37,7 @@ export const blogPosts: BlogPost[] = [
 
 <h2 style="font-size: 28px; font-weight: 600; line-height: 1.3; margin-top: 32px; margin-bottom: 20px; color: #2c3e50;">The Revolution in Digital Art Creation</h2>
 
-<img src="/images/style-samples/one-line-sample.jpg" alt="AI Art Transformation Sample" style="width: 100%; max-width: 800px; height: auto; border-radius: 12px; margin: 20px 0; box-shadow: 0 10px 30px rgba(0,0,0,0.1);" />
+<img src="/images/style-samples/one-line-sample.webp" alt="AI Art Transformation Sample" style="width: 100%; max-width: 800px; height: auto; border-radius: 12px; margin: 20px 0; box-shadow: 0 10px 30px rgba(0,0,0,0.1);" />
 
 <h3 style="font-size: 22px; font-weight: 600; line-height: 1.4; margin-top: 28px; margin-bottom: 16px; color: #2c3e50;">Why This Changes Everything</h3>
 
@@ -65,7 +65,7 @@ Our AI models have been trained on **millions of artistic works**, understanding
 
 <h3 style="font-size: 22px; font-weight: 600; line-height: 1.4; margin-top: 28px; margin-bottom: 16px; color: #2c3e50;">1. One-Line Art - Minimalist Elegance</h3>
 
-<img src="/images/style-samples/one-line-sample.jpg" alt="One-Line Art Transformation" style="width: 100%; max-width: 600px; height: auto; border-radius: 12px; margin: 20px 0;" />
+<img src="/images/style-samples/one-line-sample.webp" alt="One-Line Art Transformation" style="width: 100%; max-width: 600px; height: auto; border-radius: 12px; margin: 20px 0;" />
 
 Our one-line art style creates elegant, continuous line drawings that capture the essence of your portrait with remarkable simplicity. 
 
@@ -84,7 +84,7 @@ The AI analyzes facial features and contours to create a single, unbroken line t
 
 <h3 style="font-size: 22px; font-weight: 600; line-height: 1.4; margin-top: 28px; margin-bottom: 16px; color: #2c3e50;">2. Watercolor - Soft and Dreamy</h3>
 
-<img src="/images/style-samples/watercolor-sample.jpg" alt="Watercolor Style Sample" style="width: 100%; max-width: 600px; height: auto; border-radius: 12px; margin: 20px 0;" />
+<img src="/images/style-samples/watercolor-sample.webp" alt="Watercolor Style Sample" style="width: 100%; max-width: 600px; height: auto; border-radius: 12px; margin: 20px 0;" />
 
 Transform your photos into beautiful watercolor paintings with soft edges, gentle color bleeds, and artistic brush strokes. 
 
@@ -103,7 +103,7 @@ The AI understands how watercolor paint naturally flows and blends, creating aut
 
 <h3 style="font-size: 22px; font-weight: 600; line-height: 1.4; margin-top: 28px; margin-bottom: 16px; color: #2c3e50;">3. Oil Painting - Classic Mastery</h3>
 
-<img src="/images/style-samples/oil-painting-sample.jpg" alt="Oil Painting Style" style="width: 100%; max-width: 600px; height: auto; border-radius: 12px; margin: 20px 0;" />
+<img src="/images/style-samples/oil-painting-sample.webp" alt="Oil Painting Style" style="width: 100%; max-width: 600px; height: auto; border-radius: 12px; margin: 20px 0;" />
 
 Experience the timeless beauty of oil painting with rich textures, bold strokes, and vibrant colors. 
 
@@ -902,7 +902,7 @@ Daily inspiration<br>
     author: 'SmartyCrop Team',
     date: '2024-10-15',
     readTime: '5 min read',
-    image: '/images/demo-grids/ui-icons-grid.png',
+    image: '/images/demo-grids/ui-icons-grid.webp',
     tags: ['Product', 'AI', 'Launch'],
     featured: false,
     content: `
@@ -996,7 +996,7 @@ The future of image processing is here, and it's powered by AI. Welcome to Smart
     author: 'Design Team',
     date: '2024-11-10',
     readTime: '8 min read',
-    image: '/images/object-after.png',
+    image: '/images/object-after.webp',
     tags: ['Tutorial', 'Background Removal', 'Tips'],
     content: `
 # Master Background Removal: A Complete Guide
@@ -1165,7 +1165,7 @@ Ready to transform your images? Try SmartyCrop today and experience the future o
     author: 'Product Team',
     date: '2024-11-05',
     readTime: '6 min read',
-    image: '/images/demo-grids/emoji-grid-1.png',
+    image: '/images/demo-grids/emoji-grid-1.webp',
     tags: ['Icons', 'Design', 'Feature'],
     content: `
 # Icon Extraction Made Simple: From Apps to Assets
@@ -1367,7 +1367,7 @@ Try SmartyCrop's icon extraction mode today and transform your design workflow.
     author: 'AI Team',
     date: '2024-10-28',
     readTime: '5 min read',
-    image: '/images/portrait-after.png',
+    image: '/images/portrait-after.webp',
     tags: ['Portrait', 'AI', 'Photography'],
     content: `
 # AI Portrait Mode: Professional Headshots in Seconds
@@ -1594,7 +1594,7 @@ Transform your photos today - try SmartyCrop's Portrait Mode and see the differe
     author: 'Research Team',
     date: '2024-10-20',
     readTime: '10 min read',
-    image: '/images/icon-grid.jpg',
+    image: '/images/icon-grid.webp',
     tags: ['AI', 'Comparison', 'Technology'],
     content: `
 # SmartyCrop vs Traditional Tools: Why AI Wins
