@@ -54,6 +54,26 @@ const styleMetadata: Record<string, { title: string; description: string; keywor
       'portrait artist AI',
       'oil painting effect'
     ]
+  },
+  'professional': {
+    title: 'Professional Headshot Generator - LinkedIn & Business Photos',
+    description: 'Create professional headshots for LinkedIn, real estate agents, and business profiles. AI-generated corporate portraits perfect for MLS listings, company websites, and professional networking.',
+    keywords: [
+      'professional headshot generator',
+      'LinkedIn headshot',
+      'business portrait',
+      'corporate headshot',
+      'real estate agent photo',
+      'MLS listing photo',
+      'professional profile picture',
+      'executive portrait',
+      'AI headshot generator',
+      'business photo maker',
+      'realtor headshot',
+      'broker portrait',
+      'company profile photo',
+      'professional photo AI'
+    ]
   }
 }
 
@@ -69,6 +89,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: meta.title,
       description: meta.description,
       type: 'website',
+      url: `https://smartycrop.com/styles/${style}`,
       images: [
         {
           url: `/images/styles/${style}-preview.jpg`,
@@ -82,6 +103,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: 'summary_large_image',
       title: meta.title,
       description: meta.description,
+    },
+    alternates: {
+      canonical: `https://smartycrop.com/styles/${style}`,
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
     },
   }
 }

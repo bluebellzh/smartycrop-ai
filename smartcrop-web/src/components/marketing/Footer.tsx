@@ -6,12 +6,36 @@ import { SmartyCropLogo } from "@/components/shared/SmartyCropLogo"
 
 const footerSections = [
   {
-    title: "Product",
+    title: "Background Removal",
     links: [
-      { name: "Icon Extraction", href: "/extract?mode=icon" },
-      { name: "Portrait Mode", href: "/extract?mode=portrait" },
-      { name: "Object Segmentation", href: "/extract?mode=object" },
-      { name: "API Documentation", href: "/docs/api" },
+      { name: "AI Background Removal", href: "/ai-background-removal" },
+      { name: "Headshot Background", href: "/headshot-background-removal" },
+      { name: "Icon Background", href: "/icon-background-removal" },
+      { name: "Portrait Background", href: "/portrait-background-removal" },
+      { name: "Batch Processing", href: "/batch-background-removal" },
+      { name: "Free Tool", href: "/free-background-remover" },
+    ]
+  },
+  {
+    title: "Professional Photos",
+    links: [
+      { name: "LinkedIn Headshots", href: "/headshot-background-removal" },
+      { name: "Real Estate Photos", href: "/real-estate-photo-editing" },
+      { name: "Professional Headshots", href: "/styles/professional" },
+      { name: "Business Portraits", href: "/styles/professional/create" },
+      { name: "E-commerce Photos", href: "/ecommerce-background-removal" },
+      { name: "Photo Background Changer", href: "/photo-background-changer" },
+    ]
+  },
+  {
+    title: "AI Art Styles",
+    links: [
+      { name: "One-Line Art", href: "/one-line-art-generator" },
+      { name: "Watercolor Portraits", href: "/watercolor-portrait-generator" },
+      { name: "Oil Paintings", href: "/oil-painting-generator" },
+      { name: "All Templates", href: "/templates" },
+      { name: "Custom Portraits", href: "/couple-portrait-from-photo" },
+      { name: "Pet Memorials", href: "/pet-memorial-portrait" },
     ]
   },
   {
@@ -21,15 +45,8 @@ const footerSections = [
       { name: "Pricing", href: "/pricing" },
       { name: "Blog", href: "/blog" },
       { name: "Contact", href: "/contact" },
-    ]
-  },
-  {
-    title: "Resources",
-    links: [
-      { name: "Documentation", href: "/docs" },
+      { name: "API Docs", href: "/docs/api" },
       { name: "Help Center", href: "/help" },
-      { name: "Status", href: "/status" },
-      { name: "Changelog", href: "/changelog" },
     ]
   },
   {
@@ -53,14 +70,14 @@ export function Footer() {
   return (
     <footer className="bg-gray-900 text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8">
           {/* Brand */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
             viewport={{ once: true }}
-            className="col-span-2"
+            className="col-span-2 lg:col-span-1"
           >
             <div className="flex items-center gap-2 mb-6">
               <SmartyCropLogo size={20} />

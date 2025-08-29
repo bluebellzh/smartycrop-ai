@@ -4,6 +4,7 @@ import Script from 'next/script'
 import Image from 'next/image'
 import { Navigation } from '@/components/marketing/Navigation'
 import { Footer } from '@/components/marketing/Footer'
+import { Breadcrumbs } from '@/components/seo/Breadcrumbs'
 import { Button } from '@/components/ui/button'
 import { 
   User,
@@ -221,8 +222,18 @@ export default function HeadshotBackgroundRemovalPage() {
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
         <Navigation />
         
+        {/* Breadcrumbs */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <Breadcrumbs
+            items={[
+              { name: 'Background Removal', url: '/ai-background-removal' },
+              { name: 'Headshot Background Removal' }
+            ]}
+          />
+        </div>
+        
         {/* Hero Section */}
-        <section className="relative overflow-hidden pt-20 pb-32">
+        <section className="relative overflow-hidden pt-10 pb-32">
           <div className="absolute inset-0 bg-gradient-to-br from-blue-600/10 to-slate-600/10" />
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20">
             <div className="text-center">
