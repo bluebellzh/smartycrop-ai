@@ -76,15 +76,10 @@ services:
       REDIS_MAX_CONNECTIONS: "50"
       
       # Storage
-      STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       STORAGE_MODE: ${STORAGE_MODE:-stateless}
       TEMP_DIR: /tmp/smartycrop
-      LOCAL_STORAGE_PATH: /tmp/smartycrop
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
-      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-smartycrop-storage}
-      S3_REGION: ${S3_REGION:-us-east-1}
+      LOCAL_STORAGE_PATH: /app/storage
       
       # App settings
       DEBUG: ${DEBUG:-false}
@@ -172,7 +167,7 @@ services:
       SIGNUP_BONUS_CREDITS: ${SIGNUP_BONUS_CREDITS:-5}
     volumes:
       - ./api:/app
-      - temp_storage:/tmp/smartycrop
+      - storage_data:/app/storage
       - ai_models:/root/.u2net
       - ./env:/app/env:ro
     depends_on:
@@ -234,15 +229,11 @@ services:
       REDIS_MAX_CONNECTIONS: "50"
       
       # Storage
-      STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       STORAGE_MODE: ${STORAGE_MODE:-stateless}
       TEMP_DIR: /tmp/smartycrop
-      LOCAL_STORAGE_PATH: /tmp/smartycrop
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
-      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-smartycrop-storage}
-      S3_REGION: ${S3_REGION:-us-east-1}
+      LOCAL_STORAGE_PATH: /app/storage
+      API_BASE_URL: ${API_BASE_URL:-https://www.smartycrop.com}
       
       # App settings
       DEBUG: ${DEBUG:-false}
@@ -294,7 +285,8 @@ services:
       CLEANUP_ENABLED: ${CLEANUP_ENABLED:-true}
     volumes:
       - ./api:/app
-      - temp_storage:/tmp/smartycrop
+      - storage_data:/app/storage
+      - /tmp:/tmp
       - ai_models:/root/.u2net
     depends_on:
       postgres:
@@ -543,6 +535,8 @@ volumes:
   postgres_data:
     driver: local
   redis_data:
+    driver: local
+  storage_data:
     driver: local
   temp_storage:
     driver: local
