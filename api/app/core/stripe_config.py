@@ -85,6 +85,17 @@ class StripeConfig(Settings):
         """Check if running in production mode"""
         return self.stripe_secret_key.startswith("sk_live_")
 
+    def get_price_id_for_package(self, package_type: str) -> str:
+        """Get Stripe price ID for a package type"""
+        mapping = {
+            "small": self.stripe_points_small_price_id,
+            "medium": self.stripe_points_medium_price_id,
+            "large": self.stripe_points_large_price_id,
+            "monthly_40": self.stripe_monthly_plan_price_id,
+            "annual_480": self.stripe_annual_plan_price_id,
+        }
+        return mapping.get(package_type, "")
+
     @property
     def allowed_origins_list(self) -> list[str]:
         """Get list of allowed origins"""

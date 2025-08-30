@@ -638,7 +638,7 @@ class SubscriptionPlan(BaseModel):
     price: Decimal
     currency: str
     interval: str  # 'month' or 'year'
-    points_per_period: int
+    monthly_credits: int
     features: List[str]
 
     class Config:
@@ -652,8 +652,8 @@ class SubscriptionResponse(BaseModel):
     id: uuid.UUID
     plan_id: str
     status: str
-    points_per_period: int
-    points_remaining: int
+    monthly_credits: int
+    credits_remaining: int
     current_period_start: datetime
     current_period_end: datetime
     cancelled_at: Optional[datetime] = None

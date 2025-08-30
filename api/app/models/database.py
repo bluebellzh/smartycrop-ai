@@ -392,9 +392,9 @@ class Subscription(Base):
     stripe_subscription_id = Column(String(255), unique=True, nullable=True)
     stripe_customer_id = Column(String(255), nullable=True)
 
-    # Points
-    points_per_period = Column(Integer, nullable=False)
-    points_remaining = Column(Integer, nullable=False)
+    # Points/Credits
+    monthly_credits = Column(Integer, nullable=False, default=0)
+    credits_remaining = Column(Integer, nullable=False, default=0)
 
     # Dates
     current_period_start = Column(DateTime, nullable=False)

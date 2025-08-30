@@ -59,6 +59,8 @@ class PricingConfig(BaseSettings):
             "small": int(self.points_small_price * 100),
             "medium": int(self.points_medium_price * 100),
             "large": int(self.points_large_price * 100),
+            f"monthly_{self.monthly_points}": int(self.monthly_price * 100),
+            f"annual_{self.monthly_points * 12}": int(self.annual_price * 100),
         }
 
     def get_points_for_package(self, package_type: str) -> int:
@@ -67,6 +69,8 @@ class PricingConfig(BaseSettings):
             "small": self.points_small_amount,
             "medium": self.points_medium_amount,
             "large": self.points_large_amount,
+            f"monthly_{self.monthly_points}": self.monthly_points,
+            f"annual_{self.monthly_points * 12}": self.monthly_points * 12,
         }
         return mapping.get(package_type, 0)
 
@@ -76,6 +80,8 @@ class PricingConfig(BaseSettings):
             "small": self.points_small_price,
             "medium": self.points_medium_price,
             "large": self.points_large_price,
+            f"monthly_{self.monthly_points}": self.monthly_price,
+            f"annual_{self.monthly_points * 12}": self.annual_price,
         }
         return mapping.get(package_type, Decimal("0"))
 

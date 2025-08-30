@@ -10,6 +10,7 @@ import { toast } from '@/lib/toast'
 import { motion } from 'framer-motion'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { Check, Star } from 'lucide-react'
+import { PaymentModal } from '@/components/payment/PaymentModal'
 
 interface SubscriptionPlansCardProps {
   user?: { id: string } | null
@@ -34,6 +35,12 @@ export function SubscriptionPlansCard({
     planId: string
     plan?: SubscriptionPlan
   }>({ open: false, planId: '' })
+  const [paymentModal, setPaymentModal] = useState<{
+    open: boolean
+    clientSecret: string
+    amount: number
+    planId: string
+  }>({ open: false, clientSecret: '', amount: 0, planId: '' })
 
   useEffect(() => {
     // Ensure API client has the latest token on client side
@@ -92,23 +99,19 @@ export function SubscriptionPlansCard({
     setSubscribing(prev => ({ ...prev, [planId]: true }))
     
     try {
-      // Create subscription
+      // Create subscription payment intent
       const paymentIntent = await apiClient.subscribe(planId)
       
-      // For demo purposes, immediately complete the payment
-      await apiClient.completePayment(paymentIntent.payment_intent_id)
+      // Show Stripe payment modal
+      setPaymentModal({
+        open: true,
+        clientSecret: paymentIntent.client_secret,
+        amount: paymentIntent.amount * 100, // Convert to cents
+        planId: planId
+      })
       
-      toast.success('Successfully subscribed!')
-      
-      if (showCurrentPlan) {
-        // Fetch updated subscription data
-        const updatedSubscription = await apiClient.getSubscription()
-        setSubscription(updatedSubscription)
-      }
-      
-      if (onSubscribeComplete) {
-        onSubscribeComplete()
-      }
+      // Close confirmation dialog
+      setConfirmDialog({ open: false, planId: '', plan: undefined })
     } catch (error) {
       console.error('Subscription failed:', error)
       const errorMessage = error instanceof Error ? error.message : 'Failed to subscribe'
@@ -118,12 +121,41 @@ export function SubscriptionPlansCard({
         toast.error(errorMessage.includes('expired') ? errorMessage : 'Please sign in to subscribe')
         window.location.href = '/login'
       } else {
-        toast.error(`Failed to subscribe: ${errorMessage}`)
+        toast.error(`Failed to create payment: ${errorMessage}`)
       }
     } finally {
       setSubscribing(prev => ({ ...prev, [planId]: false }))
       setConfirmDialog({ open: false, planId: '' })
     }
+  }
+
+  const handlePaymentSuccess = async () => {
+    const { planId } = paymentModal
+    try {
+      // Close the modal first
+      setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '' })
+      toast.success('Successfully subscribed!')
+      
+      // Add a small delay to ensure webhook has processed
+      setTimeout(async () => {
+        if (showCurrentPlan) {
+          // Fetch updated subscription data
+          const updatedSubscription = await apiClient.getSubscription()
+          setSubscription(updatedSubscription)
+        }
+        
+        if (onSubscribeComplete) {
+          await onSubscribeComplete()
+        }
+      }, 2000) // 2 second delay
+    } catch (error) {
+      console.error('Error after payment:', error)
+    }
+  }
+
+  const handlePaymentError = (error: string) => {
+    console.error('Payment error:', error)
+    setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '' })
   }
 
   const hasActiveSubscription = subscription?.status === 'active'
@@ -277,6 +309,15 @@ export function SubscriptionPlansCard({
         confirmText="Subscribe Now"
         cancelText="Cancel"
         onConfirm={confirmSubscription}
+      />
+
+      <PaymentModal
+        open={paymentModal.open}
+        onOpenChange={(open) => !open && setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '' })}
+        clientSecret={paymentModal.clientSecret}
+        amount={paymentModal.amount}
+        onSuccess={handlePaymentSuccess}
+        onError={handlePaymentError}
       />
     </>
   )

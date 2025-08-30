@@ -53,9 +53,9 @@ export async function fetchPointsPackages(): Promise<PointsPackage[]> {
     
     // Fallback to hardcoded pricing if API fails
     const fallbackPackages: PointsPackage[] = [
-      { id: 'small', points: 10, price: 9.99, currency: 'USD', popular: false },
-      { id: 'medium', points: 50, price: 39.99, currency: 'USD', popular: true },
-      { id: 'large', points: 100, price: 79.99, currency: 'USD', popular: false }
+      { id: 'small', points: 10, price: 3.99, currency: 'USD', popular: false },
+      { id: 'medium', points: 50, price: 17.99, currency: 'USD', popular: true },
+      { id: 'large', points: 100, price: 28.99, currency: 'USD', popular: false }
     ]
     
     cachedPricing = fallbackPackages
@@ -77,32 +77,42 @@ export async function fetchSubscriptionPlans(): Promise<SubscriptionPlan[]> {
     console.error('Failed to fetch subscription plans from API, using fallback:', error)
     
     // Fallback to hardcoded subscription plans if API fails
+    // Use environment variables if available
+    const monthlyPoints = Number(process.env.NEXT_PUBLIC_MONTHLY_POINTS) || 40
+    const monthlyPrice = Number(process.env.NEXT_PUBLIC_MONTHLY_PRICE) || 9.99
+    const annualPrice = Number(process.env.NEXT_PUBLIC_ANNUAL_PRICE) || 99.99
+    const annualPoints = Number(process.env.NEXT_PUBLIC_YEARLY_POINTS) || 480
+    
+    // Calculate savings percentage
+    const monthlyCost = monthlyPrice * 12
+    const savings = Math.round(((monthlyCost - annualPrice) / monthlyCost) * 100)
+    
     const fallbackPlans: SubscriptionPlan[] = [
       {
-        id: 'monthly_40',
+        id: `monthly_${monthlyPoints}`,
         name: 'Pro Monthly',
-        price: 9.99,
-        points: 40,
+        price: monthlyPrice,
+        points: monthlyPoints,
         interval: 'month',
         period: 'per month',
         popular: true,
         features: [
-          '40 points per month',
+          `${monthlyPoints} points per month`,
           'Premium extraction quality',
           'Priority processing'
         ]
       },
       {
-        id: 'annual_480',
+        id: `annual_${annualPoints}`,
         name: 'Pro Annual',
-        price: 99.99,
-        points: 480,
+        price: annualPrice,
+        points: annualPoints,
         interval: 'year',
         period: 'per year',
         popular: false,
-        savings: 'Save 17%',
+        savings: `Save ${savings}%`,
         features: [
-          '480 points per year',
+          `${annualPoints} points per year`,
           'Premium extraction quality',
           'Priority processing',
           'Exclusive features'
@@ -132,40 +142,49 @@ export async function fetchPricingConfig(): Promise<PricingConfig> {
       console.error('Failed to fetch pricing config from API, using fallback:', error)
     }
     
-    // Fallback configuration
+    // Fallback configuration with environment variables
+    const monthlyPoints = Number(process.env.NEXT_PUBLIC_MONTHLY_POINTS) || 40
+    const monthlyPrice = Number(process.env.NEXT_PUBLIC_MONTHLY_PRICE) || 9.99
+    const annualPrice = Number(process.env.NEXT_PUBLIC_ANNUAL_PRICE) || 99.99
+    const annualPoints = Number(process.env.NEXT_PUBLIC_YEARLY_POINTS) || 480
+    
+    // Calculate savings percentage
+    const monthlyCost = monthlyPrice * 12
+    const savings = Math.round(((monthlyCost - annualPrice) / monthlyCost) * 100)
+    
     const fallbackFreePoints = 10
     const fallbackConfig: PricingConfig = {
       points_packages: {
-        small: { points: 10, price: 9.99 },
-        medium: { points: 50, price: 39.99 },
-        large: { points: 100, price: 79.99 }
+        small: { points: 10, price: 3.99 },
+        medium: { points: 50, price: 17.99 },
+        large: { points: 100, price: 28.99 }
       },
       subscription_plans: [
         {
-          id: 'monthly_40',
+          id: `monthly_${monthlyPoints}`,
           name: 'Pro Monthly',
-          price: 9.99,
-          points: 40,
+          price: monthlyPrice,
+          points: monthlyPoints,
           interval: 'month',
           period: 'per month',
           popular: true,
           features: [
-            '40 points per month',
+            `${monthlyPoints} points per month`,
             'Premium extraction quality',
             'Priority processing'
           ]
         },
         {
-          id: 'annual_480',
+          id: `annual_${annualPoints}`,
           name: 'Pro Annual',
-          price: 99.99,
-          points: 480,
+          price: annualPrice,
+          points: annualPoints,
           interval: 'year',
           period: 'per year',
           popular: false,
-          savings: 'Save 17%',
+          savings: `Save ${savings}%`,
           features: [
-            '480 points per year',
+            `${annualPoints} points per year`,
             'Premium extraction quality',
             'Priority processing',
             'Exclusive features'
@@ -208,33 +227,42 @@ if (typeof window !== 'undefined') {
   fetchSubscriptionPlans().then(plans => {
     SUBSCRIPTION_PLANS = plans
   }).catch(() => {
-    // Use fallback plans if fetch fails
+    // Use fallback plans if fetch fails with environment variables
+    const monthlyPoints = Number(process.env.NEXT_PUBLIC_MONTHLY_POINTS) || 40
+    const monthlyPrice = Number(process.env.NEXT_PUBLIC_MONTHLY_PRICE) || 9.99
+    const annualPrice = Number(process.env.NEXT_PUBLIC_ANNUAL_PRICE) || 99.99
+    const annualPoints = Number(process.env.NEXT_PUBLIC_YEARLY_POINTS) || 480
+    
+    // Calculate savings percentage
+    const monthlyCost = monthlyPrice * 12
+    const savings = Math.round(((monthlyCost - annualPrice) / monthlyCost) * 100)
+    
     SUBSCRIPTION_PLANS = [
       {
-        id: 'monthly_40',
+        id: `monthly_${monthlyPoints}`,
         name: 'Pro Monthly',
-        price: 9.99,
-        points: 40,
+        price: monthlyPrice,
+        points: monthlyPoints,
         interval: 'month',
         period: 'per month',
         popular: true,
         features: [
-          '40 points per month',
+          `${monthlyPoints} points per month`,
           'Premium extraction quality',
           'Priority processing'
         ]
       },
       {
-        id: 'annual_480',
+        id: `annual_${annualPoints}`,
         name: 'Pro Annual',
-        price: 99.99,
-        points: 480,
+        price: annualPrice,
+        points: annualPoints,
         interval: 'year',
         period: 'per year',
         popular: false,
-        savings: 'Save 17%',
+        savings: `Save ${savings}%`,
         features: [
-          '480 points per year',
+          `${annualPoints} points per year`,
           'Premium extraction quality',
           'Priority processing',
           'Exclusive features'

@@ -236,8 +236,8 @@ async def get_user_subscription(
         status=subscription.status.value
         if hasattr(subscription.status, "value")
         else subscription.status,
-        points_per_period=subscription.points_per_period,
-        points_remaining=subscription.points_remaining,
+        monthly_credits=subscription.monthly_credits,
+        credits_remaining=subscription.credits_remaining,
         current_period_start=subscription.current_period_start,
         current_period_end=subscription.current_period_end,
         cancelled_at=subscription.cancelled_at,
@@ -681,11 +681,25 @@ async def create_subscription(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Create a subscription payment intent"""
-    # Subscription pricing
+    """Create a subscription payment intent using Stripe"""
+    if not stripe_service:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment service is not available",
+        )
+    
+    # Subscription pricing from configuration
     plan_pricing = {
-        "monthly_40": {"amount": 9.99, "points": 40, "period_days": 30},
-        "annual_400": {"amount": 99.99, "points": 400, "period_days": 365},
+        f"monthly_{pricing_config.monthly_points}": {
+            "amount": float(pricing_config.monthly_price),
+            "points": pricing_config.monthly_points,
+            "period_days": 30
+        },
+        f"annual_{pricing_config.monthly_points * 12}": {
+            "amount": float(pricing_config.annual_price),
+            "points": pricing_config.monthly_points * 12,
+            "period_days": 365
+        },
     }
 
     if request.plan_id not in plan_pricing:
@@ -710,44 +724,44 @@ async def create_subscription(
             detail="You already have an active subscription",
         )
 
-    # Create mock payment intent
-    payment_intent_id = f"pi_sub_{current_user.id}_{datetime.utcnow().timestamp()}"
-    client_secret = f"{payment_intent_id}_secret"
-
-    # Create pending payment record
-    payment = Payment(
-        user_id=current_user.id,
-        type="subscription",
-        amount=plan["amount"],
-        currency="USD",
-        status="pending",
-        product_type=request.plan_id,
-        product_details={
-            "quantity": 1,
-            "payment_intent_id": payment_intent_id,
-            "plan_id": request.plan_id,
-            "points_included": plan["points"],
-            "period_days": plan["period_days"],
-        },
-    )
-
-    db.add(payment)
-    await db.commit()
-
-    logger.info(
-        "Subscription purchase initiated",
-        user_id=str(current_user.id),
-        plan_id=request.plan_id,
-        amount=plan["amount"],
-    )
-
-    return PaymentIntentResponse(
-        payment_intent_id=payment_intent_id,
-        client_secret=client_secret,
-        amount=plan["amount"],
-        currency="USD",
-        status="requires_payment_method",
-    )
+    # Create Stripe payment intent for subscription
+    try:
+        amount_cents = int(plan["amount"] * 100)
+        
+        result = await stripe_service.create_payment_intent(
+            user=current_user,
+            amount_cents=amount_cents,
+            points=plan["points"],  # Set the points for the subscription
+            package_type=request.plan_id,  # Use plan_id as package_type
+            db=db,
+        )
+        
+        payment_intent_id = result["stripe_payment_intent_id"]
+        client_secret = result["client_secret"]
+        
+        logger.info(
+            "Stripe subscription payment intent created",
+            user_id=str(current_user.id),
+            plan_id=request.plan_id,
+            amount_cents=amount_cents,
+        )
+        
+        return PaymentIntentResponse(
+            payment_intent_id=payment_intent_id,
+            client_secret=client_secret,
+            amount=plan["amount"],
+            currency="USD",
+            status="requires_payment_method",
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating subscription payment intent: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to create payment intent",
+        )
 
 
 @router.post("/me/complete-payment/{payment_intent_id}")
@@ -820,8 +834,8 @@ async def complete_payment(
             user_id=current_user.id,
             plan_id=payment.product_type,
             status="active",
-            points_per_period=points_included,
-            points_remaining=points_included,
+            monthly_credits=points_included,
+            credits_remaining=points_included,
             current_period_start=start_date,
             current_period_end=end_date,
         )

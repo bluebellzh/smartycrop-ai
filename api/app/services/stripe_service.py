@@ -176,20 +176,27 @@ class StripeService:
             # Get or create customer
             customer_id = await self.create_or_get_customer(user, db)
 
+            # Determine payment type based on package_type
+            is_subscription = package_type.startswith("monthly_") or package_type.startswith("annual_")
+            payment_type = "subscription" if is_subscription else "points"
+            
             # Create payment record first (for audit trail)
             payment = Payment(
                 user_id=user.id,
-                type="points",  # Required field for payment type
+                type=payment_type,
                 amount=amount_cents / 100,  # Store as decimal
                 currency="usd",
                 status=PaymentStatus.PENDING,
-                product_type="points",
+                product_type=package_type,
                 product_details={
                     "package": package_type,
                     "points": points,
+                    "points_included": points if is_subscription else 0,
+                    "period_days": 365 if package_type.startswith("annual_") else 30 if package_type.startswith("monthly_") else 0,
                     "request_timestamp": datetime.utcnow().isoformat(),
                     "client_ip": client_ip,
                     "user_agent": user_agent,
+                    "payment_intent_id": None,  # Will be set after creating intent
                 },
             )
             db.add(payment)
@@ -236,6 +243,9 @@ class StripeService:
 
             # Update payment with Stripe ID
             payment.stripe_payment_intent_id = intent.id
+            # Also update the product_details with the payment_intent_id
+            if payment.product_details:
+                payment.product_details["payment_intent_id"] = intent.id
             await db.commit()
 
             self._log_payment_event(
@@ -527,15 +537,15 @@ class StripeService:
             stripe_subscription = stripe.Subscription.create(**subscription_params)
 
             # Create database subscription record
-            points_per_period = 40 if plan_type == "monthly" else 400
+            monthly_credits = 40 if plan_type == "monthly" else 400
             subscription = Subscription(
                 user_id=user.id,
                 stripe_subscription_id=stripe_subscription.id,
                 stripe_customer_id=customer_id,
                 status=SubscriptionStatus.PENDING,
-                plan_type=plan_type,
-                points_per_period=points_per_period,
-                points_remaining=0,  # Will be set on activation
+                plan_id=f"{plan_type}_{monthly_credits}",
+                monthly_credits=monthly_credits,
+                credits_remaining=0,  # Will be set on activation
                 current_period_start=datetime.fromtimestamp(
                     stripe_subscription.current_period_start
                 ),
