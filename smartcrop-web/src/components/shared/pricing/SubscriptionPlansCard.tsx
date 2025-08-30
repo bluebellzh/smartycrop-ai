@@ -40,7 +40,8 @@ export function SubscriptionPlansCard({
     clientSecret: string
     amount: number
     planId: string
-  }>({ open: false, clientSecret: '', amount: 0, planId: '' })
+    paymentIntentId: string
+  }>({ open: false, clientSecret: '', amount: 0, planId: '', paymentIntentId: '' })
 
   useEffect(() => {
     // Ensure API client has the latest token on client side
@@ -107,7 +108,8 @@ export function SubscriptionPlansCard({
         open: true,
         clientSecret: paymentIntent.client_secret,
         amount: paymentIntent.amount * 100, // Convert to cents
-        planId: planId
+        planId: planId,
+        paymentIntentId: paymentIntent.payment_intent_id
       })
       
       // Close confirmation dialog
@@ -130,10 +132,13 @@ export function SubscriptionPlansCard({
   }
 
   const handlePaymentSuccess = async () => {
-    const { planId } = paymentModal
+    const { paymentIntentId } = paymentModal
     try {
+      // Complete the payment to activate subscription
+      await apiClient.completePayment(paymentIntentId)
+      
       // Close the modal first
-      setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '' })
+      setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '', paymentIntentId: '' })
       toast.success('Successfully subscribed!')
       
       // Add a small delay to ensure webhook has processed
@@ -155,7 +160,7 @@ export function SubscriptionPlansCard({
 
   const handlePaymentError = (error: string) => {
     console.error('Payment error:', error)
-    setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '' })
+    setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '', paymentIntentId: '' })
   }
 
   const hasActiveSubscription = subscription?.status === 'active'
@@ -313,7 +318,7 @@ export function SubscriptionPlansCard({
 
       <PaymentModal
         open={paymentModal.open}
-        onOpenChange={(open) => !open && setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '' })}
+        onOpenChange={(open) => !open && setPaymentModal({ open: false, clientSecret: '', amount: 0, planId: '', paymentIntentId: '' })}
         clientSecret={paymentModal.clientSecret}
         amount={paymentModal.amount}
         onSuccess={handlePaymentSuccess}

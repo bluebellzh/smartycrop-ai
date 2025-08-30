@@ -63,6 +63,12 @@ except Exception as e:
     logger.error(f"Failed to initialize Stripe service: {str(e)}")
     stripe_service = None
 
+def get_stripe_service() -> StripeService:
+    """Get Stripe service instance"""
+    if not stripe_service:
+        raise HTTPException(status_code=500, detail="Stripe service not available")
+    return stripe_service
+
 
 @router.get("/me", response_model=UserProfileResponse)
 async def get_user_profile(
@@ -236,6 +242,59 @@ async def get_user_subscription(
         status=subscription.status.value
         if hasattr(subscription.status, "value")
         else subscription.status,
+        monthly_credits=subscription.monthly_credits,
+        credits_remaining=subscription.credits_remaining,
+        current_period_start=subscription.current_period_start,
+        current_period_end=subscription.current_period_end,
+        cancelled_at=subscription.cancelled_at,
+    )
+
+
+@router.post("/me/subscription/cancel", response_model=SubscriptionResponse)
+async def cancel_subscription(
+    current_user: User = Depends(get_current_user), 
+    db: AsyncSession = Depends(get_db),
+    stripe_service: StripeService = Depends(get_stripe_service)
+):
+    """Cancel the current subscription"""
+    if not current_user.subscription_id:
+        raise HTTPException(status_code=404, detail="No active subscription found")
+    
+    stmt = select(Subscription).where(Subscription.id == current_user.subscription_id)
+    result = await db.execute(stmt)
+    subscription = result.scalar_one_or_none()
+    
+    if not subscription:
+        raise HTTPException(status_code=404, detail="Subscription not found")
+    
+    # Check if subscription is active (handle both string and enum)
+    if hasattr(subscription.status, 'value'):
+        status = subscription.status.value
+    else:
+        status = subscription.status
+    
+    if status != "active":
+        raise HTTPException(status_code=400, detail="Subscription is not active")
+    
+    # Cancel the subscription in Stripe
+    if subscription.stripe_subscription_id:
+        try:
+            await stripe_service.cancel_subscription(subscription.stripe_subscription_id)
+        except Exception as e:
+            logger.error(f"Failed to cancel Stripe subscription: {e}")
+            raise HTTPException(status_code=500, detail="Failed to cancel subscription")
+    
+    # Update subscription status
+    subscription.status = SubscriptionStatus.CANCELLED
+    subscription.cancelled_at = datetime.utcnow()
+    
+    await db.commit()
+    await db.refresh(subscription)
+    
+    return SubscriptionResponse(
+        id=str(subscription.id),
+        plan_id=subscription.plan_id,
+        status=subscription.status,
         monthly_credits=subscription.monthly_credits,
         credits_remaining=subscription.credits_remaining,
         current_period_start=subscription.current_period_start,

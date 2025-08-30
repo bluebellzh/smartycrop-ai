@@ -72,8 +72,8 @@ export default function RootLayout({
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#6366F1" />
         {/* Hreflang tags for international SEO */}
-        <link rel="alternate" hreflang="en" href="https://smartycrop.com" />
-        <link rel="alternate" hreflang="x-default" href="https://smartycrop.com" />
+        <link rel="alternate" hrefLang="en" href="https://smartycrop.com" />
+        <link rel="alternate" hrefLang="x-default" href="https://smartycrop.com" />
       </head>
       <body
         className={`${inter.variable} font-sans antialiased`}
