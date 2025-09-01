@@ -78,3 +78,14 @@ class WebhookError(IconExtractorError):
             code="WEBHOOK_FAILED",
             details={"webhook_url": webhook_url, "status_code": status_code},
         )
+
+
+class InsufficientPointsError(IconExtractorError):
+    """Raised when user doesn't have enough points"""
+
+    def __init__(self, message: str, points_needed: Optional[int] = None, points_available: Optional[int] = None):
+        super().__init__(
+            message=message,
+            code="INSUFFICIENT_POINTS",
+            details={"points_needed": points_needed, "points_available": points_available},
+        )

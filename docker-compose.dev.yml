@@ -278,22 +278,7 @@ services:
     networks:
       - smartycrop_network
     restart: unless-stopped
-    command: >
-      sh -c "
-      echo 'Waiting for services...';
-      sleep 15;
-      echo 'Starting Celery worker with optimizations...';
-      celery -A worker.celery_app worker \
-        --loglevel=info \
-        --concurrency=${CELERY_WORKER_CONCURRENCY:-2} \
-        --prefetch-multiplier=4 \
-        --max-tasks-per-child=1000 \
-        --max-memory-per-child=200000 \
-        --time-limit=180 \
-        --soft-time-limit=120 \
-        -Q celery,extraction,style_generation,webhook,cleanup \
-        -O fair
-      "
+    command: sh -c "echo 'Waiting for services...' && sleep 15 && echo 'Starting Celery worker with optimizations...' && celery -A worker.celery_app worker --loglevel=info --concurrency=${CELERY_WORKER_CONCURRENCY:-2} --prefetch-multiplier=4 --max-tasks-per-child=1000 --max-memory-per-child=200000 --time-limit=180 --soft-time-limit=120 -Q celery,extraction,style_generation,webhook,cleanup,batch_processing -O fair"
     healthcheck:
       test: ["CMD-SHELL", "celery -A worker.celery_app inspect ping -d celery@$(hostname) | grep -q 'OK'"]
       interval: 30s

@@ -257,18 +257,6 @@ async def seed_styles_data():
                             display_order=1,
                             usage_count=0
                         ),
-                        StyleTemplate(
-                            code="realistic",
-                            name="Realistic",
-                            description="Detailed, lifelike rendering",
-                            default_model="kontext_pro",
-                            default_prompt="oil painting, realistic style, detailed rendering, lifelike textures",
-                            preview_image_url="/api/v1/styles/templates/oil-painting/realistic/preview",
-                            thumbnail_image_url="/api/v1/styles/templates/oil-painting/realistic/thumbnail",
-                            is_active=True,
-                            display_order=2,
-                            usage_count=0
-                        )
                     ]
                 },
                 {

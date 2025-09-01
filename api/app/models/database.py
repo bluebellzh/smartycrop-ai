@@ -212,17 +212,33 @@ class BatchJob(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     completed_at = Column(DateTime)
+    processing_started_at = Column(DateTime)
 
     total_jobs = Column(Integer, nullable=False)
     completed_jobs = Column(Integer, default=0)
     failed_jobs = Column(Integer, default=0)
+
+    # Points management
+    priority = Column(Integer, default=0, nullable=False)
+    points_reserved = Column(Integer, default=0, nullable=False)
+    points_used = Column(Integer, default=0, nullable=False)
+    
+    # User and mode
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"))
+    mode = Column(String(50), default="icon", nullable=False)
+    
+    # Performance metrics
+    average_processing_time = Column(Float)
+    job_metadata = Column(JSON)
 
     webhook_url = Column(String(1000))
     api_key_id = Column(UUID(as_uuid=True), ForeignKey("api_keys.id"))
 
     # Relationships
     api_key = relationship("ApiKey")
+    user = relationship("User", back_populates="batch_jobs")
     jobs = relationship("ExtractionJob", secondary="batch_job_items")
+    items = relationship("BatchJobItem", back_populates="batch", cascade="all, delete-orphan")
 
 
 class BatchJobItem(Base):
@@ -235,6 +251,21 @@ class BatchJobItem(Base):
         UUID(as_uuid=True), ForeignKey("extraction_jobs.id"), primary_key=True
     )
     sequence = Column(Integer, nullable=False)
+    
+    # Processing details
+    status = Column(String(50), default="pending", nullable=False)
+    started_at = Column(DateTime)
+    completed_at = Column(DateTime)
+    processing_time = Column(Float)
+    error_message = Column(Text)
+    
+    # URLs for results
+    original_url = Column(String(1000))
+    result_url = Column(String(1000))
+    
+    # Relationships
+    batch = relationship("BatchJob", back_populates="items")
+    job = relationship("ExtractionJob")
 
 
 class ApiKey(Base):
@@ -351,6 +382,7 @@ class User(Base):
     payments = relationship("Payment", back_populates="user")
     api_keys = relationship("ApiKey", secondary="user_api_keys", back_populates="users")
     extraction_jobs = relationship("ExtractionJob", back_populates="user")
+    batch_jobs = relationship("BatchJob", back_populates="user")
     style_jobs = relationship("StyleJob", back_populates="user")
 
     __table_args__ = (
@@ -900,4 +932,62 @@ class StyleAnalytics(Base):
         ),
         Index("idx_style_analytics_date", "date"),
         Index("idx_style_analytics_user", "user_id", "date"),
+    )
+
+
+class BatchAnalytics(Base):
+    """Analytics tracking for batch processing"""
+    
+    __tablename__ = "batch_analytics"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    batch_id = Column(UUID(as_uuid=True), ForeignKey("batch_jobs.id"), nullable=False)
+    
+    # Metrics
+    total_images = Column(Integer, nullable=False)
+    successful_images = Column(Integer, default=0)
+    failed_images = Column(Integer, default=0)
+    total_processing_time = Column(Float)
+    average_processing_time = Column(Float)
+    points_spent = Column(Integer, default=0)
+    
+    # Timestamps
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    completed_at = Column(DateTime)
+    
+    # Relationships
+    user = relationship("User")
+    batch = relationship("BatchJob")
+    
+    __table_args__ = (
+        Index("idx_batch_analytics_user_id", "user_id"),
+        Index("idx_batch_analytics_created_at", "created_at"),
+    )
+
+
+class QueueMetrics(Base):
+    """Real-time queue metrics for monitoring"""
+    
+    __tablename__ = "queue_metrics"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)
+    
+    # Queue depth metrics
+    queue_depth = Column(Integer, nullable=False)
+    active_workers = Column(Integer, nullable=False)
+    pending_batches = Column(Integer, nullable=False)
+    processing_batches = Column(Integer, nullable=False)
+    
+    # Performance metrics
+    average_wait_time = Column(Float)
+    throughput_per_minute = Column(Float)
+    
+    # Additional metrics
+    failed_jobs_last_hour = Column(Integer, default=0)
+    success_rate = Column(Float)
+    
+    __table_args__ = (
+        Index("idx_queue_metrics_timestamp", "timestamp"),
     )

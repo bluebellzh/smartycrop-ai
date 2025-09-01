@@ -165,6 +165,14 @@ class Settings(BaseSettings):
     runware_model: str = "runware:110@1"  # Bria RMBG 2.0
     enable_runware_portrait: bool = True
     runware_cost_limit_per_day: float = 10.0  # Daily cost limit in USD
+    
+    # Runware Batch Processing Configuration
+    runware_batch_size: int = 10  # Default batch size for Runware API calls
+    runware_max_batch_size: int = 50  # Maximum batch size (Runware limit)
+    runware_min_batch_size: int = 2  # Minimum batch size for efficiency
+    runware_batch_timeout: int = 120  # Timeout for batch API calls in seconds
+    runware_batch_retry_size: int = 3  # Batch size for retrying failed items
+    runware_enable_batch_api: bool = True  # Enable/disable batch API optimization
 
     # Email Configuration
     smtp_host: str = "mail"

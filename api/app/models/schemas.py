@@ -185,13 +185,15 @@ class JobStatusResponse(BaseModel):
     """Job status query response"""
 
     job_id: str
-    status: JobStatus
-    progress: Optional[float]
-    created_at: datetime
-    updated_at: datetime
-    estimated_completion: Optional[datetime]
-    result_url: Optional[HttpUrl] = None
-    intermediate_result_url: Optional[HttpUrl] = None
+    status: str  # Changed from JobStatus to str for flexibility
+    progress: Optional[float] = 0
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    estimated_completion: Optional[datetime] = None
+    result_url: Optional[str] = None
+    intermediate_result_url: Optional[str] = None
+    error_message: Optional[str] = None
+    original_url: Optional[str] = None
     error: Optional[str] = None
 
 
@@ -202,7 +204,14 @@ class BatchStatusResponse(BaseModel):
     total_jobs: int
     completed_jobs: int
     failed_jobs: int
+    processing_jobs: Optional[int] = 0
     status: JobStatus
+    progress: Optional[float] = 0
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    estimated_completion: Optional[datetime] = None
+    points_used: Optional[int] = 0
+    points_reserved: Optional[int] = 0
     jobs: List[JobStatusResponse]
 
 
@@ -438,6 +447,8 @@ class TransactionType(str, Enum):
     USAGE = "usage"
     REFUND = "refund"
     BONUS = "bonus"
+    BATCH_RESERVATION = "batch_reservation"
+    BATCH_REFUND = "batch_refund"
 
 
 # Authentication Schemas

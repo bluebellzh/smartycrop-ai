@@ -56,7 +56,7 @@ export function usePricing() {
       setHowPointsWork([
         '1 point = 1 watermark-free extraction',
         'Points never expire',
-        'Get 10 free points when you sign up',
+        'Get 5 free points when you sign up',
         'Anonymous users get watermarked results for free'
       ])
     } finally {
@@ -76,7 +76,7 @@ export function usePricing() {
 export let HOW_POINTS_WORK: string[] = [
   '1 point = 1 watermark-free extraction',
   'Points never expire', 
-  'Get 10 free points when you sign up',
+  'Get 5 free points when you sign up',
   'Anonymous users get watermarked results for free'
 ]
 

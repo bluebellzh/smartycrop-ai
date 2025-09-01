@@ -24,6 +24,9 @@ celery_app = Celery(
         "worker.tasks.cleanup",
         "worker.tasks.analytics_cleanup",
         "worker.tasks.style_generation_with_bg_removal",
+        "worker.tasks.batch_extraction",  # Individual batch item processing
+        "worker.tasks.batch_extraction_sync",  # Use the sync version
+        "worker.tasks.batch_extraction_optimized",
     ],
 )
 

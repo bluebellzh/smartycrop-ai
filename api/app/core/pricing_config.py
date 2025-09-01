@@ -102,6 +102,18 @@ class PricingConfig(BaseSettings):
             return self.get_style_cost(extraction_type)
         else:
             return self.extraction_cost_points  # Default to standard extraction cost
+    
+    def get_points_for_operation(self, operation: str) -> int:
+        """Get points cost for an operation (alias for compatibility)"""
+        if operation == "extraction":
+            return self.extraction_cost_points
+        elif operation == "style_generation":
+            return self.style_generation_cost_points
+        elif operation == "hd_download":
+            return self.style_hd_download_cost_points
+        else:
+            # Try to match style types
+            return self.get_extraction_cost(operation)
 
 
 # Global instance

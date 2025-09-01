@@ -2,7 +2,7 @@
 Main FastAPI application
 """
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -16,6 +16,7 @@ from app.routers import (
     extractions,
     health,
     batch,
+    batch_style,
     storage,
     monitoring,
     stateless_background,
@@ -69,6 +70,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+# Add custom exception handler for HTTPException to ensure CORS headers
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """Custom HTTPException handler that ensures CORS headers are included"""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=exc.headers if exc.headers else {}
+    )
 
 # Add custom exception handler for validation errors
 @app.exception_handler(RequestValidationError)
@@ -131,6 +142,7 @@ app.include_router(
 )
 
 app.include_router(batch.router, prefix=settings.api_v1_prefix, tags=["batch"])
+app.include_router(batch_style.router, prefix=settings.api_v1_prefix, tags=["batch-styles"])
 
 app.include_router(storage.router, prefix=settings.api_v1_prefix, tags=["storage"])
 

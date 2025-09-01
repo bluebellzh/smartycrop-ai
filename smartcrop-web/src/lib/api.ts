@@ -399,8 +399,12 @@ export class APIClient {
     }
     
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
       ...(options.headers as Record<string, string> || {}),
+    }
+    
+    // Only set Content-Type for non-FormData requests
+    if (!(options.body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json'
     }
 
     if (this.token) {
@@ -424,7 +428,11 @@ export class APIClient {
       
       // Check if it's a network error (e.g., server not running)
       if (error instanceof TypeError && error.message === 'Failed to fetch') {
-        throw new Error('Network error: Unable to connect to server. Please ensure the backend is running at ' + this.baseURL)
+        // This could be CORS or actual network failure
+        // Create a more specific error
+        const netError = new Error('Unable to connect to server') as any
+        netError.isNetworkError = true
+        throw netError
       }
       
       throw new Error(`Network error: ${error instanceof Error ? error.message : String(error)}`)
@@ -500,8 +508,12 @@ export class APIClient {
       }
       
       // Default error for other status codes
-      const error = new Error(errorDetail || `HTTP error! status: ${response.status}`) as Error & { status?: number }
+      const error = new Error(errorDetail || `HTTP error! status: ${response.status}`) as Error & { status?: number; detail?: any }
       error.status = response.status
+      // Store the error detail for better debugging
+      if (errorDetail) {
+        (error as any).detail = errorDetail
+      }
       throw error
     }
 
@@ -1269,6 +1281,216 @@ export class APIClient {
     getAnalyticsAlerts: async () => {
       return this.request<Array<{ id: string; type: string; message: string; severity: string; created_at: string }>>('/admin/analytics/alerts')
     }
+  }
+
+  // Batch Processing Methods
+  async uploadFile(formData: FormData) {
+    // Upload a single file using the regular extraction endpoint
+    // This creates a job and returns the job ID
+    return this.request<{
+      job_id: string
+      status: string
+      message: string
+      file_url?: string
+    }>('/extractions/', {
+      method: 'POST',
+      body: formData,
+      // Don't set Content-Type header for FormData - browser will set it with boundary
+      headers: {}
+    })
+  }
+
+  async createBatchExtraction(formData: FormData) {
+    // Ensure we have authentication
+    this.refreshTokenFromStorage()
+    
+    if (!this.token) {
+      throw new Error('Authentication required. Please sign in to use batch processing.')
+    }
+    
+    const headers: Record<string, string> = {
+      'Authorization': `Bearer ${this.token}`
+    }
+    
+    const url = this.baseURL ? `${this.baseURL}/batch-extractions/upload` : '/api/v1/batch-extractions/upload'
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData // Browser will set Content-Type with boundary
+    })
+    
+    if (!response.ok) {
+      let errorDetail = 'Failed to create batch'
+      try {
+        const errorData = await response.json()
+        if (errorData.detail) {
+          if (Array.isArray(errorData.detail)) {
+            errorDetail = errorData.detail.map((e: any) => e.msg || e.message || JSON.stringify(e)).join(', ')
+          } else {
+            errorDetail = errorData.detail
+          }
+        } else if (errorData.message) {
+          errorDetail = errorData.message
+        }
+      } catch {
+        errorDetail = `HTTP error! status: ${response.status}`
+      }
+      
+      if (response.status === 401) {
+        throw new Error('Authentication required. Please sign in to use batch processing.')
+      } else if (response.status === 402) {
+        throw new Error('Insufficient points. Please purchase more points to continue.')
+      } else if (response.status === 422) {
+        throw new Error(`Validation error: ${errorDetail}`)
+      }
+      
+      throw new Error(errorDetail)
+    }
+    
+    return response.json()
+  }
+
+  async createBatch(data: {
+    mode: string
+    images: Array<{ url: string; jobId: string }>
+    priority?: string
+  }) {
+    return this.request<{
+      id: string
+      status: string
+      totalJobs: number
+      completedJobs: number
+      failedJobs: number
+      pointsReserved: number
+      pointsUsed: number
+      pointsRefunded: number
+      progress: number
+      createdAt: string
+    }>('/batch-extractions/', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
+  }
+
+  async getBatchStatus(batchId: string) {
+    return this.request<{
+      batch_id: string
+      total_jobs: number
+      completed_jobs: number
+      failed_jobs: number
+      processing_jobs: number
+      status: string
+      progress: number
+      estimated_completion?: string
+      points_used: number
+      points_reserved: number
+      completedJobs: number
+      failedJobs: number
+      pointsUsed: number
+      pointsRefunded: number
+      results?: Array<{
+        jobId: string
+        originalUrl: string
+        resultUrl: string
+        status: string
+        error?: string
+        processingTime?: number
+      }>
+    }>(`/batch-extractions/${batchId}`)
+  }
+
+  // Results are now included in the getBatchStatus response (jobs field)
+  // No separate getBatchResults method needed
+
+  async getBatchAnalytics() {
+    return this.request<{
+      summary: {
+        total_batches: number
+        total_images: number
+        successful_images: number
+        failed_images: number
+        success_rate: number
+        total_points_spent: number
+        avg_processing_time: number
+      }
+      trends: Array<{
+        date: string
+        batches: number
+        images: number
+      }>
+    }>('/batch-extractions/analytics/dashboard')
+  }
+
+  async getAnalytics() {
+    try {
+      const data = await this.getBatchAnalytics()
+      return {
+        totalProcessed: data.summary?.total_images || 0,
+        successRate: data.summary?.success_rate || 0,
+        averageProcessingTime: data.summary?.avg_processing_time || 0,
+        pointsSpent: data.summary?.total_points_spent || 0,
+        recentBatches: data.trends || []
+      }
+    } catch (error) {
+      // Return default values if the endpoint fails
+      return {
+        totalProcessed: 0,
+        successRate: 0,
+        averageProcessingTime: 0,
+        pointsSpent: 0,
+        recentBatches: []
+      }
+    }
+  }
+
+  async downloadBatchResults(batchId: string) {
+    return this.request<{
+      download_url: string
+      expires_in: number
+      file_count: number
+    }>(`/batch-extractions/${batchId}/download`, {
+      method: 'POST'
+    })
+  }
+
+  async retryFailedJobs(batchId: string) {
+    return this.request<{
+      message: string
+      retried_count: number
+      batch_id: string
+    }>(`/batch-extractions/${batchId}/retry-failed`, {
+      method: 'POST'
+    })
+  }
+
+  async cancelBatch(batchId: string) {
+    return this.request<{
+      message: string
+      cancelled_count: number
+      batch_id: string
+      points_refunded: boolean
+    }>(`/batch-extractions/${batchId}`, {
+      method: 'DELETE'
+    })
+  }
+
+  async getBatchHistory(limit = 10, offset = 0) {
+    return this.request<{
+      batches: Array<{
+        batch_id: string
+        created_at: string
+        status: string
+        total_images: number
+        completed: number
+        failed: number
+        points_used: number
+        processing_time: number
+        mode: string
+      }>
+      limit: number
+      offset: number
+    }>(`/batch-extractions/history/list?limit=${limit}&offset=${offset}`)
   }
 }
 
