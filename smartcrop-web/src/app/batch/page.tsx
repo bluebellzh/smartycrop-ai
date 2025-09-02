@@ -239,6 +239,21 @@ export default function BatchPage() {
             }))
           }
           
+          // Auto-select all completed images after state update
+          setTimeout(() => {
+            setFiles(currentFiles => {
+              const completedFileIds = currentFiles
+                .filter(f => f.status === 'completed')
+                .map(f => f.id)
+              setSelectedResults(new Set(completedFileIds))
+              // Show background panel if there are completed images
+              if (completedFileIds.length > 0) {
+                setShowBackgroundPanel(true)
+              }
+              return currentFiles
+            })
+          }, 100)
+          
           setActiveTab('results')
           toast.success('Batch processing completed!')
         }
