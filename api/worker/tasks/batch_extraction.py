@@ -261,13 +261,47 @@ def _process_batch_item_sync(batch_id: str, job_id: str) -> Dict[str, Any]:
                         batch_job.status = "failed"
                     batch_job.completed_at = datetime.utcnow()
                     
+                    # Refund unused points for failed items
+                    points_to_refund = batch_job.points_reserved - batch_job.points_used
+                    if points_to_refund > 0:
+                        from app.models.database import User, PointsTransaction
+                        user = db.query(User).filter_by(id=batch_job.user_id).first()
+                        if user:
+                            balance_before = user.points_balance
+                            user.points_balance += points_to_refund
+                            balance_after = user.points_balance
+                            
+                            # Create refund transaction
+                            refund_transaction = PointsTransaction(
+                                user_id=user.id,
+                                amount=points_to_refund,
+                                type="refund",
+                                balance_before=balance_before,
+                                balance_after=balance_after,
+                                description=f"Refunded {points_to_refund:.2f} points for {failed_count} failed items in batch",
+                                metadata={
+                                    "batch_id": str(batch_id),
+                                    "failed_items": failed_count,
+                                    "completed_items": completed_count
+                                }
+                            )
+                            db.add(refund_transaction)
+                            
+                            logger.info(
+                                "Refunded points for failed batch items",
+                                batch_id=batch_id,
+                                points_refunded=points_to_refund,
+                                user_id=str(user.id)
+                            )
+                    
                     logger.info(
                         "Batch processing complete",
                         batch_id=batch_id,
                         status=batch_job.status,
                         completed=completed_count,
                         failed=failed_count,
-                        total=batch_job.total_jobs
+                        total=batch_job.total_jobs,
+                        points_refunded=points_to_refund
                     )
             
             db.commit()
@@ -345,13 +379,47 @@ def _process_batch_item_sync(batch_id: str, job_id: str) -> Dict[str, Any]:
                         batch_job.status = "failed"
                     batch_job.completed_at = datetime.utcnow()
                     
+                    # Refund unused points for failed items
+                    points_to_refund = batch_job.points_reserved - batch_job.points_used
+                    if points_to_refund > 0:
+                        from app.models.database import User, PointsTransaction
+                        user = db.query(User).filter_by(id=batch_job.user_id).first()
+                        if user:
+                            balance_before = user.points_balance
+                            user.points_balance += points_to_refund
+                            balance_after = user.points_balance
+                            
+                            # Create refund transaction
+                            refund_transaction = PointsTransaction(
+                                user_id=user.id,
+                                amount=points_to_refund,
+                                type="refund",
+                                balance_before=balance_before,
+                                balance_after=balance_after,
+                                description=f"Refunded {points_to_refund:.2f} points for {failed_count} failed items in batch",
+                                metadata={
+                                    "batch_id": str(batch_id),
+                                    "failed_items": failed_count,
+                                    "completed_items": completed_count
+                                }
+                            )
+                            db.add(refund_transaction)
+                            
+                            logger.info(
+                                "Refunded points for failed batch items",
+                                batch_id=batch_id,
+                                points_refunded=points_to_refund,
+                                user_id=str(user.id)
+                            )
+                    
                     logger.info(
                         "Batch processing complete with failures",
                         batch_id=batch_id,
                         status=batch_job.status,
                         completed=completed_count,
                         failed=failed_count,
-                        total=batch_job.total_jobs
+                        total=batch_job.total_jobs,
+                        points_refunded=points_to_refund
                     )
             
             db.commit()
