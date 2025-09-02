@@ -169,7 +169,7 @@ class Settings(BaseSettings):
     # Runware Batch Processing Configuration
     runware_batch_size: int = 10  # Default batch size for Runware API calls
     runware_max_batch_size: int = 50  # Maximum batch size (Runware limit)
-    runware_min_batch_size: int = 2  # Minimum batch size for efficiency
+    runware_min_batch_size: int = 1  # Minimum batch size - allow single images
     runware_batch_timeout: int = 120  # Timeout for batch API calls in seconds
     runware_batch_retry_size: int = 3  # Batch size for retrying failed items
     runware_enable_batch_api: bool = True  # Enable/disable batch API optimization
