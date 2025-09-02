@@ -11,7 +11,6 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { 
   Upload, 
-  Grid3X3, 
   User, 
   Package, 
   Download, 
@@ -19,51 +18,56 @@ import {
   CheckCircle2, 
   AlertCircle,
   Clock,
-  Zap,
-  FileImage,
   Loader2,
   RefreshCw,
-  Eye,
-  BarChart3,
-  TrendingUp,
-  Activity,
   Palette,
-  Layers,
-  Settings,
-  FolderOpen,
   FileDown,
   CheckCheck,
-  AlertTriangle,
-  Sparkles
+  Sparkles,
+  Info,
+  Image as ImageIcon,
+  Activity,
+  Wand2
 } from 'lucide-react'
 import { useDropzone } from 'react-dropzone'
 import { apiClient } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
-import { UserMenu } from '@/components/shared/UserMenu'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
 import { PointsIcon } from '@/components/ui/points-icon'
 import { BackgroundService, BackgroundConfig } from '@/lib/backgroundService'
 import Image from 'next/image'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { Navigation } from '@/components/marketing/Navigation'
+import { Footer } from '@/components/marketing/Footer'
+import { BackgroundSelector } from '@/components/batch/BackgroundSelector'
 
-type ProcessingMode = 'icon' | 'portrait' | 'object'
 type BatchStatus = 'idle' | 'uploading' | 'processing' | 'completed' | 'failed' | 'partial'
 type TabValue = 'upload' | 'progress' | 'results'
 
-// Wrapper type that keeps File object separate
+// File wrapper type
 type FileWithPreview = {
-  file: File  // Original File object
+  file: File
   preview: string
   id: string
-  name: string  // Copy for convenience
-  size: number  // Copy for convenience
-  type: string  // Copy for convenience
+  name: string
+  size: number
+  type: string
   status: 'pending' | 'processing' | 'completed' | 'failed'
   progress: number
   resultUrl?: string
   error?: string
   jobId?: string
+}
+
+interface JobItem {
+  job_id?: string
+  jobId?: string
+  status?: string
+  result_url?: string
+  resultUrl?: string
+  error_message?: string
+  error?: string
 }
 
 interface BatchJob {
@@ -78,71 +82,92 @@ interface BatchJob {
   progress: number
   createdAt: string
   completedAt?: string
-  results?: BatchResult[]
+  jobs?: JobItem[]
 }
 
-interface BatchResult {
-  jobId: string
-  originalUrl: string
-  resultUrl: string
-  status: string
-  error?: string
-  processingTime?: number
-}
-
-interface Analytics {
-  totalProcessed: number
-  successRate: number
-  averageProcessingTime: number
-  pointsSpent: number
-  recentBatches: BatchJob[]
-}
+const backgroundFeatures = [
+  {
+    icon: User,
+    title: 'Portrait Background Removal',
+    description: 'Perfect hair edge detection for headshots and profile pictures'
+  },
+  {
+    icon: Package,
+    title: 'Object Segmentation',
+    description: 'AI-powered product cutout with clipping path quality'
+  },
+  {
+    icon: Wand2,
+    title: 'Smart Background Application',
+    description: 'Add new backgrounds instantly with one click'
+  }
+]
 
 export default function BatchPage() {
   const router = useRouter()
-  const { user, refreshUser } = useAuth()
-  const [selectedMode, setSelectedMode] = useState<ProcessingMode>('icon')
+  const { user } = useAuth()
   const [files, setFiles] = useState<FileWithPreview[]>([])
-  const [_batchStatus, setBatchStatus] = useState<BatchStatus>('idle')
+  const [batchStatus, setBatchStatus] = useState<BatchStatus>('idle')
   const [isProcessing, setIsProcessing] = useState(false)
   const [currentBatch, setCurrentBatch] = useState<BatchJob | null>(null)
-  const [error, setError] = useState<string>('')
+  const [_error, setError] = useState<string>('')
   const [pollingBatchId, setPollingBatchId] = useState<string | null>(null)
-  const [analytics, setAnalytics] = useState<Analytics | null>(null)
   const [activeTab, setActiveTab] = useState<TabValue>('upload')
   const [selectedResults, setSelectedResults] = useState<Set<string>>(new Set())
   const [backgroundConfig, setBackgroundConfig] = useState<BackgroundConfig>({
     type: 'transparent'
   })
   const [isApplyingBackground, setIsApplyingBackground] = useState(false)
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
-  const [sortBy, setSortBy] = useState<'name' | 'status' | 'time'>('name')
-  const [filterStatus, setFilterStatus] = useState<'all' | 'completed' | 'failed'>('all')
+  const [showBackgroundPanel, setShowBackgroundPanel] = useState(false)
 
   // Polling for batch status
   useEffect(() => {
     if (!pollingBatchId) return
 
-    console.log('Starting polling for batch:', pollingBatchId)
-    
     const pollStatus = async () => {
       try {
-        console.log('Polling batch status...')
+        console.log('Polling batch status for:', pollingBatchId)
         const status = await apiClient.getBatchStatus(pollingBatchId)
-        console.log('Received status:', status)
+        console.log('Received batch status:', status)
         
         // Update file statuses based on job results
-        if (status.jobs && status.jobs.length > 0) {
-          status.jobs.forEach((job: any) => {
-            updateFileStatus(
-              job.job_id || job.jobId,
-              job.status === 'completed' ? 'completed' : 
-                job.status === 'failed' ? 'failed' : 'processing',
-              job.status === 'completed' ? 100 : job.status === 'failed' ? 100 : 50,
-              job.result_url || job.resultUrl,
-              job.error_message || job.error
-            )
+        // The API can return either 'jobs' or 'results' field
+        // Also check for different field names the backend might use
+        interface StatusWithJobs extends Omit<typeof status, 'jobs' | 'results'> {
+          jobs?: JobItem[]
+          results?: JobItem[]
+          items?: JobItem[]
+        }
+        const statusWithJobs = status as unknown as StatusWithJobs
+        const jobs = statusWithJobs.jobs || statusWithJobs.results || statusWithJobs.items
+        console.log('Jobs/Results from status:', jobs)
+        if (jobs && jobs.length > 0) {
+          console.log('Updating file statuses for', jobs.length, 'jobs')
+          jobs.forEach((job: JobItem, index: number) => {
+            const jobId = job.job_id || job.jobId
+            console.log(`Job ${index}:`, job)
+            if (jobId) {
+              // Map job statuses - treat 'queued' and 'pending' as 'processing'
+              const fileStatus = job.status === 'completed' ? 'completed' : 
+                                job.status === 'failed' ? 'failed' : 'processing'
+              const progress = job.status === 'completed' ? 100 : 
+                             job.status === 'failed' ? 100 : 
+                             job.status === 'processing' ? 50 : 
+                             job.status === 'queued' ? 25 : 10
+              
+              updateFileStatus(
+                jobId,
+                fileStatus,
+                progress,
+                job.result_url || job.resultUrl,
+                job.error_message || job.error
+              )
+            } else {
+              console.warn(`Job ${index} has no job_id or jobId`)
+            }
           })
+        } else {
+          console.log('No jobs found in status response')
         }
         
         // Update batch progress
@@ -151,30 +176,62 @@ export default function BatchPage() {
           failed: status.failed_jobs || 0,
           progress: status.progress || 0,
           status: status.status,
-          pointsUsed: status.points_used || 0,
-          pointsRefunded: status.points_refunded || 0
+          pointsUsed: status.pointsUsed || status.points_used || 0,
+          pointsRefunded: status.pointsRefunded || 0
         })
         
-        // Check if batch is complete
-        console.log('Checking if batch is complete. Status:', status.status)
-        if (status.status === 'completed' || status.status === 'failed' || status.status === 'partial') {
-          console.log('Batch is complete, stopping polling')
-          setPollingBatchId(null) // Stop polling
+        // Check if batch is complete - but also check individual job statuses
+        console.log('Batch status check - status.status:', status.status)
+        console.log('Jobs breakdown - completed:', status.completed_jobs, 'failed:', status.failed_jobs, 'total:', status.total_jobs)
+        
+        // Check if there are still active jobs
+        const hasActiveJobs = jobs && jobs.some((job: JobItem) => 
+          job.status === 'queued' || job.status === 'processing' || job.status === 'pending'
+        )
+        
+        // Calculate if all jobs are done
+        const allJobsDone = status.completed_jobs + status.failed_jobs >= status.total_jobs
+        
+        console.log('All jobs done?', allJobsDone, 'Has active jobs?', hasActiveJobs)
+        
+        // Stop polling only when:
+        // 1. All jobs are done (completed + failed = total), OR
+        // 2. No active jobs remain AND batch status is terminal
+        const shouldStopPolling = allJobsDone || 
+          (!hasActiveJobs && (status.status === 'completed' || status.status === 'failed' || status.status === 'cancelled'))
+        
+        if (shouldStopPolling) {
+          console.log('All jobs finished - stopping polling')
+          setPollingBatchId(null)
           setIsProcessing(false)
-          setBatchStatus(status.status === 'completed' ? 'completed' : 'partial')
+          
+          // Determine final batch status
+          if (status.failed_jobs === status.total_jobs) {
+            setBatchStatus('failed')
+          } else if (status.completed_jobs === status.total_jobs) {
+            setBatchStatus('completed')
+          } else {
+            setBatchStatus('partial')
+          }
           
           // Update final file statuses
-          if (status.jobs) {
-            console.log('Updating final file statuses with jobs:', status.jobs)
+          interface FinalStatus extends Omit<typeof status, 'jobs' | 'results'> {
+            jobs?: JobItem[]
+            results?: JobItem[]
+            items?: JobItem[]
+          }
+          const finalStatus = status as unknown as FinalStatus
+          const finalJobs = finalStatus.jobs || finalStatus.results || finalStatus.items
+          if (finalJobs) {
             setFiles(prevFiles => prevFiles.map(file => {
-              const job = status.jobs.find((r: any) => r.job_id === file.jobId)
+              const job = finalJobs.find((r: JobItem) => (r.job_id || r.jobId) === file.jobId)
               if (job) {
-                console.log('Job result_url:', job.result_url)
+                console.log(`Final status update for file ${file.name}:`, job.status)
                 return {
                   ...file,
                   status: job.status === 'completed' ? 'completed' : 
                     job.status === 'failed' ? 'failed' : 'processing',
-                  resultUrl: job.result_url,
+                  resultUrl: job.result_url || job.resultUrl,
                   error: job.error_message || job.error
                 }
               }
@@ -183,56 +240,30 @@ export default function BatchPage() {
           }
           
           setActiveTab('results')
+          toast.success('Batch processing completed!')
         }
       } catch (error) {
         console.error('Failed to poll batch status:', error)
       }
     }
     
-    pollStatus() // Initial poll
-    const interval = setInterval(pollStatus, 2000) // Poll every 2 seconds
+    pollStatus()
+    const interval = setInterval(pollStatus, 2000)
     
-    return () => {
-      console.log('Cleaning up polling interval')
-      clearInterval(interval)
-    }
+    return () => clearInterval(interval)
   }, [pollingBatchId])
 
-  // Fetch analytics on mount if user is authenticated
-  useEffect(() => {
-    if (user) {
-      fetchAnalytics()
-    }
-  }, [user])
-
-  const fetchAnalytics = async () => {
-    try {
-      const data = await apiClient.getAnalytics()
-      setAnalytics(data)
-    } catch (error) {
-      console.error('Failed to fetch analytics:', error)
-    }
-  }
-
   const onDrop = useCallback((acceptedFiles: File[]) => {
-    const newFiles: FileWithPreview[] = acceptedFiles.map(file => {
-      // Create a wrapper object that keeps the File separate
-      const fileWithPreview: FileWithPreview = {
-        file: file,  // Keep original File object
-        preview: URL.createObjectURL(file),
-        id: Math.random().toString(36).substr(2, 9),
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        status: 'pending',
-        progress: 0,
-        resultUrl: undefined,
-        error: undefined,
-        jobId: undefined
-      }
-      
-      return fileWithPreview
-    })
+    const newFiles: FileWithPreview[] = acceptedFiles.map(file => ({
+      file: file,
+      preview: URL.createObjectURL(file),
+      id: Math.random().toString(36).substr(2, 9),
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      status: 'pending',
+      progress: 0
+    }))
     
     setFiles(prev => [...prev, ...newFiles])
     setError('')
@@ -244,7 +275,7 @@ export default function BatchPage() {
       'image/*': ['.png', '.jpg', '.jpeg', '.gif', '.webp']
     },
     maxFiles: 50,
-    maxSize: 10 * 1024 * 1024, // 10MB per file
+    maxSize: 10 * 1024 * 1024,
   })
 
   const removeFile = (id: string) => {
@@ -291,39 +322,23 @@ export default function BatchPage() {
     setActiveTab('progress')
 
     try {
-      // Create FormData with all files for batch upload
       const formData = new FormData()
       
-      // Append each file - use the original File object
-      files.forEach((fileWrapper, index) => {
-        const fileToUpload = fileWrapper.file
-        
-        // The file property should always be a File object
-        if (fileToUpload instanceof File) {
-          formData.append('files', fileToUpload)
-          console.log(`Adding file ${index}: ${fileToUpload.name}, size: ${fileToUpload.size}, type: ${fileToUpload.type}`)
-        } else {
-          console.error(`File ${index} is not a valid File object:`, fileToUpload)
-          // This shouldn't happen with our new structure
-          throw new Error(`Invalid file at index ${index}`)
+      // Append all files
+      files.forEach(fileWrapper => {
+        if (fileWrapper.file instanceof File) {
+          formData.append('files', fileWrapper.file)
         }
       })
       
-      // Map mode to correct API format that backend expects
-      const modeMapping: Record<ProcessingMode, string> = {
-        'icon': 'icon',
-        'portrait': 'portrait',
-        'object': 'object'
-      }
-      const mappedMode = modeMapping[selectedMode]
-      formData.append('mode', mappedMode)
-      
-      console.log(`Submitting batch with ${files.length} files, mode: ${mappedMode}`)
+      // Always use portrait mode for Runware background removal
+      // The backend will handle both portrait and object segmentation
+      formData.append('mode', 'portrait')
 
-      // Upload all files at once and create batch
+      // Create batch
       const batch = await apiClient.createBatchExtraction(formData)
+      console.log('Batch creation response:', batch)
       
-      // Map the response to match our expected format
       const batchData = {
         id: batch.batch_id,
         status: batch.status,
@@ -342,40 +357,40 @@ export default function BatchPage() {
       setBatchStatus('processing')
       
       // Associate files with job IDs from the batch response
+      // The backend should return jobs array with job_id for each uploaded file
+      console.log('Batch jobs:', batch.jobs)
       if (batch.jobs && batch.jobs.length > 0) {
         setFiles(prevFiles => prevFiles.map((file, index) => {
           const job = batch.jobs[index]
           if (job) {
+            console.log(`Mapping file ${index} to job:`, job)
+            // Use the correct job ID field
+            const jobId = job.job_id || job.jobId || job.id
+            console.log(`File ${file.name} mapped to jobId: ${jobId}`)
             return {
               ...file,
-              jobId: job.job_id || job.jobId,
+              jobId: jobId,
               status: 'processing'
             }
           }
           return file
         }))
+      } else {
+        console.warn('No jobs returned in batch creation response - using temporary IDs')
+        // If no jobs returned, create temporary IDs that will be updated during polling
+        setFiles(prevFiles => prevFiles.map((file, index) => ({
+          ...file,
+          jobId: `temp-${index}`,
+          status: 'processing'
+        })))
       }
 
-      // Start polling for batch status
+      // Start polling
+      console.log('Starting polling for batch:', batch.batch_id)
       setPollingBatchId(batch.batch_id)
 
     } catch (error) {
-      let errorMessage = 'Failed to start batch processing'
-      
-      if (error instanceof Error) {
-        errorMessage = error.message
-      } else if (error?.response?.data?.detail) {
-        errorMessage = error.response.data.detail
-      } else if (error?.response?.data?.message) {
-        errorMessage = error.response.data.message
-      } else if (typeof error === 'string') {
-        errorMessage = error
-      } else if (Array.isArray(error)) {
-        errorMessage = error.map(e => typeof e === 'object' ? JSON.stringify(e) : e).join(', ')
-      } else if (typeof error === 'object') {
-        errorMessage = JSON.stringify(error)
-      }
-      
+      const errorMessage = error instanceof Error ? error.message : 'Failed to start batch processing'
       setError(errorMessage)
       toast.error(errorMessage)
       setBatchStatus('failed')
@@ -383,6 +398,24 @@ export default function BatchPage() {
     }
   }
 
+  const updateFileStatus = (jobId: string, status: 'processing' | 'completed' | 'failed', progress: number, resultUrl?: string, error?: string) => {
+    console.log(`Updating file status - jobId: ${jobId}, status: ${status}, progress: ${progress}`)
+    setFiles(prev => {
+      const updated = prev.map(file => {
+        if (file.jobId === jobId) {
+          console.log(`Found matching file for jobId ${jobId}, updating to status: ${status}`)
+          return { ...file, status, progress, resultUrl, error }
+        }
+        return file
+      })
+      // Check if any file was actually updated
+      const wasUpdated = updated.some((file, index) => file !== prev[index])
+      if (!wasUpdated) {
+        console.warn(`No file found with jobId ${jobId}`)
+      }
+      return updated
+    })
+  }
 
   const updateBatchProgress = (data: {
     completed: number
@@ -397,73 +430,35 @@ export default function BatchPage() {
       completedJobs: data.completed,
       failedJobs: data.failed,
       progress: data.progress,
-      status: data.status === 'completed' ? 'completed' : data.status === 'partial' ? 'partial' : prev.status,
+      status: data.status,
       pointsUsed: data.pointsUsed ?? prev.pointsUsed,
       pointsRefunded: data.pointsRefunded ?? prev.pointsRefunded
     } : null)
-
-    if (data.status === 'completed' || data.status === 'partial') {
-      setBatchStatus(data.status === 'completed' ? 'completed' : 'partial')
-      setIsProcessing(false)
-      toast.success(`Batch processing completed! ${data.completed} successful, ${data.failed} failed`)
-      if (user) {
-        refreshUser()
-        fetchAnalytics()
-      }
-    }
-  }
-
-  const updateFileStatus = (
-    jobId: string, 
-    status: FileWithPreview['status'], 
-    progress: number,
-    resultUrl?: string,
-    error?: string
-  ) => {
-    setFiles(prev => prev.map(file => 
-      file.jobId === jobId 
-        ? { ...file, status, progress, resultUrl, error }
-        : file
-    ))
   }
 
   const downloadAll = async () => {
-    if (!currentBatch) return
-
-    try {
-      const response = await apiClient.downloadBatchResults(currentBatch.id)
-      window.open(response.download_url, '_blank')
-      toast.success(`Downloading ${response.file_count} images`)
-    } catch (_error) {
-      toast.error('Failed to generate download')
+    const completedFiles = files.filter(f => f.status === 'completed' && f.resultUrl)
+    for (const file of completedFiles) {
+      if (file.resultUrl) {
+        const link = document.createElement('a')
+        link.href = file.resultUrl
+        link.download = file.name.replace(/\.[^/.]+$/, '_no_bg.png')
+        link.click()
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
     }
   }
 
   const downloadSelected = async () => {
-    const selectedFiles = files.filter(f => f.resultUrl && selectedResults.has(f.id))
-    
-    for (const file of selectedFiles) {
+    const filesToDownload = files.filter(f => selectedResults.has(f.id) && f.resultUrl)
+    for (const file of filesToDownload) {
       if (file.resultUrl) {
         const link = document.createElement('a')
         link.href = file.resultUrl
-        link.download = `processed_${file.name}`
+        link.download = file.name.replace(/\.[^/.]+$/, '_no_bg.png')
         link.click()
+        await new Promise(resolve => setTimeout(resolve, 100))
       }
-    }
-    
-    toast.success(`Downloading ${selectedFiles.length} images`)
-  }
-
-  const retryFailed = async () => {
-    if (!currentBatch) return
-
-    try {
-      const response = await apiClient.retryFailedJobs(currentBatch.id)
-      toast.success(`Retrying ${response.retried_count} failed images`)
-      connectToProgressStream(currentBatch.id)
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to retry'
-      toast.error(errorMessage)
     }
   }
 
@@ -476,21 +471,34 @@ export default function BatchPage() {
     setIsApplyingBackground(true)
 
     try {
-      const selectedFiles = files.filter(f => f.resultUrl && selectedResults.has(f.id))
+      const filesToProcess = files.filter(f => selectedResults.has(f.id) && f.resultUrl)
       
-      for (const file of selectedFiles) {
+      for (const file of filesToProcess) {
         if (file.resultUrl) {
-          const newUrl = await BackgroundService.applyBackgroundClient(
+          // Handle image background if it's a File object
+          let configToUse = backgroundConfig
+          if (backgroundConfig.type === 'image' && backgroundConfig.backgroundImage instanceof File) {
+            // Convert File to data URL for canvas processing
+            const reader = new FileReader()
+            const dataUrl = await new Promise<string>((resolve) => {
+              reader.onload = (e) => resolve(e.target?.result as string)
+              reader.readAsDataURL(backgroundConfig.backgroundImage as File)
+            })
+            configToUse = { ...backgroundConfig, backgroundImage: dataUrl }
+          }
+          
+          const processedUrl = await BackgroundService.applyBackgroundClient(
             file.resultUrl,
-            backgroundConfig
+            configToUse
           )
           
-          // Update the file with new URL
-          setFiles(prev => prev.map(f => 
-            f.id === file.id 
-              ? { ...f, resultUrl: newUrl }
-              : f
-          ))
+          // Download the processed image
+          const link = document.createElement('a')
+          link.href = processedUrl
+          link.download = file.name.replace(/\.[^/.]+$/, '_with_bg.png')
+          link.click()
+          
+          await new Promise(resolve => setTimeout(resolve, 100))
         }
       }
       
@@ -502,793 +510,550 @@ export default function BatchPage() {
     }
   }
 
-  const toggleResultSelection = (fileId: string) => {
+  const retryFailed = async () => {
+    const failedFiles = files.filter(f => f.status === 'failed')
+    if (failedFiles.length === 0) {
+      toast.info('No failed files to retry')
+      return
+    }
+    
+    // Reset failed files to pending
+    setFiles(prev => prev.map(file => 
+      file.status === 'failed' 
+        ? { ...file, status: 'pending', error: undefined }
+        : file
+    ))
+    
+    // Process again with only failed files
+    const retryFiles = files.filter(f => f.status === 'failed')
+    setFiles(retryFiles)
+    await processBatch()
+  }
+
+  const toggleResultSelection = (id: string) => {
     setSelectedResults(prev => {
       const newSet = new Set(prev)
-      if (newSet.has(fileId)) {
-        newSet.delete(fileId)
+      if (newSet.has(id)) {
+        newSet.delete(id)
       } else {
-        newSet.add(fileId)
+        newSet.add(id)
       }
       return newSet
     })
   }
 
   const selectAll = () => {
-    const completedFiles = files.filter(f => f.status === 'completed')
-    setSelectedResults(new Set(completedFiles.map(f => f.id)))
+    const allIds = files.filter(f => f.status === 'completed').map(f => f.id)
+    setSelectedResults(new Set(allIds))
   }
 
   const deselectAll = () => {
     setSelectedResults(new Set())
   }
 
-  // Sort and filter files
-  const sortedAndFilteredFiles = files
-    .filter(file => {
-      if (filterStatus === 'all') return true
-      if (filterStatus === 'completed') return file.status === 'completed'
-      if (filterStatus === 'failed') return file.status === 'failed'
-      return true
-    })
-    .sort((a, b) => {
-      if (sortBy === 'name') {
-        const aName = a.name || ''
-        const bName = b.name || ''
-        return aName.localeCompare(bName)
-      }
-      if (sortBy === 'status') {
-        const aStatus = a.status || 'pending'
-        const bStatus = b.status || 'pending'
-        return aStatus.localeCompare(bStatus)
-      }
-      if (sortBy === 'time') {
-        return (a.progress || 0) - (b.progress || 0)
-      }
-      return 0
-    })
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50">
-      {/* Enhanced Header */}
-      <header className="bg-white/80 backdrop-blur-lg border-b border-slate-200 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-8">
-              <SmartyCropLogo />
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg">
-                  <Layers className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">
-                    Batch Processing
-                  </h1>
-                  <p className="text-xs text-slate-500">Professional bulk image processing</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-4">
-              {analytics && (
-                <div className="hidden lg:flex items-center gap-6 px-4 py-2 bg-slate-50 rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-green-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Success Rate</p>
-                      <p className="text-sm font-semibold">{analytics.successRate.toFixed(1)}%</p>
-                    </div>
-                  </div>
-                  <div className="w-px h-8 bg-slate-200" />
-                  <div className="flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-blue-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Processed</p>
-                      <p className="text-sm font-semibold">{analytics.totalProcessed}</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-              
-              {user && (
-                <div className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg border border-purple-200">
-                  <PointsIcon className="w-5 h-5 text-purple-600" />
-                  <span className="font-bold text-purple-900">{user.points_balance}</span>
-                  <span className="text-sm text-purple-600">points</span>
-                </div>
-              )}
-              <UserMenu />
-            </div>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      <Navigation />
+      
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        {/* Hero Section */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center mb-12"
+        >
+          <div className="flex items-center justify-center gap-3 mb-4">
+            <SmartyCropLogo size={48} className="text-indigo-600" />
+            <h1 className="text-4xl font-bold text-gray-900">Batch Background Removal</h1>
           </div>
-        </div>
-      </header>
+          <p className="text-xl text-gray-600 mb-6">
+            Remove backgrounds from multiple images at once - AI-powered portrait & object segmentation
+          </p>
+          <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
+            <span className="flex items-center gap-1">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              Process up to 50 images
+            </span>
+            <span className="flex items-center gap-1">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              Perfect edge detection
+            </span>
+            <span className="flex items-center gap-1">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              Apply custom backgrounds
+            </span>
+          </div>
+        </motion.div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Enhanced Mode Selector */}
-        <div className="mb-8">
-          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Settings className="w-5 h-5 text-slate-600" />
-            Processing Mode
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[
-              { id: 'icon' as ProcessingMode, title: 'Icon Extraction', icon: Grid3X3, color: 'from-purple-500 to-purple-600' },
-              { id: 'portrait' as ProcessingMode, title: 'Portrait Cutout', icon: User, color: 'from-blue-500 to-blue-600' },
-              { id: 'object' as ProcessingMode, title: 'Object Removal', icon: Package, color: 'from-green-500 to-green-600' }
-            ].map((mode) => (
-              <motion.button
-                key={mode.id}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setSelectedMode(mode.id)}
-                className={cn(
-                  "relative p-6 rounded-xl border-2 transition-all",
-                  selectedMode === mode.id 
-                    ? "border-transparent bg-gradient-to-br shadow-lg" 
-                    : "border-slate-200 bg-white hover:border-slate-300",
-                  selectedMode === mode.id && mode.color
-                )}
-              >
-                <div className={cn(
-                  "flex items-center gap-3",
-                  selectedMode === mode.id ? "text-white" : "text-slate-700"
-                )}>
-                  <mode.icon className="w-6 h-6" />
-                  <span className="font-semibold">{mode.title}</span>
+        {/* Feature Cards */}
+        <div className="grid lg:grid-cols-3 gap-6 mb-12">
+          {backgroundFeatures.map((feature, idx) => (
+            <motion.div
+              key={idx}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.1 }}
+            >
+              <Card className="p-6 text-center h-full hover:shadow-lg transition-shadow">
+                <div className="inline-flex p-3 bg-indigo-100 rounded-full mb-4">
+                  <feature.icon className="h-6 w-6 text-indigo-600" />
                 </div>
-                {selectedMode === mode.id && (
-                  <motion.div
-                    layoutId="selected-mode"
-                    className="absolute top-2 right-2"
-                  >
-                    <CheckCircle2 className="w-5 h-5 text-white" />
-                  </motion.div>
-                )}
-              </motion.button>
-            ))}
-          </div>
+                <h3 className="font-semibold text-gray-900 mb-2">{feature.title}</h3>
+                <p className="text-sm text-gray-600">{feature.description}</p>
+              </Card>
+            </motion.div>
+          ))}
         </div>
 
-        {/* Main Content Area with Tabs */}
-        <Card className="border-0 shadow-xl bg-white/90 backdrop-blur">
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabValue)} className="w-full">
-            <div className="border-b border-slate-200 px-6 pt-6">
-              <TabsList className="grid w-full max-w-md grid-cols-3 bg-slate-100">
-                <TabsTrigger value="upload" className="data-[state=active]:bg-white">
-                  <Upload className="w-4 h-4 mr-2" />
-                  Upload
-                  {files.length > 0 && (
-                    <Badge variant="secondary" className="ml-2">{files.length}</Badge>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="progress" disabled={!currentBatch}>
-                  <Activity className="w-4 h-4 mr-2" />
-                  Progress
-                  {isProcessing && (
-                    <Loader2 className="w-3 h-3 ml-2 animate-spin" />
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="results" disabled={!currentBatch || currentBatch.completedJobs === 0}>
-                  <CheckCheck className="w-4 h-4 mr-2" />
-                  Results
-                  {currentBatch && currentBatch.completedJobs > 0 && (
-                    <Badge variant="success" className="ml-2">{currentBatch.completedJobs}</Badge>
-                  )}
-                </TabsTrigger>
-              </TabsList>
-            </div>
+        {/* Main Content */}
+        <Card className="p-6">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabValue)}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="upload" className="flex items-center gap-2">
+                <Upload className="h-4 w-4" />
+                Upload
+                {files.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">{files.length}</Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="progress" disabled={!isProcessing && batchStatus === 'idle'}>
+                <Activity className="h-4 w-4 mr-2" />
+                Progress
+              </TabsTrigger>
+              <TabsTrigger value="results" disabled={batchStatus === 'idle'}>
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Results
+              </TabsTrigger>
+            </TabsList>
 
             {/* Upload Tab */}
-            <TabsContent value="upload" className="p-6">
+            <TabsContent value="upload" className="mt-6">
               <div className="space-y-6">
-                {/* Dropzone */}
+                {/* Upload Area */}
                 <div
                   {...getRootProps()}
                   className={cn(
                     "border-2 border-dashed rounded-xl p-12 text-center cursor-pointer transition-all",
-                    isDragActive 
-                      ? "border-purple-500 bg-purple-50" 
-                      : "border-slate-300 hover:border-slate-400 bg-slate-50/50"
+                    isDragActive
+                      ? "border-indigo-500 bg-indigo-50"
+                      : "border-gray-300 hover:border-gray-400"
                   )}
                 >
                   <input {...getInputProps()} />
-                  <Upload className="w-16 h-16 mx-auto mb-4 text-slate-400" />
-                  <p className="text-lg font-medium text-slate-700">
-                    {isDragActive ? 'Drop your images here' : 'Drag & drop images here'}
+                  <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <p className="text-lg font-medium text-gray-700">
+                    {isDragActive ? 'Drop images here' : 'Drag & drop images here'}
                   </p>
-                  <p className="text-sm text-slate-500 mt-2">
-                    or click to browse • Max 50 images • 10MB each
+                  <p className="text-sm text-gray-500 mt-1">
+                    or click to browse - Max 50 images, 10MB each
                   </p>
                 </div>
 
-                {/* Uploaded Files Grid */}
+                {/* File List */}
                 {files.length > 0 && (
                   <div className="space-y-4">
                     <div className="flex justify-between items-center">
-                      <h3 className="font-semibold text-lg flex items-center gap-2">
-                        <FolderOpen className="w-5 h-5" />
-                        Uploaded Files ({files.length})
+                      <h3 className="font-semibold text-gray-900">
+                        {files.length} {files.length === 1 ? 'image' : 'images'} ready
                       </h3>
-                      <div className="flex gap-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={clearAll}
-                        >
-                          <X className="w-4 h-4 mr-1" />
-                          Clear All
-                        </Button>
-                        <Button
-                          onClick={processBatch}
-                          disabled={isProcessing || files.length === 0}
-                          className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
-                        >
-                          {isProcessing ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                              Processing...
-                            </>
-                          ) : (
-                            <>
-                              <Zap className="w-4 h-4 mr-2" />
-                              Process {files.length} Images ({files.length} points)
-                            </>
-                          )}
-                        </Button>
-                      </div>
+                      <Button variant="outline" size="sm" onClick={clearAll}>
+                        Clear All
+                      </Button>
                     </div>
 
-                    {/* Image Thumbnails Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                      {files.map((file) => (
+                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                      {files.map(file => (
                         <motion.div
                           key={file.id}
                           initial={{ opacity: 0, scale: 0.8 }}
                           animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.8 }}
                           className="relative group"
                         >
-                          <div className="aspect-square rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
+                          <div className="aspect-square rounded-lg overflow-hidden bg-gray-100">
                             <Image
                               src={file.preview}
-                              alt={file.name || 'Uploaded image'}
+                              alt={file.name}
                               width={200}
                               height={200}
                               className="w-full h-full object-cover"
                             />
-                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <button
-                                onClick={() => removeFile(file.id)}
-                                className="p-2 bg-red-500 text-white rounded-full hover:bg-red-600"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
                           </div>
-                          <p className="text-xs text-slate-600 mt-1 truncate">{file.name}</p>
-                          {file.status !== 'pending' && (
-                            <div className="absolute top-1 right-1">
-                              {file.status === 'processing' && <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />}
-                              {file.status === 'completed' && <CheckCircle2 className="w-4 h-4 text-green-500" />}
-                              {file.status === 'failed' && <AlertCircle className="w-4 h-4 text-red-500" />}
-                            </div>
-                          )}
+                          <button
+                            onClick={() => removeFile(file.id)}
+                            className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                          <p className="text-xs text-gray-600 mt-1 truncate">{file.name}</p>
                         </motion.div>
                       ))}
                     </div>
+
+                    {/* Process Button */}
+                    <div className="flex justify-center mt-6">
+                      <Button
+                        size="lg"
+                        onClick={processBatch}
+                        disabled={files.length === 0 || isProcessing}
+                        className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700"
+                      >
+                        {isProcessing ? (
+                          <>
+                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="mr-2 h-5 w-5" />
+                            Remove Backgrounds
+                            <span className="ml-2 flex items-center">
+                              {files.length} <PointsIcon className="ml-1 w-4 h-4" />
+                            </span>
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </div>
                 )}
+
+                {/* Info Box */}
+                <div className="p-4 bg-blue-50 rounded-lg">
+                  <div className="flex items-start gap-2">
+                    <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm text-blue-800 font-medium">
+                        Professional Background Removal
+                      </p>
+                      <p className="text-xs text-blue-600 mt-1">
+                        Our AI automatically detects subjects and removes backgrounds with perfect edge detection. 
+                        Ideal for portraits, headshots, product photos, and any object that needs isolation.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
             </TabsContent>
 
             {/* Progress Tab */}
-            <TabsContent value="progress" className="p-6">
-              {currentBatch && (
-                <div className="space-y-6">
-                  {/* Overall Progress */}
-                  <Card className="p-6 bg-gradient-to-br from-slate-50 to-white">
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-lg font-semibold flex items-center gap-2">
-                          <Activity className="w-5 h-5 text-blue-500" />
-                          Batch Progress
-                        </h3>
-                        <p className="text-sm text-slate-500 mt-1">
-                          Processing {currentBatch.totalJobs} images
-                        </p>
-                      </div>
-                      <Badge 
-                        variant={
-                          currentBatch.status === 'completed' ? 'success' :
-                          currentBatch.status === 'processing' ? 'default' :
-                          currentBatch.status === 'partial' ? 'warning' :
-                          'destructive'
-                        }
-                        className="text-sm"
-                      >
-                        {currentBatch.status}
+            <TabsContent value="progress" className="mt-6">
+              <div className="space-y-6">
+                {currentBatch && (
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center">
+                      <h3 className="font-semibold text-gray-900">Processing Batch</h3>
+                      <Badge variant={batchStatus === 'completed' ? 'default' : 'secondary'}>
+                        {batchStatus}
                       </Badge>
                     </div>
 
-                    <Progress 
-                      value={currentBatch.progress} 
-                      className="h-3 mb-4"
-                    />
-
-                    <div className="grid grid-cols-3 gap-4 mt-6">
-                      <div className="text-center p-4 bg-green-50 rounded-lg">
-                        <CheckCircle2 className="w-8 h-8 text-green-500 mx-auto mb-2" />
-                        <p className="text-2xl font-bold text-green-700">{currentBatch.completedJobs}</p>
-                        <p className="text-sm text-green-600">Completed</p>
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm text-gray-600">
+                        <span>Overall Progress</span>
+                        <span>{currentBatch.completedJobs + currentBatch.failedJobs} / {currentBatch.totalJobs}</span>
                       </div>
-                      <div className="text-center p-4 bg-blue-50 rounded-lg">
-                        <Clock className="w-8 h-8 text-blue-500 mx-auto mb-2" />
-                        <p className="text-2xl font-bold text-blue-700">
+                      <Progress value={currentBatch.progress} className="h-2" />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4 text-center">
+                      <Card className="p-4">
+                        <CheckCircle2 className="h-8 w-8 text-green-500 mx-auto mb-2" />
+                        <p className="text-2xl font-bold">{currentBatch.completedJobs}</p>
+                        <p className="text-xs text-gray-600">Completed</p>
+                      </Card>
+                      <Card className="p-4">
+                        <Clock className="h-8 w-8 text-yellow-500 mx-auto mb-2" />
+                        <p className="text-2xl font-bold">
                           {currentBatch.totalJobs - currentBatch.completedJobs - currentBatch.failedJobs}
                         </p>
-                        <p className="text-sm text-blue-600">Processing</p>
-                      </div>
-                      <div className="text-center p-4 bg-red-50 rounded-lg">
-                        <AlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-2" />
-                        <p className="text-2xl font-bold text-red-700">{currentBatch.failedJobs}</p>
-                        <p className="text-sm text-red-600">Failed</p>
-                      </div>
+                        <p className="text-xs text-gray-600">Processing</p>
+                      </Card>
+                      <Card className="p-4">
+                        <AlertCircle className="h-8 w-8 text-red-500 mx-auto mb-2" />
+                        <p className="text-2xl font-bold">{currentBatch.failedJobs}</p>
+                        <p className="text-xs text-gray-600">Failed</p>
+                      </Card>
                     </div>
-                  </Card>
 
-                  {/* Points Usage */}
-                  <Card className="p-6">
-                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                      <PointsIcon className="w-5 h-5 text-purple-600" />
-                      Points Usage
-                    </h3>
-                    <div className="space-y-3">
-                      <div className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
-                        <span className="text-slate-600">Reserved</span>
-                        <span className="font-semibold">{currentBatch.pointsReserved}</span>
-                      </div>
-                      <div className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
-                        <span className="text-slate-600">Used</span>
-                        <span className="font-semibold text-blue-600">{currentBatch.pointsUsed}</span>
-                      </div>
-                      {currentBatch.pointsRefunded > 0 && (
-                        <div className="flex justify-between items-center p-3 bg-green-50 rounded-lg">
-                          <span className="text-green-700">Refunded</span>
-                          <span className="font-semibold text-green-700">{currentBatch.pointsRefunded}</span>
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-
-                  {/* File Progress List */}
-                  <Card className="p-6">
-                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                      <FileImage className="w-5 h-5 text-slate-600" />
-                      File Progress
-                    </h3>
+                    {/* File Progress List */}
                     <div className="space-y-2 max-h-96 overflow-y-auto">
-                      {files.map((file) => (
-                        <div key={file.id} className="flex items-center gap-4 p-3 bg-slate-50 rounded-lg">
-                          <div className="w-12 h-12 rounded overflow-hidden bg-white border border-slate-200">
+                      {files.map(file => (
+                        <div key={file.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                          <div className="w-12 h-12 rounded overflow-hidden bg-gray-200">
                             <Image
                               src={file.preview}
-                              alt={file.name || 'File preview'}
+                              alt={file.name}
                               width={48}
                               height={48}
                               className="w-full h-full object-cover"
                             />
                           </div>
                           <div className="flex-1">
-                            <p className="font-medium text-sm truncate">{file.name}</p>
-                            <div className="flex items-center gap-2 mt-1">
-                              {file.status === 'processing' && (
-                                <>
-                                  <Loader2 className="w-3 h-3 text-blue-500 animate-spin" />
-                                  <span className="text-xs text-blue-600">Processing...</span>
-                                </>
-                              )}
-                              {file.status === 'completed' && (
-                                <>
-                                  <CheckCircle2 className="w-3 h-3 text-green-500" />
-                                  <span className="text-xs text-green-600">Completed</span>
-                                </>
-                              )}
-                              {file.status === 'failed' && (
-                                <>
-                                  <AlertCircle className="w-3 h-3 text-red-500" />
-                                  <span className="text-xs text-red-600">Failed</span>
-                                </>
-                              )}
-                              {file.status === 'pending' && (
-                                <>
-                                  <Clock className="w-3 h-3 text-slate-400" />
-                                  <span className="text-xs text-slate-500">Waiting</span>
-                                </>
-                              )}
-                            </div>
+                            <p className="text-sm font-medium text-gray-900 truncate">{file.name}</p>
+                            <Progress value={file.progress} className="h-1 mt-1" />
                           </div>
-                          {file.status === 'processing' && (
-                            <div className="w-24">
-                              <Progress value={file.progress} className="h-1" />
-                            </div>
-                          )}
+                          <Badge variant={
+                            file.status === 'completed' ? 'default' :
+                            file.status === 'failed' ? 'destructive' :
+                            file.status === 'processing' ? 'secondary' : 'outline'
+                          }>
+                            {file.status}
+                          </Badge>
                         </div>
                       ))}
                     </div>
-                  </Card>
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
             </TabsContent>
 
             {/* Results Tab */}
-            <TabsContent value="results" className="p-6">
-              {currentBatch && currentBatch.completedJobs > 0 && (
-                <div className="space-y-6">
-                  {/* Results Header */}
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <div>
-                      <h3 className="text-lg font-semibold flex items-center gap-2">
-                        <CheckCheck className="w-5 h-5 text-green-500" />
-                        Processing Results
-                      </h3>
-                      <p className="text-sm text-slate-500 mt-1">
-                        {currentBatch.completedJobs} images processed successfully
-                      </p>
-                    </div>
-                    
-                    <div className="flex flex-wrap gap-2">
-                      {/* View Mode Toggle */}
-                      <div className="flex items-center bg-slate-100 rounded-lg p-1">
-                        <button
-                          onClick={() => setViewMode('grid')}
-                          className={cn(
-                            "px-3 py-1.5 rounded text-sm font-medium transition-colors",
-                            viewMode === 'grid' 
-                              ? "bg-white text-slate-900 shadow-sm" 
-                              : "text-slate-600 hover:text-slate-900"
-                          )}
-                        >
-                          <Grid3X3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setViewMode('list')}
-                          className={cn(
-                            "px-3 py-1.5 rounded text-sm font-medium transition-colors",
-                            viewMode === 'list' 
-                              ? "bg-white text-slate-900 shadow-sm" 
-                              : "text-slate-600 hover:text-slate-900"
-                          )}
-                        >
-                          <BarChart3 className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      {/* Sort and Filter */}
-                      <select
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value as 'name' | 'status' | 'date')}
-                        className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg"
-                      >
-                        <option value="name">Sort by Name</option>
-                        <option value="status">Sort by Status</option>
-                        <option value="time">Sort by Time</option>
-                      </select>
-
-                      <select
-                        value={filterStatus}
-                        onChange={(e) => setFilterStatus(e.target.value as 'all' | 'completed' | 'failed')}
-                        className="px-3 py-1.5 text-sm border border-slate-200 rounded-lg"
-                      >
-                        <option value="all">All Files</option>
-                        <option value="completed">Completed Only</option>
-                        <option value="failed">Failed Only</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-wrap gap-3">
+            <TabsContent value="results" className="mt-6">
+              <div className="space-y-6">
+                {/* Action Bar */}
+                <div className="flex flex-wrap justify-between items-center gap-4">
+                  <div className="flex items-center gap-2">
                     <Button
-                      onClick={selectAll}
                       variant="outline"
                       size="sm"
+                      onClick={selectAll}
+                      disabled={files.filter(f => f.status === 'completed').length === 0}
                     >
-                      <CheckCheck className="w-4 h-4 mr-1" />
+                      <CheckCheck className="h-4 w-4 mr-1" />
                       Select All
                     </Button>
                     <Button
-                      onClick={deselectAll}
                       variant="outline"
                       size="sm"
+                      onClick={deselectAll}
                       disabled={selectedResults.size === 0}
                     >
-                      <X className="w-4 h-4 mr-1" />
                       Deselect All
                     </Button>
+                    <Badge variant="secondary">
+                      {selectedResults.size} selected
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center gap-2">
                     <Button
-                      onClick={downloadSelected}
                       variant="outline"
                       size="sm"
+                      onClick={() => setShowBackgroundPanel(!showBackgroundPanel)}
                       disabled={selectedResults.size === 0}
                     >
-                      <Download className="w-4 h-4 mr-1" />
-                      Download Selected ({selectedResults.size})
+                      <Palette className="h-4 w-4 mr-1" />
+                      Apply Background
                     </Button>
                     <Button
-                      onClick={downloadAll}
-                      className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700"
+                      variant="outline"
                       size="sm"
+                      onClick={downloadSelected}
+                      disabled={selectedResults.size === 0}
                     >
-                      <FileDown className="w-4 h-4 mr-1" />
+                      <Download className="h-4 w-4 mr-1" />
+                      Download Selected
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={downloadAll}
+                      disabled={files.filter(f => f.status === 'completed').length === 0}
+                    >
+                      <FileDown className="h-4 w-4 mr-1" />
                       Download All
                     </Button>
-                    {currentBatch.failedJobs > 0 && (
+                    {files.some(f => f.status === 'failed') && (
                       <Button
-                        onClick={retryFailed}
                         variant="outline"
                         size="sm"
-                        className="border-orange-300 text-orange-700 hover:bg-orange-50"
+                        onClick={retryFailed}
                       >
-                        <RefreshCw className="w-4 h-4 mr-1" />
-                        Retry Failed ({currentBatch.failedJobs})
+                        <RefreshCw className="h-4 w-4 mr-1" />
+                        Retry Failed
                       </Button>
                     )}
                   </div>
-
-                  {/* Background Options */}
-                  {selectedResults.size > 0 && (
-                    <Card className="p-4 bg-gradient-to-r from-purple-50 to-blue-50">
-                      <h4 className="font-semibold mb-3 flex items-center gap-2">
-                        <Palette className="w-5 h-5 text-purple-600" />
-                        Apply Background
-                      </h4>
-                      <div className="flex flex-wrap gap-3">
-                        <select
-                          value={backgroundConfig.type}
-                          onChange={(e) => setBackgroundConfig(prev => ({ 
-                            ...prev, 
-                            type: e.target.value as BackgroundConfig['type'] 
-                          }))}
-                          className="px-3 py-2 text-sm border border-purple-200 rounded-lg bg-white"
-                        >
-                          <option value="transparent">Transparent</option>
-                          <option value="color">Solid Color</option>
-                          <option value="gradient">Gradient</option>
-                          <option value="pattern">Pattern</option>
-                        </select>
-
-                        {backgroundConfig.type === 'color' && (
-                          <input
-                            type="color"
-                            value={backgroundConfig.value || '#FFFFFF'}
-                            onChange={(e) => setBackgroundConfig(prev => ({ 
-                              ...prev, 
-                              value: e.target.value 
-                            }))}
-                            className="h-9 rounded border border-purple-200"
-                          />
-                        )}
-
-                        {backgroundConfig.type === 'gradient' && (
-                          <>
-                            <input
-                              type="color"
-                              value={backgroundConfig.gradientStart || '#FF0000'}
-                              onChange={(e) => setBackgroundConfig(prev => ({ 
-                                ...prev, 
-                                gradientStart: e.target.value 
-                              }))}
-                              className="h-9 rounded border border-purple-200"
-                            />
-                            <input
-                              type="color"
-                              value={backgroundConfig.gradientEnd || '#0000FF'}
-                              onChange={(e) => setBackgroundConfig(prev => ({ 
-                                ...prev, 
-                                gradientEnd: e.target.value 
-                              }))}
-                              className="h-9 rounded border border-purple-200"
-                            />
-                          </>
-                        )}
-
-                        <Button
-                          onClick={applyBackgroundToSelected}
-                          disabled={isApplyingBackground}
-                          size="sm"
-                          className="bg-gradient-to-r from-purple-600 to-blue-600"
-                        >
-                          {isApplyingBackground ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-                              Applying...
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles className="w-4 h-4 mr-1" />
-                              Apply to Selected
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </Card>
-                  )}
-
-                  {/* Results Grid/List */}
-                  <div className={cn(
-                    viewMode === 'grid' 
-                      ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
-                      : "space-y-3"
-                  )}>
-                    {sortedAndFilteredFiles
-                      .filter(file => file.status === 'completed' || file.status === 'failed')
-                      .map((file) => (
-                        <motion.div
-                          key={file.id}
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className={cn(
-                            "relative group",
-                            viewMode === 'list' && "flex items-center gap-4 p-4 bg-white rounded-lg border border-slate-200"
-                          )}
-                        >
-                          {viewMode === 'grid' ? (
-                            <>
-                              <div className="aspect-square rounded-lg overflow-hidden bg-slate-100 border-2 border-slate-200 hover:border-purple-400 transition-colors">
-                                {file.resultUrl ? (
-                                  <AuthenticatedImage
-                                    src={file.resultUrl}
-                                    alt={file.name || 'Processed image'}
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center">
-                                    <AlertCircle className="w-8 h-8 text-red-400" />
-                                  </div>
-                                )}
-                                
-                                {/* Overlay Actions */}
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <div className="absolute bottom-0 left-0 right-0 p-3 flex justify-between items-end">
-                                    <button
-                                      onClick={() => toggleResultSelection(file.id)}
-                                      className={cn(
-                                        "p-2 rounded-lg transition-colors",
-                                        selectedResults.has(file.id)
-                                          ? "bg-purple-500 text-white"
-                                          : "bg-white/90 text-slate-700 hover:bg-white"
-                                      )}
-                                    >
-                                      <CheckCircle2 className="w-4 h-4" />
-                                    </button>
-                                    {file.resultUrl && (
-                                      <div className="flex gap-2">
-                                        <a
-                                          href={file.resultUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="p-2 bg-white/90 text-slate-700 rounded-lg hover:bg-white"
-                                        >
-                                          <Eye className="w-4 h-4" />
-                                        </a>
-                                        <a
-                                          href={file.resultUrl}
-                                          download={`processed_${file.name}`}
-                                          className="p-2 bg-white/90 text-slate-700 rounded-lg hover:bg-white"
-                                        >
-                                          <Download className="w-4 h-4" />
-                                        </a>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                              <p className="text-xs text-slate-600 mt-2 truncate">{file.name}</p>
-                            </>
-                          ) : (
-                            <>
-                              <input
-                                type="checkbox"
-                                checked={selectedResults.has(file.id)}
-                                onChange={() => toggleResultSelection(file.id)}
-                                className="rounded border-slate-300"
-                              />
-                              <div className="w-16 h-16 rounded overflow-hidden bg-slate-100 border border-slate-200">
-                                {file.resultUrl ? (
-                                  <Image
-                                    src={file.resultUrl}
-                                    alt={file.name || 'Result thumbnail'}
-                                    width={64}
-                                    height={64}
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center">
-                                    <AlertCircle className="w-6 h-6 text-red-400" />
-                                  </div>
-                                )}
-                              </div>
-                              <div className="flex-1">
-                                <p className="font-medium text-sm">{file.name}</p>
-                                <p className="text-xs text-slate-500">
-                                  {file.status === 'completed' ? 'Processed successfully' : 'Processing failed'}
-                                </p>
-                              </div>
-                              {file.status === 'completed' ? (
-                                <CheckCircle2 className="w-5 h-5 text-green-500" />
-                              ) : (
-                                <AlertCircle className="w-5 h-5 text-red-500" />
-                              )}
-                              {file.resultUrl && (
-                                <div className="flex gap-2">
-                                  <a
-                                    href={file.resultUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="p-2 hover:bg-slate-100 rounded-lg"
-                                  >
-                                    <Eye className="w-4 h-4" />
-                                  </a>
-                                  <a
-                                    href={file.resultUrl}
-                                    download={`processed_${file.name}`}
-                                    className="p-2 hover:bg-slate-100 rounded-lg"
-                                  >
-                                    <Download className="w-4 h-4" />
-                                  </a>
-                                </div>
-                              )}
-                            </>
-                          )}
-                        </motion.div>
-                      ))}
-                  </div>
                 </div>
-              )}
+
+                {/* Background Panel */}
+                {showBackgroundPanel && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                  >
+                    <BackgroundSelector
+                      backgroundConfig={backgroundConfig}
+                      setBackgroundConfig={setBackgroundConfig}
+                      onApply={applyBackgroundToSelected}
+                      isApplying={isApplyingBackground}
+                      selectedCount={selectedResults.size}
+                      selectedFiles={files.filter(f => selectedResults.has(f.id) && f.status === 'completed')}
+                    />
+                  </motion.div>
+                )}
+
+                {/* Results Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                  {files.map(file => (
+                    <motion.div
+                      key={file.id}
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className={cn(
+                        "relative group cursor-pointer rounded-lg overflow-hidden",
+                        selectedResults.has(file.id) && "ring-2 ring-indigo-500"
+                      )}
+                      onClick={() => file.status === 'completed' && toggleResultSelection(file.id)}
+                    >
+                      <div className="aspect-square bg-gray-100">
+                        {file.status === 'completed' && file.resultUrl ? (
+                          <AuthenticatedImage
+                            src={file.resultUrl}
+                            alt={file.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            {file.status === 'processing' ? (
+                              <Loader2 className="h-8 w-8 text-gray-400 animate-spin" />
+                            ) : file.status === 'failed' ? (
+                              <AlertCircle className="h-8 w-8 text-red-400" />
+                            ) : (
+                              <ImageIcon className="h-8 w-8 text-gray-400" />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* Selection Overlay */}
+                      {file.status === 'completed' && (
+                        <div className={cn(
+                          "absolute inset-0 bg-indigo-600 bg-opacity-20 opacity-0 transition-opacity",
+                          selectedResults.has(file.id) && "opacity-100"
+                        )}>
+                          <CheckCircle2 className="absolute top-2 right-2 h-6 w-6 text-white" />
+                        </div>
+                      )}
+                      
+                      {/* Status Badge */}
+                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-2">
+                        <p className="text-xs text-white truncate">{file.name}</p>
+                        <Badge 
+                          variant={
+                            file.status === 'completed' ? 'default' :
+                            file.status === 'failed' ? 'destructive' :
+                            'secondary'
+                          }
+                          className="mt-1 text-xs"
+                        >
+                          {file.status}
+                        </Badge>
+                      </div>
+                      
+                      {/* Quick Actions */}
+                      {file.status === 'completed' && file.resultUrl && (
+                        <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="h-8 w-8 p-0"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (file.resultUrl) {
+                                const link = document.createElement('a')
+                                link.href = file.resultUrl
+                                link.download = file.name.replace(/\.[^/.]+$/, '_no_bg.png')
+                                link.click()
+                              }
+                            }}
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </motion.div>
+                  ))}
+                </div>
+
+                {/* Summary Stats */}
+                {currentBatch && (
+                  <Card className="p-6 bg-gradient-to-br from-indigo-50 to-purple-50">
+                    <h3 className="font-semibold text-gray-900 mb-4">Batch Summary</h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div>
+                        <p className="text-sm text-gray-600">Total Images</p>
+                        <p className="text-2xl font-bold text-gray-900">{currentBatch.totalJobs}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-600">Success Rate</p>
+                        <p className="text-2xl font-bold text-green-600">
+                          {currentBatch.totalJobs > 0 
+                            ? Math.round((currentBatch.completedJobs / currentBatch.totalJobs) * 100)
+                            : 0}%
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-600">Points Used</p>
+                        <p className="text-2xl font-bold text-indigo-600">{currentBatch.pointsUsed}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-600">Points Refunded</p>
+                        <p className="text-2xl font-bold text-purple-600">{currentBatch.pointsRefunded}</p>
+                      </div>
+                    </div>
+                  </Card>
+                )}
+              </div>
             </TabsContent>
           </Tabs>
         </Card>
 
-        {/* Error Display */}
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3"
-          >
-            <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-red-800">Processing Error</p>
-              <div className="text-sm text-red-600 mt-1">
-                {(() => {
-                  // Parse and display error properly
-                  try {
-                    const parsed = JSON.parse(error)
-                    if (Array.isArray(parsed)) {
-                      return (
-                        <ul className="list-disc list-inside">
-                          {parsed.map((item, idx) => (
-                            <li key={idx}>{typeof item === 'object' ? JSON.stringify(item) : item}</li>
-                          ))}
-                        </ul>
-                      )
-                    }
-                    return typeof parsed === 'object' ? JSON.stringify(parsed, null, 2) : error
-                  } catch {
-                    return error
-                  }
-                })()}
+        {/* SEO Content Section */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5 }}
+          className="mt-16"
+        >
+          <Card className="p-8 bg-gradient-to-br from-indigo-50 to-purple-50">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Professional Batch Background Removal</h2>
+            <div className="space-y-4 text-gray-700">
+              <p>
+                Remove backgrounds from multiple images simultaneously with our advanced AI background removal tool. 
+                Perfect for e-commerce product photos, portrait photography, and bulk image processing workflows.
+              </p>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <h3 className="font-semibold mb-2">Key Features:</h3>
+                  <ul className="space-y-1 text-sm">
+                    <li>• Batch process up to 50 images at once</li>
+                    <li>• AI-powered portrait background removal</li>
+                    <li>• Object segmentation with clipping path quality</li>
+                    <li>• Apply custom backgrounds instantly</li>
+                    <li>• Transparent PNG export with alpha channel</li>
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="font-semibold mb-2">Perfect For:</h3>
+                  <ul className="space-y-1 text-sm">
+                    <li>• E-commerce product photography</li>
+                    <li>• Professional headshots and portraits</li>
+                    <li>• Social media content creation</li>
+                    <li>• Graphic design workflows</li>
+                    <li>• Bulk image editing tasks</li>
+                  </ul>
+                </div>
               </div>
+              <p className="text-sm mt-4">
+                Our intelligent AI automatically detects subjects, whether they&apos;re people, products, or objects, 
+                and removes backgrounds with perfect edge detection. No manual selection needed - just upload and let our AI do the work.
+              </p>
             </div>
-            <button
-              onClick={() => setError('')}
-              className="text-red-500 hover:text-red-700"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </motion.div>
-        )}
+          </Card>
+        </motion.div>
       </div>
+
+      <Footer />
     </div>
   )
 }

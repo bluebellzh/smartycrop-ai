@@ -1,60 +1,42 @@
 'use client'
 
 import { useState, useCallback, useEffect } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Upload, Grid3X3, User, Package, ArrowLeft, Info, Sparkles } from 'lucide-react'
+import { Upload, Grid3X3, Info, CheckCircle, Zap, Shield } from 'lucide-react'
 import { PointsIcon } from '@/components/ui/points-icon'
 import { useDropzone } from 'react-dropzone'
 import { apiClient } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
-import { UserMenu } from '@/components/shared/UserMenu'
 import { SmartyCropLogo } from '@/components/shared/SmartyCropLogo'
+import { Navigation } from '@/components/marketing/Navigation'
+import { Footer } from '@/components/marketing/Footer'
 
-type ProcessingMode = 'icon' | 'portrait' | 'object'
-
-interface ModeOption {
-  id: ProcessingMode
-  title: string
-  description: string
-  icon: React.ComponentType<{ className?: string }>
-  features: string[]
-}
-
-const modeOptions: ModeOption[] = [
+// Icon extraction only - no mode selection needed
+const iconFeatures = [
   {
-    id: 'icon',
-    title: 'Icon Background Removal',
-    description: 'Remove backgrounds from icons, logos, app icons. Create transparent PNGs for favicons and UI elements',
     icon: Grid3X3,
-    features: ['Logo background removal', 'App icon transparency', 'Favicon PNG export', 'Bulk icon processing']
+    title: 'Multiple Icon Extraction',
+    description: 'Extract up to 100 icons from a single image'
   },
   {
-    id: 'portrait',
-    title: 'Portrait Background Remover',
-    description: 'Remove backgrounds from headshots, profile pictures. Perfect hair cutout with edge refinement',
-    icon: User,
-    features: ['Hair edge detection', 'Profile picture transparent', 'Headshot background removal', 'Avatar cutout']
+    icon: Zap,
+    title: 'Instant Processing',
+    description: 'AI-powered icon detection in seconds'
   },
   {
-    id: 'object',
-    title: 'Object Background Removal',
-    description: 'Extract products, objects from any background. AI-powered segmentation with clipping path quality',
-    icon: Package,
-    features: ['Product cutout', 'E-commerce ready', 'Alpha channel preservation', 'Deep etching']
+    icon: Shield,
+    title: 'Perfect Transparency',
+    description: 'Clean PNG export with alpha channel'
   }
 ]
 
 export default function ExtractPage() {
   const router = useRouter()
-  const searchParams = useSearchParams()
   const { user } = useAuth()
-  const initialMode = (searchParams.get('mode') as ProcessingMode) || 'icon'
-  
-  const [selectedMode, setSelectedMode] = useState<ProcessingMode>(initialMode)
   const [uploadedFile, setUploadedFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string>('')
   const [isProcessing, setIsProcessing] = useState(false)
@@ -108,50 +90,21 @@ export default function ExtractPage() {
     setError('')
 
     try {
-      const formData = new FormData()
-      formData.append('file', uploadedFile)
-      
-      // Map mode to correct API format that backend expects
-      const modeMapping: Record<ProcessingMode, string> = {
-        'icon': 'icon',
-        'portrait': 'portrait_removal', 
-        'object': 'object_segmentation'
+      // Store job data for grid configuration
+      const jobData = {
+        mode: 'icon',
+        previewUrl,
+        uploadedFileName: uploadedFile.name
       }
-      formData.append('mode', modeMapping[selectedMode])
+      sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
       
-      // For icon mode, don't create job yet - wait for grid configuration
-      if (selectedMode === 'icon') {
-        // Store minimal job data - the actual file will be passed via URL state
-        const jobData = {
-          mode: selectedMode,
-          previewUrl,
-          uploadedFileName: uploadedFile.name
-        }
-        sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
-        
-        // Store the file in a global variable that can be accessed from the step page
-        if (typeof window !== 'undefined') {
-          (window as typeof window & { __uploadedFile?: File }).__uploadedFile = uploadedFile
-        }
-        
-        // Navigate to grid configuration
-        router.push(`/extract/${selectedMode}/grid`)
-      } else {
-        // For other modes, create job immediately
-        const response = await apiClient.createExtraction(formData)
-        
-        // Store job data in session storage
-        const jobData = {
-          jobId: response.job_id,
-          mode: selectedMode,
-          previewUrl,
-          uploadedFile: uploadedFile.name // Store filename for reference
-        }
-        sessionStorage.setItem('smartcrop_job_data', JSON.stringify(jobData))
-        
-        // Navigate to processing
-        router.push(`/extract/${selectedMode}/processing`)
+      // Store the file in a global variable that can be accessed from the grid page
+      if (typeof window !== 'undefined') {
+        (window as typeof window & { __uploadedFile?: File }).__uploadedFile = uploadedFile
       }
+      
+      // Navigate to grid configuration for icon extraction
+      router.push('/extract/icon/grid')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start processing')
       setIsProcessing(false)
@@ -159,120 +112,67 @@ export default function ExtractPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-4">
-      {/* Fixed Top Right Avatar */}
-      <div className="fixed top-6 right-6 z-50">
-        <UserMenu />
-      </div>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+      <Navigation />
       
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
+      <div className="max-w-6xl mx-auto px-4 py-8 pt-24">
+        {/* Hero Section */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="text-center mb-12"
         >
-          <Button
-            variant="ghost"
-            onClick={() => router.push('/')}
-            className="mb-4"
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Home
-          </Button>
-          
-          <div className="flex items-center">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <SmartyCropLogo size={32} />
-                <h1 className="text-3xl font-bold text-gray-900">AI Background Remover</h1>
-              </div>
-              <p className="text-gray-600">Remove backgrounds instantly - One-click transparent PNG maker with automatic edge refinement</p>
-            </div>
+          <div className="flex items-center justify-center gap-3 mb-4">
+            <SmartyCropLogo size={48} className="text-indigo-600" />
+            <h1 className="text-4xl font-bold text-gray-900">Icon Extractor</h1>
+          </div>
+          <p className="text-xl text-gray-600 mb-6">
+            Extract Multiple Icons from Any Image - AI-Powered Icon Detection & Transparent PNG Export
+          </p>
+          <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
+            <span className="flex items-center gap-1">
+              <CheckCircle className="h-4 w-4 text-green-500" />
+              Extract up to 100 icons
+            </span>
+            <span className="flex items-center gap-1">
+              <CheckCircle className="h-4 w-4 text-green-500" />
+              Perfect transparency
+            </span>
+            <span className="flex items-center gap-1">
+              <CheckCircle className="h-4 w-4 text-green-500" />
+              Batch download
+            </span>
           </div>
         </motion.div>
 
-        <div className="grid lg:grid-cols-2 gap-8">
-          {/* Left Column - Mode Selection */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-          >
-            <h2 className="text-xl font-semibold mb-4">1. Choose Background Removal Type</h2>
-            <div className="space-y-4">
-              {modeOptions.map((mode) => (
-                <motion.div
-                  key={mode.id}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  <Card
-                    className={`p-4 cursor-pointer transition-all duration-200 ${
-                      selectedMode === mode.id
-                        ? 'border-indigo-500 shadow-lg bg-indigo-50/50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                    onClick={() => setSelectedMode(mode.id)}
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className={`p-2 rounded-lg ${
-                        selectedMode === mode.id
-                          ? 'bg-gradient-to-r from-indigo-500 to-purple-500'
-                          : 'bg-gray-100'
-                      }`}>
-                        <mode.icon className={`h-5 w-5 ${
-                          selectedMode === mode.id ? 'text-white' : 'text-gray-600'
-                        }`} />
-                      </div>
-                      
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-gray-900 mb-1">
-                          {mode.title}
-                        </h3>
-                        <p className="text-sm text-gray-600 mb-2">
-                          {mode.description}
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {mode.features.map((feature, idx) => (
-                            <span
-                              key={idx}
-                              className="text-xs px-2 py-1 bg-gray-100 rounded-full text-gray-600"
-                            >
-                              {feature}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
+        <div className="grid lg:grid-cols-3 gap-8 mb-12">
+          {/* Feature Cards */}
+          {iconFeatures.map((feature, idx) => (
+            <motion.div
+              key={idx}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.1 }}
+            >
+              <Card className="p-6 text-center h-full">
+                <div className="inline-flex p-3 bg-indigo-100 rounded-full mb-4">
+                  <feature.icon className="h-6 w-6 text-indigo-600" />
+                </div>
+                <h3 className="font-semibold text-gray-900 mb-2">{feature.title}</h3>
+                <p className="text-sm text-gray-600">{feature.description}</p>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
 
-                      {/* Selection indicator */}
-                      <div className={`w-5 h-5 rounded-full border-2 transition-all ${
-                        selectedMode === mode.id
-                          ? 'border-indigo-500 bg-indigo-500'
-                          : 'border-gray-300'
-                      }`}>
-                        {selectedMode === mode.id && (
-                          <motion.div
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            className="w-full h-full rounded-full bg-white scale-50"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Right Column - Image Upload */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            <h2 className="text-xl font-semibold mb-4">2. Upload Image to Remove Background</h2>
+        {/* Main Upload Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="max-w-2xl mx-auto"
+        >
+          <h2 className="text-2xl font-semibold text-center mb-6">Upload Image to Extract Icons</h2>
             
             <Card className="p-6">
               <div
@@ -353,8 +253,8 @@ export default function ExtractPage() {
                     </>
                   ) : (
                     <>
-                      <Sparkles className="mr-2 h-5 w-5" />
-                      Start {modeOptions.find(m => m.id === selectedMode)?.title}
+                      <Grid3X3 className="mr-2 h-5 w-5" />
+                      Configure Icon Grid
                       <span className="ml-2 flex items-center">
                         1<PointsIcon className="ml-1 w-4 h-4" />
                       </span>
@@ -365,14 +265,18 @@ export default function ExtractPage() {
 
               {/* Info Box */}
               <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-                <p className="text-sm text-blue-800">
-                  <strong>Selected Mode:</strong> {modeOptions.find(m => m.id === selectedMode)?.title}
-                </p>
-                <p className="text-xs text-blue-600 mt-1">
-                  {selectedMode === 'icon' && 'Icon transparent background - Logo PNG extraction with alpha channel preservation'}
-                  {selectedMode === 'portrait' && 'Portrait cutout with hair edge detection - Professional headshot background removal'}
-                  {selectedMode === 'object' && 'AI background removal with image segmentation - Clipping path quality for e-commerce'}
-                </p>
+                <div className="flex items-start gap-2">
+                  <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm text-blue-800 font-medium">
+                      AI-Powered Icon Extraction
+                    </p>
+                    <p className="text-xs text-blue-600 mt-1">
+                      Our AI automatically detects and extracts multiple icons, logos, and symbols from your image. 
+                      Perfect for extracting app icons, UI elements, favicons, and brand logos with transparent backgrounds.
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {/* Terms and Privacy Notice */}
@@ -428,8 +332,47 @@ export default function ExtractPage() {
               )}
             </Card>
           </motion.div>
-        </div>
+
+        {/* SEO Content Section */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5 }}
+          className="mt-16 max-w-4xl mx-auto"
+        >
+          <Card className="p-8 bg-gradient-to-br from-indigo-50 to-purple-50">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Professional Icon Extraction Tool</h2>
+            <div className="space-y-4 text-gray-700">
+              <p>
+                Extract icons, logos, and symbols from screenshots, mockups, or any image with our advanced AI icon extractor. 
+                Perfect for designers, developers, and content creators who need to quickly extract multiple icons with transparent backgrounds.
+              </p>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <h3 className="font-semibold mb-2">Use Cases:</h3>
+                  <ul className="space-y-1 text-sm">
+                    <li>• Extract app icons from screenshots</li>
+                    <li>• Separate UI elements from mockups</li>
+                    <li>• Extract logos from brand sheets</li>
+                    <li>• Create icon libraries from images</li>
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="font-semibold mb-2">Features:</h3>
+                  <ul className="space-y-1 text-sm">
+                    <li>• Batch icon extraction</li>
+                    <li>• Transparent PNG export</li>
+                    <li>• Multiple size options</li>
+                    <li>• Automatic edge detection</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
       </div>
+      
+      <Footer />
     </div>
   )
 }

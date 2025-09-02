@@ -430,7 +430,7 @@ export class APIClient {
       if (error instanceof TypeError && error.message === 'Failed to fetch') {
         // This could be CORS or actual network failure
         // Create a more specific error
-        const netError = new Error('Unable to connect to server') as any
+        const netError = new Error('Unable to connect to server') as Error & { isNetworkError?: boolean }
         netError.isNetworkError = true
         throw netError
       }
@@ -508,11 +508,11 @@ export class APIClient {
       }
       
       // Default error for other status codes
-      const error = new Error(errorDetail || `HTTP error! status: ${response.status}`) as Error & { status?: number; detail?: any }
+      const error = new Error(errorDetail || `HTTP error! status: ${response.status}`) as Error & { status?: number; detail?: string }
       error.status = response.status
       // Store the error detail for better debugging
       if (errorDetail) {
-        (error as any).detail = errorDetail
+        error.detail = errorDetail
       }
       throw error
     }
@@ -1326,7 +1326,7 @@ export class APIClient {
         const errorData = await response.json()
         if (errorData.detail) {
           if (Array.isArray(errorData.detail)) {
-            errorDetail = errorData.detail.map((e: any) => e.msg || e.message || JSON.stringify(e)).join(', ')
+            errorDetail = errorData.detail.map((e: { msg?: string; message?: string }) => e.msg || e.message || JSON.stringify(e)).join(', ')
           } else {
             errorDetail = errorData.detail
           }
@@ -1432,7 +1432,7 @@ export class APIClient {
         pointsSpent: data.summary?.total_points_spent || 0,
         recentBatches: data.trends || []
       }
-    } catch (error) {
+    } catch (_error) {
       // Return default values if the endpoint fails
       return {
         totalProcessed: 0,

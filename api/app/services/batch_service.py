@@ -416,6 +416,8 @@ class BatchService:
         completed = sum(1 for item in batch.items if item.status == "completed")
         failed = sum(1 for item in batch.items if item.status == "failed")
         processing = sum(1 for item in batch.items if item.status == "processing")
+        queued = sum(1 for item in batch.items if item.status == "queued")
+        pending = sum(1 for item in batch.items if item.status == "pending")
         
         # Build job statuses
         job_statuses = []
@@ -444,8 +446,12 @@ class BatchService:
             overall_status = JobStatus.COMPLETED.value
         elif failed == batch.total_jobs:
             overall_status = JobStatus.FAILED.value
-        elif processing > 0 or completed > 0:
+        elif processing > 0 or queued > 0 or completed > 0:
+            # If any jobs are processing, queued, or some are completed, batch is processing
             overall_status = JobStatus.PROCESSING.value
+        elif pending > 0:
+            # If all jobs are still pending, batch is pending
+            overall_status = JobStatus.PENDING.value
         else:
             # Convert batch.status to string if it's an enum
             overall_status = batch.status.value if hasattr(batch.status, 'value') else str(batch.status)

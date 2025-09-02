@@ -10,6 +10,7 @@ from celery import Task
 import traceback
 from datetime import datetime
 
+from sqlalchemy import select, and_
 from worker.celery_app import celery_app
 from app.models.database import BatchJob, BatchJobItem, ExtractionJob, User
 from app.models.schemas import JobStatus
@@ -377,7 +378,7 @@ async def _process_batch_optimized_async(batch_id: str, mode: str) -> Dict[str, 
                     # Refund unused points for failed items
                     points_to_refund = batch_job.points_reserved - batch_job.points_used
                     if points_to_refund > 0:
-                        from app.models.database import User, PointsTransaction
+                        from app.models.database import PointsTransaction
                         user_result = await db.execute(
                             select(User).where(User.id == batch_job.user_id)
                         )

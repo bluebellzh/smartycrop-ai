@@ -2,40 +2,47 @@ import { Suspense } from 'react'
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'AI Background Remover - Remove Background from Images | SmartyCrop',
-  description: 'Remove backgrounds instantly with AI. One-click background removal for icons, portraits, logos. Create transparent PNGs with automatic edge refinement, alpha channel support, and professional cutout quality. Free background eraser tool.',
+  title: 'Icon Extractor - Extract Multiple Icons from Images | SmartyCrop',
+  description: 'Extract icons, logos, and symbols from any image with AI. Batch icon extraction tool for screenshots, mockups, and UI designs. Export multiple transparent PNG icons instantly. Free icon extractor online.',
   keywords: [
     // Primary actions
-    'remove background', 'remove bg', 'transparent background', 'delete background',
-    'erase background', 'cut out', 'cutout', 'extract', 'isolate',
+    'icon extractor', 'extract icons', 'icon extraction', 'extract multiple icons',
+    'batch icon extraction', 'icon separator', 'icon finder', 'icon detector',
     
     // Icon-specific
-    'icon transparent', 'icon no background', 'app icon transparency',
-    'logo background removal', 'icon PNG transparent', 'favicon transparent',
+    'extract app icons', 'screenshot icon extractor', 'UI icon extraction',
+    'logo extractor', 'symbol extraction', 'favicon extractor', 'icon grabber',
+    'icon ripper', 'icon picker', 'icon collector', 'icon harvester',
     
-    // Portrait-specific
-    'portrait cutout', 'headshot background', 'profile picture transparent',
-    'person cutout', 'face isolation', 'avatar background removal',
+    // Technical features
+    'multiple icon extraction', 'batch icon export', 'icon grid detection',
+    'automatic icon detection', 'AI icon recognition', 'smart icon extraction',
+    'icon segmentation', 'icon isolation', 'icon separation',
     
-    // Technical terms
-    'alpha channel', 'PNG transparency', 'image masking', 'foreground extraction',
-    'background subtraction', 'clipping path', 'deep etching', 'image segmentation', 'matting',
+    // File formats and outputs
+    'extract icons to PNG', 'transparent icon export', 'icon PNG download',
+    'bulk icon download', 'icon pack creator', 'icon set generator',
     
-    // Tool/method keywords
-    'background eraser', 'magic wand', 'AI background removal', 'automatic background removal',
-    'one-click background removal', 'instant cutout',
+    // Use cases
+    'extract icons from screenshot', 'extract icons from mockup',
+    'extract icons from website', 'extract icons from app',
+    'extract UI elements', 'extract design assets', 'extract graphics',
+    
+    // Tool keywords
+    'online icon extractor', 'free icon extractor', 'icon extraction tool',
+    'icon extraction software', 'icon extraction app', 'web icon extractor',
     
     // Common phrases
-    'make transparent', 'how to remove background', 'get rid of background',
-    'clear background', 'no background', 'without background', 'take away background',
+    'how to extract icons', 'get icons from image', 'pull icons from screenshot',
+    'save icons from image', 'download icons from image', 'copy icons from image',
     
-    // Contextual modifiers
-    'white background removal', 'solid background removal', 'complex background removal',
-    'hair cutout', 'edge refinement', 'smooth edges'
+    // Professional terms
+    'icon asset extraction', 'design asset extractor', 'UI component extraction',
+    'graphic element extraction', 'visual asset extraction', 'icon mining'
   ],
   openGraph: {
-    title: 'AI Background Remover - Instant Transparent PNG Export | SmartyCrop',
-    description: 'Professional background removal tool with AI technology. Remove backgrounds from icons, portraits, and logos instantly. Create transparent PNGs with perfect edges.',
+    title: 'Icon Extractor - Extract Multiple Icons from Any Image | SmartyCrop',
+    description: 'Professional icon extraction tool with AI technology. Extract multiple icons, logos, and UI elements from screenshots and mockups. Batch export transparent PNGs instantly.',
     url: 'https://smartycrop.com/extract',
     siteName: 'SmartyCrop',
     locale: 'en_US',
@@ -45,14 +52,14 @@ export const metadata: Metadata = {
         url: 'https://smartycrop.com/og-extract.jpg',
         width: 1200,
         height: 630,
-        alt: 'SmartyCrop AI Background Remover Tool',
+        alt: 'SmartyCrop Icon Extractor Tool',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AI Background Remover - Remove BG Instantly',
-    description: 'One-click background removal for icons, portraits & logos. Create transparent PNGs with AI.',
+    title: 'Icon Extractor - Extract Icons from Images Instantly',
+    description: 'AI-powered icon extraction from screenshots & mockups. Extract multiple icons with transparent backgrounds.',
     images: ['https://smartycrop.com/og-extract.jpg'],
   },
   alternates: {
