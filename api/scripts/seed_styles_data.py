@@ -119,6 +119,29 @@ async def seed_styles_data():
                     },
                     cost_per_generation=0.0,
                     max_resolution=1024
+                ),
+                AIModel(
+                    id=uuid.uuid4(),
+                    code="google_gemini_flash",
+                    model_id="google:4@1",
+                    name="Google Gemini Flash Image 2.5",
+                    provider="runware",
+                    task_type="imageInference",
+                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait", "professional", "hairstyle"],
+                    is_premium=True,
+                    is_active=True,
+                    default_parameters={
+                        "taskType": "imageInference",
+                        "numberResults": 1,
+                        "outputType": ["dataURI", "URL"],
+                        "outputFormat": "JPEG",
+                        "outputQuality": 85,
+                        "includeCost": True,
+                        "CFGScale": 5.5,
+                        "supportsNegativePrompt": True
+                    },
+                    cost_per_generation=0.0,
+                    max_resolution=2048
                 )
             ]
             
