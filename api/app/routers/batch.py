@@ -30,6 +30,7 @@ async def create_batch_extraction(
     files: List[UploadFile] = File(...),
     mode: str = Form("icon"),
     webhook_url: Optional[str] = Form(None),
+    metadata: Optional[str] = Form(None),
     user=Depends(get_current_user),
     db=Depends(get_db),
     batch_service: BatchService = Depends(get_batch_service),
@@ -95,13 +96,22 @@ async def create_batch_extraction(
                 "size": file.size if hasattr(file, 'size') else 0
             })
         
+        # Parse metadata if provided
+        job_metadata = None
+        if metadata:
+            try:
+                job_metadata = json.loads(metadata)
+            except json.JSONDecodeError:
+                logger.warning(f"Failed to parse metadata: {metadata}")
+        
         # Create batch job
         batch = await batch_service.create_batch(
             db=db,
             user=user,
             files=file_data,
             mode=mode,
-            webhook_url=webhook_url
+            webhook_url=webhook_url,
+            metadata=job_metadata
         )
         
         # Queue all jobs for processing

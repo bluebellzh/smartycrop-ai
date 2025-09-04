@@ -268,7 +268,32 @@ async def _process_batch_optimized_async(batch_id: str, mode: str) -> Dict[str, 
                     redis_client.publish(f"batch:{batch_id}:progress", progress_data)
                 
                 # Process chunk based on mode
-                if mode in ["portrait", "object"]:
+                if mode in ["style", "style_generation", "style_transformation"]:
+                    # Style generation mode (e.g., real estate enhancement)
+                    metadata = batch_job.job_metadata or {}
+                    model_override = metadata.get("model_override", "google:4@1")
+                    positive_prompt = metadata.get("positive_prompt", "")
+                    negative_prompt = metadata.get("negative_prompt", "")
+                    
+                    # Prepare images for style generation
+                    style_images = []
+                    for image_id, image_data in images_to_process:
+                        params = {}
+                        if negative_prompt:
+                            params["negativePrompt"] = negative_prompt
+                        style_images.append((image_id, image_data, model_override, positive_prompt, params))
+                    
+                    logger.info(
+                        f"Processing style generation with model {model_override}",
+                        batch_id=batch_id,
+                        prompt_length=len(positive_prompt)
+                    )
+                    
+                    # Use Runware's style generation API
+                    batch_results = await runware_batch_service.process_style_generation_batch(
+                        style_images
+                    )
+                elif mode in ["portrait", "portrait_removal", "object", "object_segmentation"]:
                     # Use Runware batch background removal
                     batch_results = await runware_batch_service.process_background_removal_batch(
                         images_to_process
@@ -372,7 +397,7 @@ async def _process_batch_optimized_async(batch_id: str, mode: str) -> Dict[str, 
                     batch_job.points_used = 0
                 
                 if processed >= batch_job.total_jobs:
-                    batch_job.status = "completed" if failed == 0 else "partial"
+                    batch_job.status = "completed" if failed == 0 else "failed"
                     batch_job.completed_at = datetime.utcnow()
                     
                     # Refund unused points for failed items
@@ -427,7 +452,7 @@ async def _process_batch_optimized_async(batch_id: str, mode: str) -> Dict[str, 
                 )
             
             # Final status update
-            final_status = "completed" if failed == 0 else "partial" if successful > 0 else "failed"
+            final_status = "completed" if failed == 0 else "failed"
             
             return {
                 "status": final_status,
@@ -721,7 +746,7 @@ async def _process_batch_with_style_async(
                 )
             
             # Final update
-            batch_job.status = "completed" if failed == 0 else "partial"
+            batch_job.status = "completed" if failed == 0 else "failed"
             batch_job.completed_at = datetime.utcnow()
             await db.commit()
             

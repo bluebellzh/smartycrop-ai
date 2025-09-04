@@ -26,6 +26,7 @@ from app.routers import (
     webhooks,
     styles,
     enhancement,
+    realestate,
 )
 from app.core.database import init_db, close_db
 from app.core.redis import init_redis, close_redis
@@ -173,6 +174,9 @@ app.include_router(styles.router, prefix=settings.api_v1_prefix, tags=["styles"]
 
 # Enhancement router for HD generation, upscaling, and restoration
 app.include_router(enhancement.router, tags=["enhancement"])
+
+# Real Estate router for property photo enhancement
+app.include_router(realestate.router, tags=["real-estate"])
 
 # Mount Prometheus metrics
 if settings.prometheus_enabled:

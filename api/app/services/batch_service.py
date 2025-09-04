@@ -130,7 +130,8 @@ class BatchService:
         files: List[Dict[str, Any]],
         mode: str = "icon",
         webhook_url: Optional[str] = None,
-        api_key_id: Optional[str] = None
+        api_key_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None
     ) -> BatchJob:
         """
         Create a new batch job with points validation and reservation
@@ -143,6 +144,17 @@ class BatchService:
             
             if not is_valid:
                 raise InsufficientPointsError(error_msg)
+            
+            # Prepare job metadata - merge provided metadata with defaults
+            job_metadata = {
+                "user_email": user.email,
+                "file_count": len(files),
+                "estimated_completion_time": len(files) * 2  # 2 seconds per image estimate
+            }
+            
+            # Merge provided metadata if any
+            if metadata:
+                job_metadata.update(metadata)
             
             # Create batch job
             batch = BatchJob(
@@ -158,11 +170,8 @@ class BatchService:
                 points_used=0,
                 mode=mode,
                 webhook_url=webhook_url,
-                metadata={
-                    "user_email": user.email,
-                    "file_count": len(files),
-                    "estimated_completion_time": len(files) * 2  # 2 seconds per image estimate
-                }
+                metadata=job_metadata,
+                job_metadata=job_metadata  # Store in job_metadata field as well
             )
             
             db.add(batch)
@@ -293,100 +302,55 @@ class BatchService:
         batch.status = JobStatus.PROCESSING
         batch.processing_started_at = datetime.utcnow()
         
-        # Check if we should use optimized batch processing
-        # Now includes icon mode for batch processing with local AI models
-        use_batch_api = (
-            settings.runware_enable_batch_api and 
-            batch.total_jobs >= settings.runware_min_batch_size
+        # Always use optimized batch processing
+        logger.info(
+            "Using optimized batch processing",
+            batch_id=str(batch.id),
+            mode=batch.mode,
+            total_jobs=batch.total_jobs
         )
         
-        if use_batch_api:
-            # Use optimized batch processing for all modes (icon uses local AI, portrait/object use Runware)
-            logger.info(
-                "Using optimized batch processing",
-                batch_id=str(batch.id),
-                mode=batch.mode,
-                total_jobs=batch.total_jobs
+        if style_config:
+            # Two-phase pipeline with style generation
+            task = celery_app.send_task(
+                "batch.process_with_style",  # Use the actual task name
+                args=[
+                    str(batch.id),
+                    style_config.get("model"),
+                    style_config.get("prompt"),
+                    style_config.get("params", {})
+                ],
+                priority=batch.priority,
+                queue="celery"  # Use the celery queue
             )
-            
-            if style_config:
-                # Two-phase pipeline with style generation
-                task = celery_app.send_task(
-                    "batch.process_with_style",  # Use the actual task name
-                    args=[
-                        str(batch.id),
-                        style_config.get("model"),
-                        style_config.get("prompt"),
-                        style_config.get("params", {})
-                    ],
-                    priority=batch.priority,
-                    queue="celery"  # Use the celery queue
-                )
-            else:
-                # Single-phase batch processing
-                task = celery_app.send_task(
-                    "batch.process_optimized",  # Use the actual task name
-                    args=[str(batch.id), batch.mode],
-                    priority=batch.priority,
-                    queue="celery"  # Use the celery queue
-                )
-            
-            # Update all items as queued
-            for item in batch.items:
-                if not failed_only or item.status == "failed":
-                    item.status = "queued"
-                    item.started_at = datetime.utcnow()
-            
-            await db.commit()
-            
-            logger.info(
-                "Queued optimized batch task",
-                batch_id=str(batch.id),
-                task_id=task.id,
-                use_style=bool(style_config)
-            )
-            
-            return batch.total_jobs
-        
         else:
-            # Fall back to individual processing for small batches
-            items_to_queue = []
-            for item in batch.items:
-                if failed_only and item.status != "failed":
-                    continue
-                if not failed_only and item.status not in ["pending", "failed"]:
-                    continue
-                items_to_queue.append(item)
-            
-            # Queue tasks with priority
-            queued_count = 0
-            for item in items_to_queue:
-                # Queue Celery task
-                task = celery_app.send_task(
-                    "batch.process_item",  # Use the actual task name
-                    args=[str(batch.id), str(item.job_id)],
-                    priority=batch.priority,
-                    queue="celery"  # Use the celery queue which the worker is listening to
-                )
-                
-                # Update item status
+            # Single-phase batch processing
+            task = celery_app.send_task(
+                "batch.process_optimized",  # Use the actual task name
+                args=[str(batch.id), batch.mode],
+                priority=batch.priority,
+                queue="celery"  # Use the celery queue
+            )
+        
+        # Update all items as queued
+        for item in batch.items:
+            if not failed_only or item.status == "failed":
                 item.status = "queued"
                 item.started_at = datetime.utcnow()
-                queued_count += 1
-                
-                logger.info(
-                    "Queued batch item",
-                    batch_id=str(batch.id),
-                    job_id=str(item.job_id),
-                    task_id=task.id
-                )
-            
-            await db.commit()
-            
-            # Update queue metrics
-            await self._update_queue_metrics(db)
-            
-            return queued_count
+        
+        await db.commit()
+        
+        logger.info(
+            "Queued optimized batch task",
+            batch_id=str(batch.id),
+            task_id=task.id,
+            use_style=bool(style_config)
+        )
+        
+        # Update queue metrics
+        await self._update_queue_metrics(db)
+        
+        return batch.total_jobs
 
     async def get_batch_status(
         self, 

@@ -1,12 +1,12 @@
-import React from "react";
+import React, { useId } from "react";
 
 interface PointsIconProps {
   className?: string;
 }
 
 export function PointsIcon({ className = "w-4 h-4" }: PointsIconProps) {
-  // Create a unique ID for each instance to avoid gradient conflicts
-  const gradientId = `points-gradient-${Math.random().toString(36).substr(2, 9)}`;
+  // Use React's useId hook for stable IDs across server/client
+  const gradientId = useId();
   
   return (
     <svg 

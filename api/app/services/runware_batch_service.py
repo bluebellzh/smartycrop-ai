@@ -66,7 +66,8 @@ class RunwareBatchService:
             max_batch_size=self.max_batch_size,
             min_batch_size=self.min_batch_size,
             batch_enabled=self.enable_batch,
-            api_configured=bool(self.api_key)
+            api_configured=bool(self.api_key),
+            http_url=self.http_url
         )
         
     def calculate_optimal_batch_size(
@@ -313,12 +314,12 @@ class RunwareBatchService:
             # Return failure for all items
             return [
                 BatchResult(
-                    task_id=task_mapping[uuid],
+                    task_id=task_id,
                     success=False,
                     error=f"HTTP {e.response.status_code}: {e.response.text}",
                     processing_time=time.time() - start_time
                 )
-                for uuid in task_mapping.values()
+                for task_id in task_mapping.values()
             ]
             
         except Exception as e:
@@ -409,9 +410,12 @@ class RunwareBatchService:
         
         try:
             # Make batch API request
+            api_url = f"{self.http_url}/tasks"
+            logger.info(f"Style generation API request to: {api_url}, tasks: {len(batch_tasks)}")
+            
             async with httpx.AsyncClient(timeout=self.batch_timeout) as client:
                 response = await client.post(
-                    f"{self.http_url}/tasks",
+                    api_url,
                     json=batch_tasks,
                     headers={
                         "Authorization": f"Bearer {self.api_key}",

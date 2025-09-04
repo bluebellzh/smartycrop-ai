@@ -127,7 +127,8 @@ async def seed_styles_data():
                     name="Google Gemini Flash Image 2.5",
                     provider="runware",
                     task_type="imageInference",
-                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait", "professional", "hairstyle"],
+                    supports_styles=["one-line", "watercolor", "oil-painting", "sketch", "anime", "portrait", "professional", "hairstyle", "realestate"],
+                    supports_negative_prompt=True,  # Google's model supports negative prompts
                     is_premium=True,
                     is_active=True,
                     default_parameters={
@@ -321,6 +322,61 @@ async def seed_styles_data():
                             usage_count=0
                         )
                     ]
+                },
+                {
+                    "style": Style(
+                        id=uuid.uuid4(),
+                        code="realestate",
+                        name="Real Estate Enhancement",
+                        description="Professional photo editing for property listings",
+                        gradient="linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)",
+                        icon="🏡",
+                        generation_cost=2,
+                        hd_download_cost=2,
+                        is_active=True,
+                        display_order=5
+                    ),
+                    "templates": [
+                        StyleTemplate(
+                            code="picture-essential",
+                            name="Picture Essential",
+                            description="Professional corrections for MLS listings",
+                            default_model="google_gemini_flash",
+                            default_prompt="professional real estate photography, HDR balanced exposure, clear window views, bright interior, well-lit room, architectural photography, color corrected, neutral white balance, natural colors, bright and inviting, accurate colors, balanced lighting, straight vertical lines, corrected perspective, architectural accuracy, professional composition, no distortion, perfect geometry, bright and airy room, optimized lighting, open shadows, welcoming space, natural light, well-exposed, sharp architectural details, enhanced clarity, professional quality, high resolution, crisp and clear, enhanced sharpness",
+                            negative_prompt="overexposed windows, dark shadows, poor lighting, blown highlights, underexposed areas, yellow tint, orange cast, color cast, unnatural colors, poor white balance, tilted walls, lens distortion, curved lines, fisheye effect, crooked angles, dark corners, harsh shadows, gloomy, poorly lit, blurry, soft focus, low quality, pixelated, unclear, amateur photo, poor quality, bad composition",
+                            preview_image_url="/api/v1/styles/templates/realestate/picture-essential/preview",
+                            thumbnail_image_url="/api/v1/styles/templates/realestate/picture-essential/thumbnail",
+                            is_active=True,
+                            display_order=1,
+                            usage_count=0
+                        ),
+                        StyleTemplate(
+                            code="outdoor-enhancement",
+                            name="Outdoor Enhancement",
+                            description="Perfect for curb appeal and exteriors",
+                            default_model="google_gemini_flash",
+                            default_prompt="professional real estate photography, high quality, well-composed, beautiful blue sky with white clouds, sunny day, perfect weather, attractive exterior, clear blue sky, golden hour lighting, twilight ambiance, warm exterior lights on, luxury evening photography, dramatic dusk sky, sunset glow, evening mood, clean and uncluttered space, professional staging, no personal items, pristine condition, tidy environment, remove distractions, lush green lawn, manicured grass, beautiful landscaping, healthy garden, vibrant plants, perfect yard, green grass",
+                            negative_prompt="amateur photo, poor quality, bad composition, overcast sky, gray clouds, stormy weather, dull sky, cloudy, harsh daylight, midday sun, no atmosphere, flat lighting, clutter, personal belongings, cars in driveway, trash cans, messy, brown grass, dead lawn, bare patches, wilted plants, poor landscaping",
+                            preview_image_url="/api/v1/styles/templates/realestate/outdoor-enhancement/preview",
+                            thumbnail_image_url="/api/v1/styles/templates/realestate/outdoor-enhancement/thumbnail",
+                            is_active=True,
+                            display_order=2,
+                            usage_count=0
+                        ),
+                        StyleTemplate(
+                            code="indoor-enhancement",
+                            name="Indoor Enhancement",
+                            description="Transform empty spaces into homes",
+                            default_model="google_gemini_flash",
+                            default_prompt="professional real estate photography, high quality, well-composed, professionally staged room, modern furniture, tasteful decor, inviting living space, well-designed interior, furnished room, stylish furniture",
+                            negative_prompt="amateur photo, poor quality, bad composition, empty room, no furniture, vacant space, unfurnished",
+                            preview_image_url="/api/v1/styles/templates/realestate/indoor-enhancement/preview",
+                            thumbnail_image_url="/api/v1/styles/templates/realestate/indoor-enhancement/thumbnail",
+                            is_active=True,
+                            display_order=3,
+                            usage_count=0
+                        )
+                    ]
                 }
             ]
             
@@ -337,8 +393,8 @@ async def seed_styles_data():
             # Commit all changes
             await db.commit()
             print("✅ Successfully seeded styles data:")
-            print(f"  - {len(models)} AI models (flux_dev, kontext_dev, kontext_pro, seededit_3)")
-            print(f"  - {len(styles_data)} styles (one-line, watercolor, oil-painting, professional)")
+            print(f"  - {len(models)} AI models (flux_dev, kontext_dev, kontext_pro, seededit_3, google_gemini_flash)")
+            print(f"  - {len(styles_data)} styles (one-line, watercolor, oil-painting, professional, realestate)")
             print(f"  - {sum(len(s['templates']) for s in styles_data)} templates")
             
         except Exception as e:

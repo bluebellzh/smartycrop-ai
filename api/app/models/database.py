@@ -54,6 +54,7 @@ class ExtractionMode(enum.Enum):
     PORTRAIT_REMOVAL = "portrait_removal"
     OBJECT_SEGMENTATION = "object_segmentation"
     STYLE_TRANSFORMATION = "style_transformation"
+    STYLE = "style"  # Simpler alias for style transformation
 
 
 class AuthProvider(enum.Enum):
@@ -766,6 +767,7 @@ class StyleTemplate(Base):
     # Default parameters for this template
     default_model = Column(String(100))
     default_prompt = Column(Text)
+    negative_prompt = Column(Text)  # For negative prompts (e.g., for real estate enhancements)
     default_parameters = Column(JSON)
 
     is_active = Column(Boolean, default=True)
@@ -799,6 +801,7 @@ class AIModel(Base):
     # Model capabilities
     task_type = Column(String(50), default="imageInference")
     supports_styles = Column(JSON)
+    supports_negative_prompt = Column(Boolean, default=False)  # Only Google's Gemini supports this
 
     # Default parameters
     default_parameters = Column(JSON)

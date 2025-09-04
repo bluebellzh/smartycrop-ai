@@ -598,6 +598,33 @@ export class APIClient {
     return this.request<User>('/users/me')
   }
 
+  // Real Estate endpoints
+  async processRealEstateBatch(formData: FormData) {
+    const headers: Record<string, string> = {}
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`
+    }
+
+    const url = this.baseURL ? `${this.baseURL}/realestate/batch` : '/api/v1/realestate/batch'
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+    })
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null)
+      const errorDetail = errorData?.detail || `HTTP error! status: ${response.status}`
+      throw new Error(errorDetail)
+    }
+
+    return await response.json()
+  }
+
+  async getRealEstatePresets() {
+    return await this.request('/realestate/presets')
+  }
+
   // Extraction endpoints
   async createExtraction(formData: FormData) {
     // Don't set Content-Type for FormData - browser will set it with boundary
