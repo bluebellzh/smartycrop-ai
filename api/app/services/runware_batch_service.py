@@ -376,9 +376,19 @@ class RunwareBatchService:
             task_uuid = str(uuid.uuid4())
             task_mapping[task_uuid] = image_id
             
-            # Special handling for SeedEdit model
+            # Build task based on model type
+            task = {
+                "taskType": "imageInference",
+                "taskUUID": task_uuid,
+                "model": model,
+                "positivePrompt": prompt,
+                "includeCost": True,
+                "numberResults": 1,
+            }
+            
+            # Different models have different requirements
             if model == "bytedance:4@1":
-                # Convert RGBA to RGB if needed
+                # SeedEdit model - needs RGB input
                 img = Image.open(io.BytesIO(image_data))
                 if img.mode == "RGBA":
                     background = Image.new("RGB", img.size, (255, 255, 255))
@@ -388,30 +398,71 @@ class RunwareBatchService:
                     output.seek(0)
                     image_data = output.getvalue()
                 
+                task["referenceImages"] = [self._encode_image(image_data)]
+                task["outputType"] = ["dataURI", "URL"]
                 # Remove unsupported parameters
                 filtered_params = {
                     k: v for k, v in params.items()
                     if k not in ["steps", "strength", "width", "height"]
                 }
+            elif model.startswith("google:"):
+                # Google models - image-to-image transformation
+                task["inputImage"] = self._encode_image(image_data)
+                task["outputType"] = ["dataURI"]
+                # Google models may have different parameter requirements
+                filtered_params = {
+                    k: v for k, v in params.items()
+                    if k not in ["referenceImages", "seed", "strength"]
+                }
+            elif model.startswith("civitai:") or model.startswith("runware:"):
+                # Flux and other Civitai models
+                # First, upload the image and get a URL (or use base64)
+                # For now, we'll use seedImage with base64 data URI
+                task["seedImage"] = self._encode_image(image_data)
+                task["outputType"] = ["dataURI", "URL"]
+                task["outputFormat"] = "JPEG"
+                task["outputQuality"] = 85
+                
+                # Add model-specific parameters
+                filtered_params = params
+                # Add common parameters for Flux if not provided
+                if "strength" not in filtered_params:
+                    filtered_params["strength"] = 0.8
+                if "steps" not in filtered_params:
+                    filtered_params["steps"] = 28
+                if "CFGScale" not in filtered_params:
+                    filtered_params["CFGScale"] = 3.5
+                if "scheduler" not in filtered_params:
+                    filtered_params["scheduler"] = "FlowMatchEulerDiscreteScheduler"
+                if "height" not in filtered_params:
+                    filtered_params["height"] = 1024
+                if "width" not in filtered_params:
+                    filtered_params["width"] = 1024
             else:
+                # Default handling for other models
+                task["inputImage"] = self._encode_image(image_data)
+                task["outputType"] = ["dataURI", "URL"]
                 filtered_params = params
             
-            batch_tasks.append({
-                "taskType": "imageInference",
-                "taskUUID": task_uuid,
-                "model": model,
-                "positivePrompt": prompt,
-                "referenceImages": [self._encode_image(image_data)],
-                "includeCost": True,
-                "numberResults": 1,
-                "outputType": ["dataURI", "URL"],
-                **filtered_params,
-            })
+            # Add filtered parameters to task
+            task.update(filtered_params)
+            batch_tasks.append(task)
         
         try:
             # Make batch API request
             api_url = f"{self.http_url}/tasks"
             logger.info(f"Style generation API request to: {api_url}, tasks: {len(batch_tasks)}")
+            
+            # Log the first task for debugging (without the full image data)
+            if batch_tasks:
+                debug_task = batch_tasks[0].copy()
+                if "seedImage" in debug_task:
+                    debug_task["seedImage"] = f"<base64_image_length:{len(debug_task['seedImage'])}>"
+                if "inputImage" in debug_task:
+                    debug_task["inputImage"] = f"<base64_image_length:{len(debug_task['inputImage'])}>"
+                if "referenceImages" in debug_task:
+                    debug_task["referenceImages"] = f"<{len(debug_task['referenceImages'])} images>"
+                logger.info(f"Sample task structure: {debug_task}")
             
             async with httpx.AsyncClient(timeout=self.batch_timeout) as client:
                 response = await client.post(
@@ -498,6 +549,26 @@ class RunwareBatchService:
             
             return results
             
+        except httpx.HTTPStatusError as e:
+            # Try to get error details from response
+            error_detail = str(e)
+            try:
+                error_body = e.response.json()
+                error_detail = f"API Error {e.response.status_code}: {error_body}"
+                logger.error(f"Runware API error response: {error_body}")
+            except:
+                error_detail = f"API Error {e.response.status_code}: {e.response.text[:500]}"
+            
+            logger.error(f"Batch style generation failed: {error_detail}")
+            return [
+                BatchResult(
+                    task_id=image_id,
+                    success=False,
+                    error=error_detail,
+                    processing_time=time.time() - start_time
+                )
+                for image_id, _, _, _, _ in images
+            ]
         except Exception as e:
             logger.error(f"Batch style generation failed: {e}")
             return [

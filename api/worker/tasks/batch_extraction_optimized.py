@@ -271,8 +271,16 @@ async def _process_batch_optimized_async(batch_id: str, mode: str) -> Dict[str, 
                 if mode in ["style", "style_generation", "style_transformation"]:
                     # Style generation mode (e.g., real estate enhancement)
                     metadata = batch_job.job_metadata or {}
-                    model_override = metadata.get("model_override", "google:4@1")
+                    
+                    # Model and prompts must be explicitly provided by the caller
+                    model_override = metadata.get("model_override")
+                    if not model_override:
+                        raise ValueError(f"Style mode requires 'model_override' in metadata for batch {batch_id}")
+                    
                     positive_prompt = metadata.get("positive_prompt", "")
+                    if not positive_prompt:
+                        logger.warning(f"No positive_prompt provided for style generation in batch {batch_id}")
+                    
                     negative_prompt = metadata.get("negative_prompt", "")
                     
                     # Prepare images for style generation
