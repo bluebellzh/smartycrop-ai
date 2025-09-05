@@ -110,10 +110,12 @@ async def get_pricing_config() -> Dict[str, Any]:
             "standard_extraction": pricing_config.extraction_cost_points,
             "style_generation": pricing_config.style_generation_cost_points,
             "style_hd_download": pricing_config.style_hd_download_cost_points,
+            "batch_background_removal": pricing_config.batch_background_removal_cost,
         },
         "style_costs": {
             "one-line": pricing_config.style_one_line_cost,
             "watercolor": pricing_config.style_watercolor_cost,
             "oil-painting": pricing_config.style_oil_painting_cost,
+            "realestate": pricing_config.realestate_enhancement_cost,
         },
     }

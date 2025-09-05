@@ -42,6 +42,12 @@ class PricingConfig(BaseSettings):
     style_one_line_cost: int = Field(2, env="STYLE_ONE_LINE_COST_POINTS")
     style_watercolor_cost: int = Field(2, env="STYLE_WATERCOLOR_COST_POINTS")
     style_oil_painting_cost: int = Field(2, env="STYLE_OIL_PAINTING_COST_POINTS")
+    
+    # Real estate enhancement cost
+    realestate_enhancement_cost: int = Field(2, env="REALESTATE_ENHANCEMENT_COST_POINTS")
+    
+    # Batch processing costs
+    batch_background_removal_cost: int = Field(1, env="BATCH_BACKGROUND_REMOVAL_COST_POINTS")
 
     model_config = {"env_file": ".env", "case_sensitive": False, "extra": "ignore"}
 
@@ -91,6 +97,7 @@ class PricingConfig(BaseSettings):
             "one-line": self.style_one_line_cost,
             "watercolor": self.style_watercolor_cost,
             "oil-painting": self.style_oil_painting_cost,
+            "realestate": self.realestate_enhancement_cost,
         }
         return style_costs.get(style_type, self.style_generation_cost_points)
 
@@ -98,7 +105,7 @@ class PricingConfig(BaseSettings):
         """Get points cost for extraction or style generation"""
         if extraction_type in ["icon", "portrait", "object"]:
             return self.extraction_cost_points
-        elif extraction_type in ["one-line", "watercolor", "oil-painting"]:
+        elif extraction_type in ["one-line", "watercolor", "oil-painting", "realestate"]:
             return self.get_style_cost(extraction_type)
         else:
             return self.extraction_cost_points  # Default to standard extraction cost

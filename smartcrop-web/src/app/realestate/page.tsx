@@ -21,8 +21,10 @@ import {
   Trees,
   Building2,
   ArrowLeft,
-  CheckCircle
+  CheckCircle,
+  Info
 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { useDropzone } from 'react-dropzone'
 import { apiClient } from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
@@ -31,6 +33,8 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { PointsIcon } from '@/components/ui/points-icon'
 import Image from 'next/image'
+import { getImageStorage, type ImageMetadata } from '@/lib/imageStorage'
+import { getFeatureCost } from '@/lib/pricing-api'
 
 type FileWithPreview = {
   file: File
@@ -59,9 +63,6 @@ interface BatchJob {
   createdAt: string
   completedAt?: string
 }
-
-// Fixed pricing
-const POINTS_PER_IMAGE = 2
 
 // Templates with features
 const TEMPLATES = [
@@ -116,6 +117,17 @@ export default function RealEstatePage() {
   const [currentBatch, setCurrentBatch] = useState<BatchJob | null>(null)
   const [pollingBatchId, setPollingBatchId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'upload' | 'progress' | 'results'>('upload')
+  const [pointsPerImage, setPointsPerImage] = useState(2) // Default to 2
+
+  // Fetch pricing configuration on mount
+  useEffect(() => {
+    getFeatureCost('realestate').then(cost => {
+      setPointsPerImage(cost)
+    }).catch(err => {
+      console.error('Failed to fetch pricing:', err)
+      // Keep default of 2
+    })
+  }, [])
 
   // Polling for batch status
   useEffect(() => {
@@ -178,30 +190,53 @@ export default function RealEstatePage() {
         
         if (jobs && jobs.length > 0) {
           console.log('Updating file statuses for', jobs.length, 'jobs')
-          setFiles(prevFiles => prevFiles.map((file, index) => {
-            // Since we don't have jobIds for files in real estate, match by index
-            const job = jobs[index]
-            if (job) {
-              const fileStatus = job.status === 'completed' ? 'completed' : 
-                                job.status === 'failed' ? 'failed' : 'processing'
-              const resultUrl = job.result_url || job.resultUrl
-              
-              console.log(`Updating file ${file.name}:`, {
-                status: fileStatus,
-                resultUrl: resultUrl
-              })
-              
-              return {
-                ...file,
-                status: fileStatus,
-                resultUrl: resultUrl,
-                progress: fileStatus === 'completed' ? 100 : 
-                         fileStatus === 'failed' ? 100 : 50,
-                error: job.error_message || job.error
+          
+          // Track newly completed files for caching
+          const newlyCompleted: Array<{ file: FileWithPreview; jobId: string }> = []
+          
+          setFiles(prevFiles => {
+            const updatedFiles = prevFiles.map((file, index) => {
+              // Since we don't have jobIds for files in real estate, match by index
+              const job = jobs[index]
+              if (job) {
+                const jobId = job.job_id || job.jobId || `job_${index}`
+                const fileStatus = job.status === 'completed' ? 'completed' : 
+                                  job.status === 'failed' ? 'failed' : 'processing'
+                const resultUrl = job.result_url || job.resultUrl
+                
+                console.log(`Updating file ${file.name}:`, {
+                  status: fileStatus,
+                  resultUrl: resultUrl
+                })
+                
+                // Track newly completed files
+                if (fileStatus === 'completed' && file.status !== 'completed' && resultUrl) {
+                  newlyCompleted.push({
+                    file: { ...file, resultUrl },
+                    jobId: jobId
+                  })
+                }
+                
+                return {
+                  ...file,
+                  status: fileStatus,
+                  resultUrl: resultUrl,
+                  jobId: jobId,
+                  progress: fileStatus === 'completed' ? 100 : 
+                           fileStatus === 'failed' ? 100 : 50,
+                  error: job.error_message || job.error
+                }
               }
-            }
-            return file
-          }))
+              return file
+            })
+            
+            // Cache newly completed images
+            newlyCompleted.forEach(({ file, jobId }) => {
+              cacheCompletedImage(file, jobId)
+            })
+            
+            return updatedFiles
+          })
         }
         
         // Check if batch is complete
@@ -274,6 +309,46 @@ export default function RealEstatePage() {
     setSelectedTemplate(templateId)
   }
 
+  // Cache completed images to IndexedDB for gallery
+  const cacheCompletedImage = async (file: FileWithPreview, jobId: string) => {
+    if (!user || !file.resultUrl) return
+    
+    try {
+      const storage = getImageStorage()
+      
+      // Fetch the result image
+      const response = await fetch(file.resultUrl)
+      if (!response.ok) {
+        console.error('Failed to fetch image for caching:', response.statusText)
+        return
+      }
+      
+      const blob = await response.blob()
+      const template = TEMPLATES.find(t => t.id === selectedTemplate)
+      
+      const metadata: ImageMetadata = {
+        key: `${user.id}_${jobId}_realestate_${selectedTemplate}`,
+        jobId: jobId,
+        styleCode: 'realestate',
+        styleName: 'Real Estate Enhancement',
+        templateCode: selectedTemplate || undefined,
+        userId: user.id,
+        timestamp: Date.now(),
+        type: 'styled',
+        url: file.resultUrl,
+        size: blob.size,
+        model: 'flux_dev', // or get from batch metadata
+        prompt: template?.name || 'Real Estate Enhancement',
+        cost: pointsPerImage
+      }
+      
+      await storage.saveImage(metadata.key, blob, metadata)
+      console.log('Cached real estate image to gallery:', metadata.key)
+    } catch (error) {
+      console.error('Failed to cache image:', error)
+    }
+  }
+
 
   const processBatch = async () => {
     if (!user) {
@@ -287,7 +362,7 @@ export default function RealEstatePage() {
       return
     }
 
-    const pointsNeeded = files.length * POINTS_PER_IMAGE
+    const pointsNeeded = files.length * pointsPerImage
     
     if (user.points_balance < pointsNeeded) {
       toast.error(`Not enough points. You need ${pointsNeeded} points but have ${user.points_balance}`)
@@ -447,7 +522,7 @@ export default function RealEstatePage() {
                             <IconComponent className="w-12 h-12" />
                             <span className="flex items-center text-sm font-medium bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-full">
                               <PointsIcon className="mr-1 w-3.5 h-3.5" />
-                              {POINTS_PER_IMAGE} per image
+                              {pointsPerImage} per image
                             </span>
                           </div>
                           <h3 className="text-xl font-bold mb-2">{template.name}</h3>
@@ -633,7 +708,7 @@ export default function RealEstatePage() {
                     ) : (
                       <>
                         <Sparkles className="mr-2 h-4 w-4" />
-                        Enhance {files.length} {files.length === 1 ? 'Image' : 'Images'} ({files.length * POINTS_PER_IMAGE} points)
+                        Enhance {files.length} {files.length === 1 ? 'Image' : 'Images'} ({files.length * pointsPerImage} points)
                       </>
                     )}
                   </Button>
@@ -645,55 +720,138 @@ export default function RealEstatePage() {
                   <CardHeader>
                     <CardTitle>Processing Status</CardTitle>
                     <CardDescription>
-                      {currentBatch ? `Processing ${currentBatch.totalJobs} images with selected template` : 'No active processing'}
+                      {currentBatch ? `Enhancing ${currentBatch.totalJobs} images with ${selectedTemplate ? TEMPLATES.find(t => t.id === selectedTemplate)?.name : 'selected template'}` : 'No active processing'}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
                     {currentBatch ? (
-                      <div className="space-y-4">
+                      <div className="space-y-6">
+                        {/* Overall Progress */}
                         <div>
                           <div className="flex justify-between text-sm mb-2">
-                            <span>Progress</span>
-                            <span>{Math.round(currentBatch.progress)}%</span>
+                            <span className="font-medium">Overall Progress</span>
+                            <span className="font-bold text-blue-600">{Math.round(currentBatch.progress)}%</span>
                           </div>
-                          <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden relative">
+                          <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4 overflow-hidden relative">
                             <div 
                               className="bg-gradient-to-r from-blue-500 to-blue-600 h-full rounded-full transition-all duration-500 ease-out relative"
                               style={{ width: `${currentBatch.progress}%` }}
                             >
                               {/* Animated stripes for active progress */}
-                              {currentBatch.progress > 0 && currentBatch.progress < 100 && (
-                                <div className="absolute inset-0 bg-white/20 bg-stripes animate-stripes rounded-full" />
+                              {isProcessing && currentBatch.progress > 0 && currentBatch.progress < 100 && (
+                                <div className="absolute inset-0 bg-stripes animate-stripes rounded-full" />
                               )}
                             </div>
                           </div>
                         </div>
                         
+                        {/* Stats Grid */}
                         <div className="grid grid-cols-3 gap-4 text-center">
-                          <div className="space-y-1">
+                          <div className="space-y-1 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                             <CheckCircle2 className="h-8 w-8 text-green-500 mx-auto" />
-                            <p className="text-2xl font-bold">{currentBatch.completedJobs}</p>
-                            <p className="text-xs text-gray-500">Completed</p>
+                            <p className="text-2xl font-bold text-green-700 dark:text-green-400">{currentBatch.completedJobs}</p>
+                            <p className="text-xs text-gray-600 dark:text-gray-400">Completed</p>
                           </div>
-                          <div className="space-y-1">
-                            <Clock className="h-8 w-8 text-yellow-500 mx-auto" />
-                            <p className="text-2xl font-bold">
+                          <div className="space-y-1 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
+                            <Loader2 className={cn(
+                              "h-8 w-8 text-yellow-500 mx-auto",
+                              isProcessing && "animate-spin"
+                            )} />
+                            <p className="text-2xl font-bold text-yellow-700 dark:text-yellow-400">
                               {currentBatch.totalJobs - currentBatch.completedJobs - currentBatch.failedJobs}
                             </p>
-                            <p className="text-xs text-gray-500">Processing</p>
+                            <p className="text-xs text-gray-600 dark:text-gray-400">Processing</p>
                           </div>
-                          <div className="space-y-1">
+                          <div className="space-y-1 p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
                             <AlertCircle className="h-8 w-8 text-red-500 mx-auto" />
-                            <p className="text-2xl font-bold">{currentBatch.failedJobs}</p>
-                            <p className="text-xs text-gray-500">Failed</p>
+                            <p className="text-2xl font-bold text-red-700 dark:text-red-400">{currentBatch.failedJobs}</p>
+                            <p className="text-xs text-gray-600 dark:text-gray-400">Failed</p>
+                          </div>
+                        </div>
+
+                        {/* Individual File Status */}
+                        {files.length > 0 && (
+                          <div>
+                            <h4 className="text-sm font-medium mb-3">Individual File Status</h4>
+                            <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
+                              {files.map((file) => (
+                                <div
+                                  key={file.id}
+                                  className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg"
+                                >
+                                  <div className="flex items-center space-x-3 flex-1">
+                                    <Image
+                                      src={file.preview}
+                                      alt={file.name}
+                                      width={40}
+                                      height={40}
+                                      className="rounded object-cover"
+                                    />
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm font-medium truncate">{file.name}</p>
+                                      <div className="flex items-center gap-2 mt-1">
+                                        {file.status === 'pending' && (
+                                          <Badge variant="secondary" className="text-xs">
+                                            <Clock className="h-3 w-3 mr-1" />
+                                            Queued
+                                          </Badge>
+                                        )}
+                                        {file.status === 'processing' && (
+                                          <Badge variant="default" className="text-xs bg-blue-500">
+                                            <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                            Processing
+                                          </Badge>
+                                        )}
+                                        {file.status === 'completed' && (
+                                          <Badge variant="default" className="text-xs bg-green-500">
+                                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                                            Complete
+                                          </Badge>
+                                        )}
+                                        {file.status === 'failed' && (
+                                          <Badge variant="destructive" className="text-xs">
+                                            <AlertCircle className="h-3 w-3 mr-1" />
+                                            Failed
+                                          </Badge>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {/* Individual progress bar for processing files */}
+                                  {file.status === 'processing' && (
+                                    <div className="w-24">
+                                      <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                        <div 
+                                          className="bg-blue-500 h-full rounded-full transition-all duration-300"
+                                          style={{ width: `${file.progress || 0}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Additional Info */}
+                        <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                          <div className="flex items-start gap-2">
+                            <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5" />
+                            <div className="text-sm text-blue-700 dark:text-blue-300">
+                              <p className="font-medium">Processing with: {selectedTemplate ? TEMPLATES.find(t => t.id === selectedTemplate)?.name : 'Template'}</p>
+                              <p className="text-xs mt-1 opacity-90">
+                                Each image costs {pointsPerImage} points • Total: {currentBatch.pointsReserved} points reserved
+                              </p>
+                            </div>
                           </div>
                         </div>
                       </div>
                     ) : (
                       <div className="text-center py-12 text-gray-500">
-                        <Loader2 className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+                        <ImageIcon className="mx-auto h-12 w-12 text-gray-400 mb-4" />
                         <p className="text-lg font-medium">No Active Processing</p>
-                        <p className="text-sm mt-2">Upload images in the Upload tab to start processing.</p>
+                        <p className="text-sm mt-2">Upload images in the Upload tab to start enhancing your property photos.</p>
                       </div>
                     )}
                   </CardContent>

@@ -19,6 +19,7 @@ from app.core.auth import get_current_user
 from app.models.database import User, Style, StyleTemplate, AIModel
 from app.core.config import get_settings
 from app.core.dependencies import get_db
+from app.core.pricing_config import pricing_config
 
 router = APIRouter(tags=["Real Estate"])
 logger = logging.getLogger(__name__)
@@ -77,17 +78,19 @@ async def process_real_estate_batch(
                 detail=f"Invalid template '{template}'. Must be one of: picture-essential, outdoor-enhancement, indoor-enhancement"
             )
         
-        # Get the Google model to check for negative prompt support
-        model_query = await db.execute(
-            select(AIModel).where(AIModel.code == "google_gemini_flash")
-        )
-        model = model_query.scalar_one_or_none()
-        
-        if not model:
-            raise HTTPException(
-                status_code=500,
-                detail="Google Gemini Flash model not found in database"
+        # Get the model specified in the template
+        model = None
+        if template_obj.default_model:
+            model_query = await db.execute(
+                select(AIModel).where(AIModel.code == template_obj.default_model)
             )
+            model = model_query.scalar_one_or_none()
+            
+            if not model:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Model '{template_obj.default_model}' specified in template not found in database"
+                )
         
         # Validate files
         if not files:
@@ -96,8 +99,9 @@ async def process_real_estate_batch(
         if len(files) > 100:
             raise HTTPException(status_code=400, detail="Maximum 100 images per batch")
         
-        # Check user points (2 points per image)
-        total_cost = len(files) * 2
+        # Check user points using configuration
+        points_per_image = pricing_config.realestate_enhancement_cost
+        total_cost = len(files) * points_per_image
         if current_user.points_balance < total_cost:
             raise HTTPException(
                 status_code=402,
@@ -106,19 +110,27 @@ async def process_real_estate_batch(
         
         # Prepare metadata with prompts from database
         metadata = {
-            "model_override": model.model_id,  # Use model_id from database
             "positive_prompt": template_obj.default_prompt,
-            "cost_per_image": 2,
+            "cost_per_image": points_per_image,
             "template": template,
             "template_name": template_obj.name
         }
         
+        # Add model override if a specific model is configured
+        if model:
+            metadata["model_override"] = model.model_id
+        
         # Only add negative prompt if the model supports it
         # Check if the fields exist (for backwards compatibility)
-        supports_negative = getattr(model, 'supports_negative_prompt', False)
-        negative_prompt = getattr(template_obj, 'negative_prompt', None)
-        if supports_negative and negative_prompt:
-            metadata["negative_prompt"] = negative_prompt
+        if model:
+            supports_negative = getattr(model, 'supports_negative_prompt', False)
+            negative_prompt = getattr(template_obj, 'negative_prompt', None)
+            if supports_negative and negative_prompt:
+                metadata["negative_prompt"] = negative_prompt
+        elif template_obj.negative_prompt:
+            # If no model is specified but template has negative prompt,
+            # include it and let the processing service decide
+            metadata["negative_prompt"] = template_obj.negative_prompt
         
         # Forward to the existing batch endpoint with custom parameters
         import io
@@ -189,7 +201,7 @@ async def get_templates(db=Depends(get_db)):
             return {
                 "templates": {},
                 "pricing": {
-                    "per_image": 2,
+                    "per_image": pricing_config.realestate_enhancement_cost,
                     "currency": "points",
                     "note": "All features included in base price"
                 },

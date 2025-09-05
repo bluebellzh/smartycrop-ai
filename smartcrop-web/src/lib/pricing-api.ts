@@ -32,6 +32,18 @@ export interface PricingConfig {
   currency: string
   free_points_signup: number
   how_points_work: string[]
+  extraction_costs?: {
+    standard_extraction: number
+    style_generation: number
+    style_hd_download: number
+    batch_background_removal?: number
+  }
+  style_costs?: {
+    'one-line': number
+    'watercolor': number
+    'oil-painting': number
+    'realestate': number
+  }
 }
 
 let cachedPricing: PointsPackage[] | null = null
@@ -210,6 +222,48 @@ export function clearPricingCache() {
   cachedPricing = null
   cachedSubscriptionPlans = null
   cachedConfig = null
+}
+
+export async function getFeatureCost(feature: 'realestate' | 'one-line' | 'watercolor' | 'oil-painting' | 'extraction' | 'batch_background_removal'): Promise<number> {
+  try {
+    const config = await fetchPricingConfig()
+    
+    if (feature === 'extraction') {
+      return config.extraction_costs?.standard_extraction || 1
+    }
+    
+    if (feature === 'batch_background_removal') {
+      return config.extraction_costs?.batch_background_removal || 1
+    }
+    
+    if (config.style_costs && feature in config.style_costs) {
+      return config.style_costs[feature]
+    }
+    
+    // Default fallback values
+    const defaults = {
+      'realestate': 2,
+      'one-line': 2,
+      'watercolor': 2,
+      'oil-painting': 2,
+      'extraction': 1,
+      'batch_background_removal': 1
+    }
+    
+    return defaults[feature] || 2
+  } catch (error) {
+    console.error('Failed to fetch feature cost:', error)
+    // Return default values if API fails
+    const defaults = {
+      'realestate': 2,
+      'one-line': 2,
+      'watercolor': 2,
+      'oil-painting': 2,
+      'extraction': 1,
+      'batch_background_removal': 1
+    }
+    return defaults[feature] || 2
+  }
 }
 
 export function formatCurrency(amount: number): string {

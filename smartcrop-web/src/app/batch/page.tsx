@@ -41,6 +41,8 @@ import { cn } from '@/lib/utils'
 import { Navigation } from '@/components/marketing/Navigation'
 import { Footer } from '@/components/marketing/Footer'
 import { BackgroundSelector } from '@/components/batch/BackgroundSelector'
+import { getImageStorage, type ImageMetadata } from '@/lib/imageStorage'
+import { getFeatureCost } from '@/lib/pricing-api'
 
 type BatchStatus = 'idle' | 'uploading' | 'processing' | 'completed' | 'failed' | 'partial'
 type TabValue = 'upload' | 'progress' | 'results'
@@ -114,11 +116,22 @@ export default function BatchPage() {
   const [pollingBatchId, setPollingBatchId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<TabValue>('upload')
   const [selectedResults, setSelectedResults] = useState<Set<string>>(new Set())
+  const [pointsPerImage, setPointsPerImage] = useState(1) // Default to 1
   const [backgroundConfig, setBackgroundConfig] = useState<BackgroundConfig>({
     type: 'transparent'
   })
   const [isApplyingBackground, setIsApplyingBackground] = useState(false)
   const [showBackgroundPanel, setShowBackgroundPanel] = useState(false)
+
+  // Fetch pricing configuration on mount
+  useEffect(() => {
+    getFeatureCost('batch_background_removal').then(cost => {
+      setPointsPerImage(cost)
+    }).catch(err => {
+      console.error('Failed to fetch pricing:', err)
+      // Keep default of 1
+    })
+  }, [])
 
   // Polling for batch status
   useEffect(() => {
@@ -223,20 +236,35 @@ export default function BatchPage() {
           const finalStatus = status as unknown as FinalStatus
           const finalJobs = finalStatus.jobs || finalStatus.results || finalStatus.items
           if (finalJobs) {
+            // Track completed files for caching
+            const completedFiles: Array<{ file: FileWithPreview; jobId: string }> = []
+            
             setFiles(prevFiles => prevFiles.map(file => {
               const job = finalJobs.find((r: JobItem) => (r.job_id || r.jobId) === file.jobId)
               if (job) {
                 console.log(`Final status update for file ${file.name}:`, job.status)
-                return {
+                const updatedFile = {
                   ...file,
                   status: job.status === 'completed' ? 'completed' : 
-                    job.status === 'failed' ? 'failed' : 'processing',
+                    job.status === 'failed' ? 'failed' : 'processing' as const,
                   resultUrl: job.result_url || job.resultUrl,
                   error: job.error_message || job.error
                 }
+                
+                // Track completed files for caching
+                if (job.status === 'completed' && file.status !== 'completed' && updatedFile.resultUrl && file.jobId) {
+                  completedFiles.push({ file: updatedFile, jobId: file.jobId })
+                }
+                
+                return updatedFile
               }
               return file
             }))
+            
+            // Cache all completed files
+            completedFiles.forEach(({ file, jobId }) => {
+              cacheCompletedImage(file, jobId)
+            })
           }
           
           // Auto-select all completed images after state update
@@ -413,13 +441,59 @@ export default function BatchPage() {
     }
   }
 
+  // Cache completed background-removed image to IndexedDB
+  const cacheCompletedImage = async (file: FileWithPreview, jobId: string) => {
+    if (!user || !file.resultUrl) return
+    
+    try {
+      const storage = getImageStorage()
+      
+      // Fetch the result image
+      const response = await fetch(file.resultUrl)
+      if (!response.ok) {
+        console.error('Failed to fetch image for caching:', response.statusText)
+        return
+      }
+      
+      const blob = await response.blob()
+      
+      const metadata: ImageMetadata = {
+        key: `${user.id}_${jobId}_background_removed`,
+        jobId: jobId,
+        userId: user.id,
+        timestamp: Date.now(),
+        type: 'background_removed',
+        backgroundOption: backgroundConfig,
+        url: file.resultUrl,
+        size: blob.size,
+        prompt: 'Background Removal',
+        cost: pointsPerImage
+      }
+      
+      await storage.saveImage(metadata.key, blob, metadata)
+      console.log('Cached background-removed image to gallery:', metadata.key)
+    } catch (error) {
+      console.error('Failed to cache image:', error)
+    }
+  }
+
   const updateFileStatus = (jobId: string, status: 'processing' | 'completed' | 'failed', progress: number, resultUrl?: string, error?: string) => {
     console.log(`Updating file status - jobId: ${jobId}, status: ${status}, progress: ${progress}`)
+    
+    let fileToCache: FileWithPreview | null = null
+    
     setFiles(prev => {
       const updated = prev.map(file => {
         if (file.jobId === jobId) {
           console.log(`Found matching file for jobId ${jobId}, updating to status: ${status}`)
-          return { ...file, status, progress, resultUrl, error }
+          const updatedFile = { ...file, status, progress, resultUrl, error }
+          
+          // Track newly completed files for caching
+          if (status === 'completed' && file.status !== 'completed' && resultUrl) {
+            fileToCache = updatedFile
+          }
+          
+          return updatedFile
         }
         return file
       })
@@ -430,6 +504,11 @@ export default function BatchPage() {
       }
       return updated
     })
+    
+    // Cache the completed image
+    if (fileToCache) {
+      cacheCompletedImage(fileToCache, jobId)
+    }
   }
 
   const updateBatchProgress = (data: {
@@ -662,6 +741,10 @@ export default function BatchPage() {
                   <p className="text-sm text-gray-500 mt-1">
                     or click to browse - Max 50 images, 10MB each
                   </p>
+                  <p className="text-xs text-gray-400 mt-2 flex items-center justify-center">
+                    <PointsIcon className="w-3 h-3 mr-1" />
+                    {pointsPerImage} point{pointsPerImage !== 1 ? 's' : ''} per image
+                  </p>
                 </div>
 
                 {/* File List */}
@@ -722,7 +805,7 @@ export default function BatchPage() {
                             <Sparkles className="mr-2 h-5 w-5" />
                             Remove Backgrounds
                             <span className="ml-2 flex items-center">
-                              {files.length} <PointsIcon className="ml-1 w-4 h-4" />
+                              {files.length * pointsPerImage} <PointsIcon className="ml-1 w-4 h-4" />
                             </span>
                           </>
                         )}
