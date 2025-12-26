@@ -157,6 +157,7 @@ mailhog-outgoing-smtp.json
 mail/config/ssl/
 
 # ===================================
-# SCRIPTS (internal use only)
+# SCRIPTS - Debug only (keep organized scripts)
 # ===================================
-scripts/
+scripts/debug/
+scripts/create-public-repo.sh
