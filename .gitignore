@@ -50,19 +50,17 @@ frontend/dist/
 frontend/build/
 
 # ===================================
-# ENVIRONMENT FILES (ALL)
+# ENVIRONMENT FILES (ALL - NO EXCEPTIONS)
 # ===================================
 .env
 .env.*
-!.env.example
-!.env.*.example
-!.env.*.template
+*.env
 api/.env
 api/.env.*
-!api/.env.example
 smartcrop-web/.env
 smartcrop-web/.env.*
-!smartcrop-web/.env.example
+frontend/.env
+frontend/.env.*
 
 # ===================================
 # ROOT DIRECTORY - PYTHON SCRIPTS
