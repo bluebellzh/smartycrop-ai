@@ -149,3 +149,14 @@ credentials.json
 secrets.json
 *.secret
 *_secret*
+
+# ===================================
+# MAIL SERVER SENSITIVE FILES
+# ===================================
+mailhog-outgoing-smtp.json
+mail/config/ssl/
+
+# ===================================
+# SCRIPTS (internal use only)
+# ===================================
+scripts/
