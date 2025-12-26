@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { AuthenticatedImage } from '@/components/AuthenticatedImage'
@@ -22,7 +22,18 @@ import {
   Building2,
   ArrowLeft,
   CheckCircle,
-  Info
+  Info,
+  Sun,
+  Flower,
+  Snowflake,
+  Leaf,
+  Sunrise,
+  Sunset,
+  Sprout,
+  Cloud,
+  Home,
+  Sofa,
+  Camera
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useDropzone } from 'react-dropzone'
@@ -50,6 +61,15 @@ type FileWithPreview = {
   jobId?: string
 }
 
+interface CombinedSelections {
+  category: string | null
+  season?: string | null
+  timeOfDay?: string | null
+  enhancements?: string[]
+  indoorOptions?: string[]
+  essentialFeatures?: string[]
+}
+
 interface BatchJob {
   id: string
   status: string
@@ -64,60 +84,96 @@ interface BatchJob {
   completedAt?: string
 }
 
-// Templates with features
-const TEMPLATES = [
+// Enhancement Categories
+const CATEGORIES = [
   {
-    id: 'picture-essential',
-    name: 'Picture Essential',
-    description: 'Professional corrections for MLS listings',
-    icon: ImageIcon,
-    gradient: 'from-blue-500 to-cyan-600',
-    previewImage: '/images/templates/realestate/picture-essential/preview.webp',
-    features: [
-      { id: 'hdr_exposure', label: 'HDR/Exposure Blending', description: 'Balance lighting' },
-      { id: 'color_correction', label: 'Balance Lighting', description: 'Fix white balance' },
-      { id: 'perspective_correction', label: 'Perspective Fix', description: 'Straighten lines' },
-      { id: 'brightness_optimization', label: 'Brightness', description: 'Brighten rooms' },
-      { id: 'image_enhancement', label: 'Enhancement', description: 'Sharpen details' }
-    ]
-  },
-  {
-    id: 'outdoor-enhancement',
+    id: 'outdoor',
     name: 'Outdoor Enhancement',
-    description: 'Perfect for curb appeal and exteriors',
+    description: 'Perfect curb appeal with seasonal and lighting options',
     icon: Trees,
     gradient: 'from-green-500 to-emerald-600',
-    previewImage: '/images/templates/realestate/outdoor-enhancement/preview.webp',
-    features: [
-      { id: 'sky_replacement', label: 'Sky Replacement', description: 'Blue skies' },
-      { id: 'twilight_conversion', label: 'Twilight Mode', description: 'Evening ambiance' },
-      { id: 'object_removal', label: 'Object Removal', description: 'Remove clutter' },
-      { id: 'lawn_enhancement', label: 'Lawn Enhancement', description: 'Green grass' }
-    ]
+    previewImage: '/images/templates/realestate/outdoor-enhancement/preview.webp'
   },
   {
-    id: 'indoor-enhancement',
+    id: 'indoor',
     name: 'Indoor Enhancement',
-    description: 'Transform empty spaces into homes',
+    description: 'Transform empty spaces with virtual staging',
     icon: Building2,
     gradient: 'from-purple-500 to-pink-600',
-    previewImage: '/images/templates/realestate/indoor-enhancement/preview.webp',
-    features: [
-      { id: 'virtual_staging', label: 'Virtual Staging', description: 'Add furniture' }
-    ]
+    previewImage: '/images/templates/realestate/indoor-enhancement/preview.webp'
+  },
+  {
+    id: 'essential',
+    name: 'Picture Essential',
+    description: 'Professional MLS-ready corrections',
+    icon: Camera,
+    gradient: 'from-blue-500 to-cyan-600',
+    previewImage: '/images/templates/realestate/picture-essential/preview.webp'
   }
+]
+
+// Outdoor Enhancement Options
+const OUTDOOR_OPTIONS = {
+  seasons: [
+    { id: 'spring-season', name: 'Spring', icon: Flower, color: 'text-pink-500' },
+    { id: 'summer-season', name: 'Summer', icon: Sun, color: 'text-yellow-500' },
+    { id: 'autumn-season', name: 'Autumn', icon: Leaf, color: 'text-orange-500' },
+    { id: 'winter-season', name: 'Winter', icon: Snowflake, color: 'text-blue-500' },
+    { id: null, name: 'Default', icon: Camera, color: 'text-gray-500' }
+  ],
+  timeOfDay: [
+    { id: 'morning-light', name: 'Morning', icon: Sunrise, color: 'text-amber-500' },
+    { id: 'evening-twilight', name: 'Evening', icon: Sunset, color: 'text-purple-500' },
+    { id: null, name: 'Daylight', icon: Sun, color: 'text-yellow-500' }
+  ],
+  enhancements: [
+    { id: 'lawn_enhancement', name: 'Lawn Enhancement', icon: Sprout, description: 'Lush green grass' },
+    { id: 'sky_enhancement', name: 'Sky Enhancement', icon: Cloud, description: 'Perfect blue sky' },
+    { id: 'object_removal', name: 'Object Removal', icon: X, description: 'Remove clutter' }
+  ]
+}
+
+// Indoor Enhancement Options
+const INDOOR_OPTIONS = {
+  staging: [
+    { id: 'virtual_staging', name: 'Virtual Staging', icon: Sofa, description: 'Add modern furniture', active: true },
+    { id: 'lighting_enhancement', name: 'Lighting Enhancement', icon: Sun, description: 'Brighten spaces', active: false },
+    { id: 'declutter', name: 'Declutter', icon: Sparkles, description: 'Clean up spaces', active: false }
+  ]
+}
+
+// Picture Essential Features
+const ESSENTIAL_FEATURES = [
+  { id: 'hdr_exposure', label: 'HDR/Exposure', icon: Sun, active: true },
+  { id: 'color_correction', label: 'Color Balance', icon: Camera, active: true },
+  { id: 'perspective_fix', label: 'Perspective', icon: Home, active: true },
+  { id: 'brightness', label: 'Brightness', icon: Sun, active: true },
+  { id: 'sharpness', label: 'Sharpness', icon: Sparkles, active: true }
 ]
 
 export default function RealEstatePage() {
   const router = useRouter()
   const { user } = useAuth()
   const [files, setFiles] = useState<FileWithPreview[]>([])
-  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [currentBatch, setCurrentBatch] = useState<BatchJob | null>(null)
   const [pollingBatchId, setPollingBatchId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'upload' | 'progress' | 'results'>('upload')
   const [pointsPerImage, setPointsPerImage] = useState(2) // Default to 2
+  
+  // Outdoor enhancement selections
+  const [selectedSeason, setSelectedSeason] = useState<string | null>(null)
+  const [selectedTimeOfDay, setSelectedTimeOfDay] = useState<string | null>(null)
+  const [selectedEnhancements, setSelectedEnhancements] = useState<string[]>([])
+  
+  // Indoor enhancement selections
+  const [selectedIndoorOptions, setSelectedIndoorOptions] = useState<string[]>(['virtual_staging'])
+  
+  // Essential features selections
+  const [selectedEssentialFeatures, setSelectedEssentialFeatures] = useState<string[]>(
+    ESSENTIAL_FEATURES.filter(f => f.active).map(f => f.id)
+  )
 
   // Fetch pricing configuration on mount
   useEffect(() => {
@@ -128,6 +184,81 @@ export default function RealEstatePage() {
       // Keep default of 2
     })
   }, [])
+
+  // Calculate template for API based on selections
+  const getSelectedTemplate = useCallback(() => {
+    if (selectedCategory === 'outdoor') {
+      // For outdoor, prioritize season over time of day
+      return selectedSeason || selectedTimeOfDay || 'picture-essential'
+    } else if (selectedCategory === 'indoor') {
+      return 'indoor-enhancement'
+    } else if (selectedCategory === 'essential') {
+      return 'picture-essential'
+    }
+    return 'picture-essential'
+  }, [selectedCategory, selectedSeason, selectedTimeOfDay])
+  
+  // Get combined selections for metadata
+  const getCombinedSelections = useCallback((): CombinedSelections => {
+    const selections: CombinedSelections = {
+      category: selectedCategory
+    }
+    
+    if (selectedCategory === 'outdoor') {
+      selections.season = selectedSeason
+      selections.timeOfDay = selectedTimeOfDay
+      selections.enhancements = selectedEnhancements
+    } else if (selectedCategory === 'indoor') {
+      selections.indoorOptions = selectedIndoorOptions
+    } else if (selectedCategory === 'essential') {
+      selections.essentialFeatures = selectedEssentialFeatures
+    }
+    
+    return selections
+  }, [selectedCategory, selectedSeason, selectedTimeOfDay, selectedEnhancements, selectedIndoorOptions, selectedEssentialFeatures])
+
+  // Cache completed images to IndexedDB for gallery
+  const cacheCompletedImage = useCallback(async (file: FileWithPreview, jobId: string) => {
+    if (!user || !file.resultUrl) return
+    
+    try {
+      const storage = getImageStorage()
+      
+      // Fetch the result image
+      const response = await fetch(file.resultUrl)
+      if (!response.ok) {
+        console.error('Failed to fetch image for caching:', response.statusText)
+        return
+      }
+      
+      const blob = await response.blob()
+      const selectedTemplate = getSelectedTemplate()
+      const combinedSelections = getCombinedSelections()
+      const category = CATEGORIES.find(c => c.id === selectedCategory)
+      
+      const metadata: ImageMetadata = {
+        key: `${user.id}_${jobId}_realestate_${selectedTemplate}`,
+        jobId: jobId,
+        styleCode: 'realestate',
+        styleName: 'Real Estate Enhancement',
+        templateCode: selectedTemplate || undefined,
+        combinedSelections: combinedSelections,
+        userId: user.id,
+        timestamp: Date.now(),
+        type: 'styled',
+        url: file.resultUrl,
+        size: blob.size,
+        model: 'flux_dev', // or get from batch metadata
+        prompt: category?.name || 'Real Estate Enhancement',
+        cost: pointsPerImage
+      }
+      
+      await storage.saveImage(metadata.key, blob, metadata)
+      console.log('Cached real estate image to gallery:', metadata.key)
+    } catch (error) {
+      console.error('Failed to cache image:', error)
+    }
+  }, [user, selectedCategory, pointsPerImage, getSelectedTemplate, getCombinedSelections])
 
   // Polling for batch status
   useEffect(() => {
@@ -260,7 +391,7 @@ export default function RealEstatePage() {
     const interval = setInterval(pollStatus, 2000)
     
     return () => clearInterval(interval)
-  }, [pollingBatchId])
+  }, [pollingBatchId, cacheCompletedImage])
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const newFiles: FileWithPreview[] = acceptedFiles.map(file => ({
@@ -305,49 +436,44 @@ export default function RealEstatePage() {
     setFiles([])
   }
 
-  const handleTemplateSelect = (templateId: string) => {
-    setSelectedTemplate(templateId)
-  }
-
-  // Cache completed images to IndexedDB for gallery
-  const cacheCompletedImage = async (file: FileWithPreview, jobId: string) => {
-    if (!user || !file.resultUrl) return
-    
-    try {
-      const storage = getImageStorage()
-      
-      // Fetch the result image
-      const response = await fetch(file.resultUrl)
-      if (!response.ok) {
-        console.error('Failed to fetch image for caching:', response.statusText)
-        return
-      }
-      
-      const blob = await response.blob()
-      const template = TEMPLATES.find(t => t.id === selectedTemplate)
-      
-      const metadata: ImageMetadata = {
-        key: `${user.id}_${jobId}_realestate_${selectedTemplate}`,
-        jobId: jobId,
-        styleCode: 'realestate',
-        styleName: 'Real Estate Enhancement',
-        templateCode: selectedTemplate || undefined,
-        userId: user.id,
-        timestamp: Date.now(),
-        type: 'styled',
-        url: file.resultUrl,
-        size: blob.size,
-        model: 'flux_dev', // or get from batch metadata
-        prompt: template?.name || 'Real Estate Enhancement',
-        cost: pointsPerImage
-      }
-      
-      await storage.saveImage(metadata.key, blob, metadata)
-      console.log('Cached real estate image to gallery:', metadata.key)
-    } catch (error) {
-      console.error('Failed to cache image:', error)
+  const handleCategorySelect = (categoryId: string) => {
+    setSelectedCategory(categoryId)
+    // Reset selections when switching categories
+    if (categoryId === 'outdoor') {
+      setSelectedSeason(null)
+      setSelectedTimeOfDay(null)
+      setSelectedEnhancements([])
+    } else if (categoryId === 'indoor') {
+      setSelectedIndoorOptions(['virtual_staging'])
+    } else if (categoryId === 'essential') {
+      setSelectedEssentialFeatures(ESSENTIAL_FEATURES.filter(f => f.active).map(f => f.id))
     }
   }
+  
+  const toggleEnhancement = (enhancementId: string) => {
+    setSelectedEnhancements(prev => 
+      prev.includes(enhancementId) 
+        ? prev.filter(id => id !== enhancementId)
+        : [...prev, enhancementId]
+    )
+  }
+  
+  const toggleIndoorOption = (optionId: string) => {
+    setSelectedIndoorOptions(prev => 
+      prev.includes(optionId) 
+        ? prev.filter(id => id !== optionId)
+        : [...prev, optionId]
+    )
+  }
+  
+  const toggleEssentialFeature = (featureId: string) => {
+    setSelectedEssentialFeatures(prev => 
+      prev.includes(featureId) 
+        ? prev.filter(id => id !== featureId)
+        : [...prev, featureId]
+    )
+  }
+
 
 
   const processBatch = async () => {
@@ -357,8 +483,8 @@ export default function RealEstatePage() {
       return
     }
 
-    if (!selectedTemplate) {
-      toast.error('Please select an enhancement template to continue')
+    if (!selectedCategory) {
+      toast.error('Please select an enhancement category to continue')
       return
     }
 
@@ -382,7 +508,28 @@ export default function RealEstatePage() {
       })
       
       // Append template (required)
-      formData.append('template', selectedTemplate)
+      const template = getSelectedTemplate()
+      formData.append('template', template)
+      
+      // Append combined selections as features
+      const combinedSelections = getCombinedSelections()
+      if (Object.keys(combinedSelections).length > 1) { // More than just category
+        formData.append('features', JSON.stringify(combinedSelections))
+      }
+
+      // 🔍 LOG API CALL DETAILS
+      console.group('🏡 Real Estate API Call Details')
+      console.log('📁 Files:', files.length, 'images')
+      console.log('🎯 Selected Template:', template)
+      console.log('🎨 Combined Selections:', combinedSelections)
+      console.log('💰 Points per Image:', pointsPerImage)
+      console.log('💸 Total Cost:', files.length * pointsPerImage, 'points')
+      
+      // Log the features JSON that will be sent
+      if (Object.keys(combinedSelections).length > 1) {
+        console.log('📝 Features JSON:', JSON.stringify(combinedSelections, null, 2))
+      }
+      console.groupEnd()
 
       // Create batch using real estate endpoint
       const response = await apiClient.processRealEstateBatch(formData)
@@ -493,31 +640,31 @@ export default function RealEstatePage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {!selectedTemplate ? (
+        {!selectedCategory ? (
           /* Template Selection */
           <div className="space-y-6">
             <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Choose Your Enhancement Template</h2>
-              <p className="text-gray-600 dark:text-gray-400">Select the type of enhancements for your property photos</p>
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Choose Your Enhancement Category</h2>
+              <p className="text-gray-600 dark:text-gray-400">Select and customize the type of enhancements for your property photos</p>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {TEMPLATES.map((template, index) => {
-                const IconComponent = template.icon
+              {CATEGORIES.map((category, index) => {
+                const IconComponent = category.icon
                 return (
                   <motion.div
-                    key={template.id}
+                    key={category.id}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 * index, duration: 0.3 }}
                   >
                     <Card
                       className="relative overflow-hidden cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-xl group"
-                      onClick={() => handleTemplateSelect(template.id)}
+                      onClick={() => handleCategorySelect(category.id)}
                     >
                       <CardContent className="p-0">
-                        {/* Template Header */}
-                        <div className={`bg-gradient-to-r ${template.gradient} p-6 text-white`}>
+                        {/* Category Header */}
+                        <div className={`bg-gradient-to-r ${category.gradient} p-6 text-white`}>
                           <div className="flex items-center justify-between mb-4">
                             <IconComponent className="w-12 h-12" />
                             <span className="flex items-center text-sm font-medium bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-full">
@@ -525,29 +672,74 @@ export default function RealEstatePage() {
                               {pointsPerImage} per image
                             </span>
                           </div>
-                          <h3 className="text-xl font-bold mb-2">{template.name}</h3>
-                          <p className="text-white/90 text-sm">{template.description}</p>
+                          <h3 className="text-xl font-bold mb-2">{category.name}</h3>
+                          <p className="text-white/90 text-sm">{category.description}</p>
                         </div>
                         
-                        {/* Features List */}
+                        {/* Category Preview */}
                         <div className="p-6">
-                          <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Included Features:</h4>
-                          <ul className="space-y-2">
-                            {template.features.map((feature) => (
-                              <li key={feature.id} className="flex items-start">
-                                <CheckCircle className="w-4 h-4 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                                <div>
-                                  <span className="font-medium text-gray-900 dark:text-white">{feature.label}</span>
-                                  <span className="text-gray-500 dark:text-gray-400 text-sm"> - {feature.description}</span>
-                                </div>
-                              </li>
-                            ))}
-                          </ul>
+                          {category.id === 'outdoor' && (
+                            <div>
+                              <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Customizable Options:</h4>
+                              <ul className="space-y-2">
+                                <li className="flex items-center">
+                                  <Flower className="w-4 h-4 text-pink-500 mr-2" />
+                                  <span className="text-sm">Seasonal enhancements (Spring, Summer, Fall, Winter)</span>
+                                </li>
+                                <li className="flex items-center">
+                                  <Sunrise className="w-4 h-4 text-amber-500 mr-2" />
+                                  <span className="text-sm">Time of day (Morning, Evening, Daylight)</span>
+                                </li>
+                                <li className="flex items-center">
+                                  <Sprout className="w-4 h-4 text-green-500 mr-2" />
+                                  <span className="text-sm">Lawn and sky enhancements</span>
+                                </li>
+                              </ul>
+                            </div>
+                          )}
+                          {category.id === 'indoor' && (
+                            <div>
+                              <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Enhancement Options:</h4>
+                              <ul className="space-y-2">
+                                <li className="flex items-center">
+                                  <Sofa className="w-4 h-4 text-purple-500 mr-2" />
+                                  <span className="text-sm">Virtual staging with modern furniture</span>
+                                </li>
+                                <li className="flex items-center">
+                                  <Sun className="w-4 h-4 text-yellow-500 mr-2" />
+                                  <span className="text-sm">Lighting enhancement (coming soon)</span>
+                                </li>
+                                <li className="flex items-center">
+                                  <Sparkles className="w-4 h-4 text-blue-500 mr-2" />
+                                  <span className="text-sm">Declutter and clean-up (coming soon)</span>
+                                </li>
+                              </ul>
+                            </div>
+                          )}
+                          {category.id === 'essential' && (
+                            <div>
+                              <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Professional Corrections:</h4>
+                              <ul className="space-y-2">
+                                <li className="flex items-center">
+                                  <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
+                                  <span className="text-sm">HDR exposure blending</span>
+                                </li>
+                                <li className="flex items-center">
+                                  <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
+                                  <span className="text-sm">Color correction and white balance</span>
+                                </li>
+                                <li className="flex items-center">
+                                  <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
+                                  <span className="text-sm">Perspective correction and sharpening</span>
+                                </li>
+                              </ul>
+                            </div>
+                          )}
                           
                           {/* Select Button */}
                           <Button className="w-full mt-6 group-hover:shadow-lg transition-shadow">
                             <Sparkles className="w-4 h-4 mr-2" />
-                            Select This Template
+                            Customize & Select
                           </Button>
                         </div>
                       </CardContent>
@@ -560,22 +752,22 @@ export default function RealEstatePage() {
         ) : (
           /* Upload Interface */
           <div className="space-y-6">
-            {/* Selected Template Header */}
+            {/* Selected Category Header & Options */}
             <Card className="border-2 border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-900/20">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
                     {(() => {
-                      const template = TEMPLATES.find(t => t.id === selectedTemplate)
-                      const IconComponent = template?.icon || ImageIcon
+                      const category = CATEGORIES.find(c => c.id === selectedCategory)
+                      const IconComponent = category?.icon || ImageIcon
                       return (
                         <>
-                          <div className={`p-2 rounded-lg bg-gradient-to-r ${template?.gradient}`}>
+                          <div className={`p-2 rounded-lg bg-gradient-to-r ${category?.gradient}`}>
                             <IconComponent className="w-6 h-6 text-white" />
                           </div>
                           <div>
-                            <h3 className="font-semibold text-lg">{template?.name}</h3>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">{template?.description}</p>
+                            <h3 className="font-semibold text-lg">{category?.name}</h3>
+                            <p className="text-sm text-gray-600 dark:text-gray-400">{category?.description}</p>
                           </div>
                         </>
                       )
@@ -584,12 +776,209 @@ export default function RealEstatePage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setSelectedTemplate(null)}
+                    onClick={() => setSelectedCategory(null)}
                   >
-                    Change Template
+                    Change Category
                   </Button>
                 </div>
               </CardHeader>
+              
+              {/* Category-specific options */}
+              <CardContent className="pt-0">
+                <AnimatePresence mode="wait">
+                  {selectedCategory === 'outdoor' && (
+                    <motion.div
+                      key="outdoor"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -20 }}
+                      className="space-y-6"
+                    >
+                      {/* Season Selection */}
+                      <div>
+                        <h4 className="text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">Season Enhancement</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {OUTDOOR_OPTIONS.seasons.map((season) => {
+                            const IconComponent = season.icon
+                            const isSelected = selectedSeason === season.id
+                            return (
+                              <Button
+                                key={season.id || 'default'}
+                                variant={isSelected ? 'default' : 'outline'}
+                                size="sm"
+                                onClick={() => setSelectedSeason(season.id)}
+                                className={cn(
+                                  "flex items-center gap-2",
+                                  isSelected && "shadow-md"
+                                )}
+                              >
+                                <IconComponent className={cn("w-4 h-4", season.color)} />
+                                {season.name}
+                              </Button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                      
+                      {/* Time of Day Selection */}
+                      <div>
+                        <h4 className="text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">Time of Day</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {OUTDOOR_OPTIONS.timeOfDay.map((timeOption) => {
+                            const IconComponent = timeOption.icon
+                            const isSelected = selectedTimeOfDay === timeOption.id
+                            return (
+                              <Button
+                                key={timeOption.id || 'daylight'}
+                                variant={isSelected ? 'default' : 'outline'}
+                                size="sm"
+                                onClick={() => setSelectedTimeOfDay(timeOption.id)}
+                                className={cn(
+                                  "flex items-center gap-2",
+                                  isSelected && "shadow-md"
+                                )}
+                              >
+                                <IconComponent className={cn("w-4 h-4", timeOption.color)} />
+                                {timeOption.name}
+                              </Button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                      
+                      {/* Additional Enhancements */}
+                      <div>
+                        <h4 className="text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">Additional Enhancements</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {OUTDOOR_OPTIONS.enhancements.map((enhancement) => {
+                            const IconComponent = enhancement.icon
+                            const isSelected = selectedEnhancements.includes(enhancement.id)
+                            return (
+                              <Card
+                                key={enhancement.id}
+                                className={cn(
+                                  "cursor-pointer transition-all border-2",
+                                  isSelected 
+                                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
+                                    : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
+                                )}
+                                onClick={() => toggleEnhancement(enhancement.id)}
+                              >
+                                <CardContent className="p-4 text-center">
+                                  <IconComponent className={cn(
+                                    "w-8 h-8 mx-auto mb-2",
+                                    isSelected ? "text-blue-600" : "text-gray-500"
+                                  )} />
+                                  <h5 className="font-medium text-sm mb-1">{enhancement.name}</h5>
+                                  <p className="text-xs text-gray-600 dark:text-gray-400">{enhancement.description}</p>
+                                  {isSelected && (
+                                    <CheckCircle className="w-5 h-5 text-blue-600 mx-auto mt-2" />
+                                  )}
+                                </CardContent>
+                              </Card>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                  
+                  {selectedCategory === 'indoor' && (
+                    <motion.div
+                      key="indoor"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -20 }}
+                      className="space-y-4"
+                    >
+                      <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Enhancement Options</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {INDOOR_OPTIONS.staging.map((option) => {
+                          const IconComponent = option.icon
+                          const isSelected = selectedIndoorOptions.includes(option.id)
+                          return (
+                            <Card
+                              key={option.id}
+                              className={cn(
+                                "transition-all border-2",
+                                !option.active 
+                                  ? "opacity-50 cursor-not-allowed border-gray-200" 
+                                  : isSelected 
+                                    ? "cursor-pointer border-purple-500 bg-purple-50 dark:bg-purple-900/20" 
+                                    : "cursor-pointer border-gray-200 hover:border-gray-300 dark:border-gray-700"
+                              )}
+                              onClick={() => option.active && toggleIndoorOption(option.id)}
+                            >
+                              <CardContent className="p-4 text-center">
+                                <IconComponent className={cn(
+                                  "w-8 h-8 mx-auto mb-2",
+                                  !option.active 
+                                    ? "text-gray-400" 
+                                    : isSelected 
+                                      ? "text-purple-600" 
+                                      : "text-gray-500"
+                                )} />
+                                <h5 className="font-medium text-sm mb-1">{option.name}</h5>
+                                <p className="text-xs text-gray-600 dark:text-gray-400">{option.description}</p>
+                                {option.active && isSelected && (
+                                  <CheckCircle className="w-5 h-5 text-purple-600 mx-auto mt-2" />
+                                )}
+                                {!option.active && (
+                                  <Badge variant="secondary" className="mt-2 text-xs">Coming Soon</Badge>
+                                )}
+                              </CardContent>
+                            </Card>
+                          )
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                  
+                  {selectedCategory === 'essential' && (
+                    <motion.div
+                      key="essential"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -20 }}
+                      className="space-y-4"
+                    >
+                      <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Professional Features</h4>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        {ESSENTIAL_FEATURES.map((feature) => {
+                          const IconComponent = feature.icon
+                          const isSelected = selectedEssentialFeatures.includes(feature.id)
+                          return (
+                            <Card
+                              key={feature.id}
+                              className={cn(
+                                "cursor-pointer transition-all border-2",
+                                isSelected 
+                                  ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
+                                  : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
+                              )}
+                              onClick={() => toggleEssentialFeature(feature.id)}
+                            >
+                              <CardContent className="p-3 text-center">
+                                <IconComponent className={cn(
+                                  "w-6 h-6 mx-auto mb-1",
+                                  isSelected ? "text-blue-600" : "text-gray-500"
+                                )} />
+                                <h5 className="font-medium text-xs">{feature.label}</h5>
+                                {isSelected && (
+                                  <CheckCircle className="w-4 h-4 text-blue-600 mx-auto mt-1" />
+                                )}
+                              </CardContent>
+                            </Card>
+                          )
+                        })}
+                      </div>
+                      <p className="text-xs text-gray-600 dark:text-gray-400 text-center">
+                        All features are automatically applied for professional MLS-ready results
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </CardContent>
             </Card>
 
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'upload' | 'progress' | 'results')}>
@@ -720,7 +1109,7 @@ export default function RealEstatePage() {
                   <CardHeader>
                     <CardTitle>Processing Status</CardTitle>
                     <CardDescription>
-                      {currentBatch ? `Enhancing ${currentBatch.totalJobs} images with ${selectedTemplate ? TEMPLATES.find(t => t.id === selectedTemplate)?.name : 'selected template'}` : 'No active processing'}
+                      {currentBatch ? `Enhancing ${currentBatch.totalJobs} images with ${selectedCategory ? CATEGORIES.find(c => c.id === selectedCategory)?.name : 'selected category'}` : 'No active processing'}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -839,7 +1228,7 @@ export default function RealEstatePage() {
                           <div className="flex items-start gap-2">
                             <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5" />
                             <div className="text-sm text-blue-700 dark:text-blue-300">
-                              <p className="font-medium">Processing with: {selectedTemplate ? TEMPLATES.find(t => t.id === selectedTemplate)?.name : 'Template'}</p>
+                              <p className="font-medium">Processing with: {selectedCategory ? CATEGORIES.find(c => c.id === selectedCategory)?.name : 'Category'}</p>
                               <p className="text-xs mt-1 opacity-90">
                                 Each image costs {pointsPerImage} points • Total: {currentBatch.pointsReserved} points reserved
                               </p>

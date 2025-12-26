@@ -7,7 +7,6 @@ __pycache__/
 venv/
 ENV/
 .venv
-.env
 
 # Virtual environments
 api/venv/
@@ -50,11 +49,72 @@ yarn-error.log*
 frontend/dist/
 frontend/build/
 
-# Environment variables
+# ===================================
+# ENVIRONMENT FILES (ALL)
+# ===================================
 .env
-.env.local
-.env.*.local
-frontend/.env.local
+.env.*
+!.env.example
+!.env.*.example
+!.env.*.template
+api/.env
+api/.env.*
+!api/.env.example
+smartcrop-web/.env
+smartcrop-web/.env.*
+!smartcrop-web/.env.example
+
+# ===================================
+# ROOT DIRECTORY - PYTHON SCRIPTS
+# ===================================
+/*.py
+
+# ===================================
+# ROOT DIRECTORY - SHELL SCRIPTS
+# Keep only essential ones public
+# ===================================
+/*.sh
+
+# ===================================
+# SSL/CERTIFICATES - ALL CERT DATA
+# ===================================
+ssl/
+certbot/
+*.pem
+*.key
+!smartcrop-web/certs/*.pem
+
+# ===================================
+# APPLE SIGN-IN / AUTH KEYS
+# ===================================
+env/
+AuthKey_*.p8
+*.p8
+*.p12
+
+# ===================================
+# TEST FILES IN ROOT
+# ===================================
+/test_*
+/cat.jpg
+/*.html
+
+# ===================================
+# DOCUMENTATION - INTERNAL/STRATEGY
+# ===================================
+/*_SUMMARY.md
+/*_STRATEGY.md
+/*_LAUNCH.md
+/*_GUIDE.md
+/*_RECOMMENDATIONS.md
+/*_OPTIMIZATIONS.md
+/*_DESIGN.md
+/*_ARCHITECTURE.md
+/*_PITCHES.md
+/*_SUBMISSIONS.md
+/*_FEATURES.md
+/PROGRESS.md
+/TODO.md
 
 # Storage and outputs
 storage/
@@ -79,3 +139,13 @@ test_*/
 tests/html/*.png
 tests/html/*.jpg
 tests/html/*.jpeg
+
+# ===================================
+# MISC SENSITIVE
+# ===================================
+*.sqlite3
+*.db
+credentials.json
+secrets.json
+*.secret
+*_secret*

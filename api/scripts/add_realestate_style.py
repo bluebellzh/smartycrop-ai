@@ -81,7 +81,7 @@ async def add_realestate_style():
                     name="Spring Season",
                     description="Fresh spring with blooming flowers",
                     default_model="flux_dev",
-                    default_prompt="professional real estate exterior photography, beautiful spring season, crystal clear blue sky with soft white clouds, fresh spring atmosphere, blooming flowers everywhere, cherry blossoms, spring flowers in full bloom, vibrant green lawn, fresh cut grass, colorful flower beds, tulips, daffodils, azaleas, flowering trees, garden in spring glory, well-maintained property, attractive curb appeal, professional composition, high quality image",
+                    default_prompt="professional real estate exterior photography, beautiful spring season, crystal clear blue sky with soft white clouds, fresh spring atmosphere, blooming flowers everywhere, vibrant green lawn, fresh cut grass, colorful flower beds, tulips, daffodils, azaleas, garden in spring glory, well-maintained property, attractive curb appeal, professional composition, high quality image",
                     negative_prompt="overcast sky, gray clouds, stormy weather, dull sky, dead plants, brown grass, bare patches, autumn leaves, winter scene, cluttered yard, messy landscaping, cars in driveway, trash cans visible, amateur photo, poor quality",
                     preview_image_url="/api/v1/styles/templates/realestate/spring-season/preview",
                     thumbnail_image_url="/api/v1/styles/templates/realestate/spring-season/thumbnail",
